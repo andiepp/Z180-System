@@ -99,7 +99,7 @@ it to `%LocalAppData%\Programs\Z180 Studio` and puts the shortcut "Z180 Studio" 
 
 | Area | Content |
 |---|---|
-| Toolbar | new, open, save; target Simulator / SC126 board with the port (COM30 or z180.local); build; run, pause, step into, step over, step out, run to cursor, breakpoint, reset; real time; instruction steps; state |
+| Toolbar | new, open, save; target Simulator / SC126 board with the port (COM30 or z180.local); build; run, pause, step into, step over, step out, run to cursor, breakpoint, reset; real time; instruction steps; the 8 SC126 LEDs (port 0Dh, bit 7 left as on the board); state |
 | Editor | one tab per file; colours for Z180 assembler and C; breakpoint margin (click), the line where the CPU stopped (amber arrow), lines with build errors (red) |
 | Z8S180 CPU | PC SP AF BC DE HL IX IY, flags, alternate registers, I and R; values that changed since the last stop in amber; editable while stopped (Enter); the source line and symbol of PC; clock and MMU |
 | Display 320 x 240 | the graphics of the program (chapter 8); save as PNG, clear, larger window |
@@ -205,7 +205,11 @@ The simulator runs the whole SC126 with the real SCM ROM:
 **Real time.** With "Real time" on, the simulator runs at the board's speed (18.432 MHz); off, as fast as
 possible (about four times faster on this PC). The board time is shown in the status bar.
 
-**I/O card.** The LEDs show port 0Dh. PIO ports show their mode and pins: outputs as LEDs, inputs as
+**LEDs.** The eight green LEDs in the toolbar show port 0Dh like the LED row of the SC126 (bit 7 left),
+also in the I/O card. On the real board they stay dark and dimmed: port 0Dh is a write-only latch, so the
+IDE cannot read it - the board's own LEDs show the value.
+
+**I/O card.** PIO ports show their mode and pins: outputs as LEDs, inputs as
 switches 0/1 that set the input pins (and can trigger PIO interrupts in mode 3). The CTC lines show mode,
 time constant, period and the number of zero counts.
 

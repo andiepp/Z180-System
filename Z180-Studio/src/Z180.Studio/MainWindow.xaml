@@ -28,6 +28,37 @@
         <local:BoolToVisibilityConverter x:Key="Visible"/>
         <local:BoolToVisibilityConverter x:Key="Hidden" Invert="True"/>
 
+        <!-- a 3 mm green LED as on the SC126 (port 0Dh, bits 7..0): bezel, lens, shine, glow when on -->
+        <RadialGradientBrush x:Key="LedLensOff" GradientOrigin="0.38,0.32" RadiusX="0.62" RadiusY="0.62">
+            <GradientStop Color="#FF2E4A33" Offset="0"/>
+            <GradientStop Color="#FF16261A" Offset="0.75"/>
+            <GradientStop Color="#FF0C140E" Offset="1"/>
+        </RadialGradientBrush>
+        <RadialGradientBrush x:Key="LedLensOn" GradientOrigin="0.38,0.32" RadiusX="0.62" RadiusY="0.62">
+            <GradientStop Color="#FFE8FFE8" Offset="0"/>
+            <GradientStop Color="#FF6CF27E" Offset="0.35"/>
+            <GradientStop Color="#FF2BB843" Offset="0.85"/>
+            <GradientStop Color="#FF1C7A2C" Offset="1"/>
+        </RadialGradientBrush>
+        <DataTemplate x:Key="LedTemplate" DataType="{x:Type local:BitItem}">
+            <Grid Width="14" Height="14">
+                <Ellipse x:Name="glow" Margin="-4" Fill="#FF4CD964" Opacity="0" IsHitTestVisible="False">
+                    <Ellipse.Effect><BlurEffect Radius="7"/></Ellipse.Effect>
+                </Ellipse>
+                <Ellipse Fill="#FF0A0D0B" Stroke="#FF39423B" StrokeThickness="1"/>
+                <Ellipse x:Name="lens" Margin="2" Fill="{StaticResource LedLensOff}"/>
+                <Ellipse x:Name="shine" Width="4" Height="3" Margin="4,3.5,0,0" HorizontalAlignment="Left" VerticalAlignment="Top"
+                         Fill="White" Opacity="0.18" IsHitTestVisible="False"/>
+            </Grid>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding On}" Value="True">
+                    <Setter TargetName="lens" Property="Fill" Value="{StaticResource LedLensOn}"/>
+                    <Setter TargetName="glow" Property="Opacity" Value="0.6"/>
+                    <Setter TargetName="shine" Property="Opacity" Value="0.85"/>
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
         <Style x:Key="SmallToggle" TargetType="ToggleButton">
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
@@ -76,8 +107,8 @@
                     <ItemsControl.ItemTemplate>
                         <DataTemplate DataType="{x:Type local:BitItem}">
                             <StackPanel Width="26" ToolTip="{Binding Label, StringFormat=bit {0}}">
-                                <Ellipse Width="12" Height="12" Fill="{Binding On, Converter={StaticResource GreenLed}}" HorizontalAlignment="Center"
-                                         Visibility="{Binding IsOutput, Converter={StaticResource Visible}}"/>
+                                <ContentControl Content="{Binding}" ContentTemplate="{StaticResource LedTemplate}" HorizontalAlignment="Center" Margin="0,4"
+                                                Visibility="{Binding IsOutput, Converter={StaticResource Visible}}" Focusable="False"/>
                                 <ToggleButton Style="{StaticResource SmallToggle}" IsChecked="{Binding Input}" HorizontalAlignment="Center"
                                               Visibility="{Binding IsOutput, Converter={StaticResource Hidden}}"
                                               Command="{Binding DataContext.SetPioInputCommand, RelativeSource={RelativeSource AncestorType=Window}}"
@@ -233,6 +264,24 @@
                         <TextBlock Text="{Binding StateText}" Foreground="{StaticResource TextPrimary}"/>
                     </StackPanel>
                 </Border>
+                <!-- the SC126 LEDs (port 0Dh), bit 7 left as on the board -->
+                <Border DockPanel.Dock="Right" CornerRadius="8" Padding="8,3,8,1" Margin="0,0,10,0" VerticalAlignment="Center"
+                        Background="#FF0F1A2E" BorderBrush="#FF1F3354" BorderThickness="1"
+                        Opacity="{Binding Io.LedsOpacity}" ToolTip="{Binding Io.LedsToolTip}">
+                    <ItemsControl ItemsSource="{Binding Io.Leds}" Focusable="False">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type local:BitItem}">
+                                <StackPanel Width="18">
+                                    <ContentControl Content="{Binding}" ContentTemplate="{StaticResource LedTemplate}" HorizontalAlignment="Center" Focusable="False"/>
+                                    <TextBlock Text="{Binding Label}" FontSize="8" Foreground="#FF9FB3D1" HorizontalAlignment="Center" Margin="0,1,0,0"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Border>
             </DockPanel>
         </Border>
 
@@ -359,7 +408,7 @@
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate DataType="{x:Type local:BitItem}">
                                             <StackPanel Width="26">
-                                                <Ellipse Width="14" Height="14" Fill="{Binding On, Converter={StaticResource GreenLed}}" HorizontalAlignment="Center"/>
+                                                <ContentControl Content="{Binding}" ContentTemplate="{StaticResource LedTemplate}" HorizontalAlignment="Center" Focusable="False"/>
                                                 <TextBlock Text="{Binding Label}" FontSize="9" Foreground="{StaticResource TextDim}" HorizontalAlignment="Center"/>
                                             </StackPanel>
                                         </DataTemplate>

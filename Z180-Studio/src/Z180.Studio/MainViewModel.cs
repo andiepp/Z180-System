@@ -102,7 +102,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         Status = "Starting the simulator...";
         await Simulator.ResetAsync();
         Status = "SCM running in the simulator";
-        if (_settings.UseBoard) await SwitchTargetAsync(true);
+        // a scripted check connects only with --board: it must not reset or switch the board on its own
+        if (_settings.UseBoard && !App.Scripted) await SwitchTargetAsync(true);
     }
 
     public void SaveSettings(Window window)

@@ -185,10 +185,34 @@ public sealed class IoViewModel : ObservableObject
 
     public string BoardInfo { get => _boardInfo; set => Set(ref _boardInfo, value); }
 
+    private bool _ledsKnown = true;
+
+    /// <summary>
+    /// False on the real board: port 0Dh is a write-only latch, so the IDE cannot read the LEDs;
+    /// the toolbar strip is then dimmed and dark.
+    /// </summary>
+    public bool LedsKnown
+    {
+        get => _ledsKnown;
+        set
+        {
+            if (!Set(ref _ledsKnown, value)) return;
+            if (!value) foreach (var l in Leds) l.On = false;
+            OnPropertyChanged(nameof(LedsOpacity));
+            OnPropertyChanged(nameof(LedsToolTip));
+        }
+    }
+
+    public double LedsOpacity => _ledsKnown ? 1.0 : 0.4;
+
+    public string LedsToolTip => _ledsKnown
+        ? "SC126 LEDs, port 0Dh (bit 7 left) - simulator"
+        : "SC126 LEDs, port 0Dh: not readable on the real board (write-only latch) - see the LEDs on the board";
+
     public void Show(Sc126Board board)
     {
         byte leds = board.Leds;
-        foreach (var l in Leds) l.On = (leds & 1 << l.Index) != 0;
+        if (_ledsKnown) foreach (var l in Leds) l.On = (leds & 1 << l.Index) != 0;
         PioA.Show(board.Pio.A);
         PioB.Show(board.Pio.B);
         foreach (var c in Ctc) c.Show(board.Ctc.Channels[c.Index], board.Chip.PhiHz);

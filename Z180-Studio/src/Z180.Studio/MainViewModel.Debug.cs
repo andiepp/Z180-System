@@ -508,6 +508,7 @@ public sealed partial class MainViewModel
     private void Poll()
     {
         double seconds = 0;
+        Io.LedsKnown = !UseBoard;
         Simulator.WithBoard(b =>
         {
             Io.Show(b);

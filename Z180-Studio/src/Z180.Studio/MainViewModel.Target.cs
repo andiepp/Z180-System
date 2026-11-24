@@ -36,7 +36,6 @@ public sealed partial class MainViewModel
     public string Connection { get => _connection; private set => Set(ref _connection, value); }
 
     public Task ConnectBoardAsync() => _useBoard ? Task.CompletedTask : SwitchTargetAsync(true);
-
     /// <summary>"COM30" is the USB adapter; anything else ("z180.local", "192.168.0.80:2323") the WiFi bridge.</summary>
     public static bool IsWifiAddress(string text) =>
         !System.Text.RegularExpressions.Regex.IsMatch(text.Trim(), @"^COM\d+$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
