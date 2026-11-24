@@ -32,8 +32,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         string rom = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "roms", "SCM-S6-2022-10-16-Monitor-v131-BIOS-v131-SC126.hex"));
         Simulator = new SimulatorSession(rom) { RealTime = RealTime };
         Target = Simulator;
-        Target.ConsoleOutput += data => _ui.BeginInvoke(() => ConsoleOutput?.Invoke(data));
-        Target.StateChanged += (state, reason) => _ui.BeginInvoke(() => OnTargetStateChanged(state, reason));
+        AttachTarget(Simulator);
+        _boardPort = settings.BoardPort;
+        RefreshPorts();
         InitDebugViews();
         CreateCommands();
     }
@@ -98,8 +99,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         var active = Documents.FirstOrDefault(d => string.Equals(d.FilePath, _settings.ActiveFile, StringComparison.OrdinalIgnoreCase));
         ActiveDocument = active ?? Documents.FirstOrDefault();
         Status = "Starting the simulator...";
-        await Target.ResetAsync();
+        await Simulator.ResetAsync();
         Status = "SCM running in the simulator";
+        if (_settings.UseBoard) await SwitchTargetAsync(true);
     }
 
     public void SaveSettings(Window window)
@@ -131,7 +133,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         return true;
     }
 
-    public void Dispose() => Target.Dispose();
+    public void Dispose()
+    {
+        _board?.Dispose();
+        Simulator.Dispose();
+    }
 
     // ---- files --------------------------------------------------------------------------------
 
@@ -291,6 +297,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 BuildSummary = $"Built ✓  {result.Size} bytes at {result.EntryPoint:X4}h";
                 Status = $"Built {Path.GetFileName(main)}: {result.Size} bytes, {result.Map.Symbols.Count} symbols, {result.Duration.TotalSeconds:F1} s";
                 WriteLog(Status + $"  ({result.HexFile})");
+                Target.Map = result.Map;
                 ApplyBreakpoints();
             }
             else

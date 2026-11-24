@@ -110,7 +110,27 @@ public sealed partial class Z180Cpu
 
     // ---- instruction execution --------------------------------------------------------------
 
+    private bool _flagsLoaded;
+
+    /// <summary>
+    /// Measured on the SC126's Z8S180 (2026-11-24): F bits 5 and 3 are never changed by
+    /// instructions - ADD, XOR, AND, CP, ADD HL leave them as they were; only POP AF and
+    /// EX AF,AF' load them. The Z80 model computes them as the Z80 does (ZEXALL).
+    /// </summary>
     private void Execute()
+    {
+        if (Model != CpuModel.Z180)
+        {
+            ExecuteInstruction();
+            return;
+        }
+        byte kept = (byte)(F & (FlagY | FlagX));
+        _flagsLoaded = false;
+        ExecuteInstruction();
+        if (!_flagsLoaded) F = (byte)((F & ~(FlagY | FlagX)) | kept);
+    }
+
+    private void ExecuteInstruction()
     {
         _opStart = PC;
         _idx = 0;
@@ -186,6 +206,7 @@ public sealed partial class Z180Cpu
             case 0x08:
                 {
                     ushort t = AF; AF = AF_; AF_ = t;
+                    _flagsLoaded = true;
                     break;
                 }
             case 0x10:
@@ -282,6 +303,7 @@ public sealed partial class Z180Cpu
                 break;
             case 0xC1: case 0xD1: case 0xE1: case 0xF1:
                 SetRp2(y >> 1, Pop());
+                if (op == 0xF1) _flagsLoaded = true;
                 break;
             case 0xC5: case 0xD5: case 0xE5: case 0xF5:
                 Push(GetRp2(y >> 1));

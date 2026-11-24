@@ -96,6 +96,7 @@ public partial class MainWindow : Window
             {
                 case "--bp": _vm.ActiveDocument?.ToggleBreakpoint(int.Parse(Next(), CultureInfo.InvariantCulture)); break;
                 case "--build": await _vm.BuildAsync(); break;
+                case "--board": await _vm.ConnectBoardAsync(); break;
                 case "--start": _vm.StartCommand.Execute(null); break;
                 case "--entry": _vm.StartAtEntryCommand.Execute(null); break;
                 case "--continue": _vm.StartCommand.Execute(null); break;
@@ -150,6 +151,8 @@ public partial class MainWindow : Window
     }
 
     private void Exit_Click(object sender, RoutedEventArgs e) => Close();
+
+    private void Ports_DropDownOpened(object? sender, EventArgs e) => _vm.RefreshPorts();
 
     private void OutputBox_TextChanged(object sender, TextChangedEventArgs e) => OutputBox.ScrollToEnd();
 

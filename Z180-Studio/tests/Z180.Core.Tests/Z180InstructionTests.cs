@@ -11,7 +11,26 @@ public class Z180InstructionTests
 
     public Z180InstructionTests()
     {
-        _cpu = new Z180Cpu(_bus) { PC = 0x8000, SP = 0xF000 };
+        _cpu = new Z180Cpu(_bus) { PC = 0x8000, SP = 0xF000, F = 0 };
+    }
+
+    /// <summary>Measured on the board's Z8S180: instructions never change F bits 5 and 3; POP AF loads them.</summary>
+    [Fact]
+    public void Undocumented_flag_bits_are_only_loaded_by_pop_af_and_ex_af()
+    {
+        Load(0x3E, 0x28, 0xC6, 0x00,          // LD A,28h ; ADD A,0     F stays 00h (Z80: 28h)
+             0x01, 0xFF, 0x00, 0xC5, 0xF1,    // AF = 00FFh via POP AF
+             0xAF,                            // XOR A                  F = 6Ch (Z80: 44h)
+             0x08);                           // EX AF,AF'
+        _cpu.Step(); _cpu.Step();
+        Assert.Equal(0x00, _cpu.F);
+        for (int i = 0; i < 3; i++) _cpu.Step();
+        Assert.Equal(0xFF, _cpu.F);
+        _cpu.Step();
+        Assert.Equal(0x6C, _cpu.F);
+        _cpu.AF_ = 0x0028;
+        _cpu.Step();
+        Assert.Equal(0x28, _cpu.F);
     }
 
     private void Load(params byte[] code) => _bus.Load(0x8000, code);

@@ -50,6 +50,8 @@ public sealed class AppSettings
     public double WindowHeight { get; set; } = 950;
     public bool WindowMaximized { get; set; }
     public string ToolchainRoot { get; set; } = Core.Build.ToolchainSettings.DefaultRoot;
+    public bool UseBoard { get; set; }
+    public string BoardPort { get; set; } = "COM30";
 
     /// <summary>Breakpoint lines per file.</summary>
     public Dictionary<string, List<int>> Breakpoints { get; set; } = new(StringComparer.OrdinalIgnoreCase);

@@ -6,7 +6,8 @@ namespace Z180.Core.Build;
 /// </summary>
 public sealed class SourceMap
 {
-    public sealed record Entry(ushort Address, int Length, SourceLocation Location);
+    /// <summary>A block of bytes from one source line; <see cref="IsCode"/> false for data (DB, strings).</summary>
+    public sealed record Entry(ushort Address, int Length, SourceLocation Location, bool IsCode = true);
 
     private readonly List<Entry> _entries = new();
     private readonly Dictionary<string, ushort> _symbols = new(StringComparer.Ordinal);
@@ -19,11 +20,11 @@ public sealed class SourceMap
 
     public IReadOnlyDictionary<string, ushort> Symbols => _symbols;
 
-    public void Add(ushort address, int length, string file, int line)
+    public void Add(ushort address, int length, string file, int line, bool isCode = true)
     {
         if (length <= 0) return;
         if (_entries.Count > 0 && _entries[^1].Address > address) _sorted = false;
-        _entries.Add(new Entry(address, length, new SourceLocation(file, line)));
+        _entries.Add(new Entry(address, length, new SourceLocation(file, line), isCode));
     }
 
     public void AddSymbol(string name, ushort value) => _symbols[name] = value;
@@ -65,6 +66,7 @@ public sealed class SourceMap
             var e = _entries[mid];
             if (e.Address == address)
             {
+                if (!e.IsCode) return false;
                 if (mid == 0) return true;
                 var prev = _entries[mid - 1];
                 return prev.Location != e.Location || prev.Address + prev.Length != address;
@@ -85,7 +87,7 @@ public sealed class SourceMap
         int lastEnd = -1;
         foreach (var e in _entries)
         {
-            if (e.Location.Line != line || !SameFile(e.Location.File, file)) continue;
+            if (!e.IsCode || e.Location.Line != line || !SameFile(e.Location.File, file)) continue;
             if (e.Address != lastEnd) result.Add(e.Address);
             lastEnd = e.Address + e.Length;
         }
@@ -97,7 +99,7 @@ public sealed class SourceMap
     {
         int? best = null;
         foreach (var e in _entries)
-            if (SameFile(e.Location.File, file) && e.Location.Line >= line && (best == null || e.Location.Line < best))
+            if (e.IsCode && SameFile(e.Location.File, file) && e.Location.Line >= line && (best == null || e.Location.Line < best))
                 best = e.Location.Line;
         return best;
     }

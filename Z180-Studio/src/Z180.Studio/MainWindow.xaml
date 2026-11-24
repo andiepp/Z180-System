@@ -162,13 +162,15 @@
                     <Border Style="{StaticResource ToolSeparator}"/>
                     <Border CornerRadius="6" Background="{StaticResource PanelBackground}" Padding="2">
                         <StackPanel Orientation="Horizontal">
-                            <RadioButton Style="{StaticResource Segment}" IsChecked="True" ToolTip="SC126 simulator with SCM S6 1.3.1">
+                            <RadioButton Style="{StaticResource Segment}" GroupName="target" IsChecked="{Binding IsSimulator, Mode=OneWay}"
+                                         ToolTip="SC126 simulator with SCM S6 1.3.1">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Style="{StaticResource Glyph}" Text="&#xE7F8;" Margin="0,0,6,0"/>
                                     <TextBlock Text="Simulator"/>
                                 </StackPanel>
                             </RadioButton>
-                            <RadioButton Style="{StaticResource Segment}" IsEnabled="False" ToolTip="Real board on COM30 / WiFi - step S5">
+                            <RadioButton Style="{StaticResource Segment}" GroupName="target" IsChecked="{Binding UseBoard}"
+                                         ToolTip="The real SC126 through SCM on the serial port (DTR resets the board)">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Style="{StaticResource Glyph}" Text="&#xE964;" Margin="0,0,6,0"/>
                                     <TextBlock Text="SC126 board"/>
@@ -176,6 +178,10 @@
                             </RadioButton>
                         </StackPanel>
                     </Border>
+                    <ComboBox ItemsSource="{Binding Ports}" Text="{Binding BoardPort, UpdateSourceTrigger=LostFocus}" IsEditable="True"
+                              Width="112" Margin="6,0,0,0" VerticalAlignment="Center" IsEnabled="{Binding IsSimulator}"
+                              ToolTip="Serial port of the board (USB adapter on serial A)" DropDownOpened="Ports_DropDownOpened"/>
+                    <TextBlock Text="{Binding Connection}" Foreground="{StaticResource Teal}" VerticalAlignment="Center" Margin="8,0,0,0" FontSize="12"/>
                     <Border Style="{StaticResource ToolSeparator}"/>
                     <Button Style="{StaticResource ToolButton}" Command="{Binding BuildCommand}" ToolTip="Build (F7)">
                         <StackPanel Orientation="Horizontal">
@@ -204,7 +210,8 @@
                     <Button Style="{StaticResource ToolButton}" Command="{Binding ResetCommand}" ToolTip="Reset the Z180: SCM restarts (Shift+F5)">
                         <TextBlock Style="{StaticResource Glyph}" Text="&#xE72C;"/></Button>
                     <Border Style="{StaticResource ToolSeparator}"/>
-                    <ToggleButton IsChecked="{Binding RealTime}" Padding="10,4" VerticalAlignment="Center" ToolTip="Run at the speed of the board (18.432 MHz) or as fast as possible">
+                    <ToggleButton IsChecked="{Binding RealTime}" Padding="10,4" VerticalAlignment="Center" IsEnabled="{Binding IsSimulator}"
+                                  ToolTip="Simulator: run at the speed of the board (18.432 MHz) or as fast as possible">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Style="{StaticResource Glyph}" Text="&#xE823;" Margin="0,0,6,0"/>
                             <TextBlock Text="Real time"/>
@@ -299,12 +306,20 @@
                                     </ItemsControl.ItemsPanel>
                                 </ItemsControl>
                             </Expander>
-                            <TextBlock Text="{Binding Io.BoardInfo}" Foreground="{StaticResource TextDim}" FontFamily="{StaticResource Mono}" FontSize="11" Margin="0,8,0,0" TextWrapping="Wrap"/>
+                            <TextBlock Text="{Binding Io.BoardInfo}" Foreground="{StaticResource TextDim}" FontFamily="{StaticResource Mono}" FontSize="11" Margin="0,8,0,0" TextWrapping="Wrap"
+                                       Visibility="{Binding IsSimulator, Converter={StaticResource Visible}}"/>
                         </StackPanel>
                     </Border>
 
                     <!-- I/O -->
-                    <Border Style="{StaticResource Card}">
+                    <Border Style="{StaticResource Card}" Visibility="{Binding UseBoard, Converter={StaticResource Visible}}">
+                        <StackPanel>
+                            <TextBlock Text="I/O  -  real board" Style="{StaticResource CardTitle}"/>
+                            <TextBlock TextWrapping="Wrap" Foreground="{StaticResource TextDim}" FontSize="12"
+                                       Text="The LEDs, PIO and CTC of the real board are on the board itself. While stopped, ports can be read with SCM's I command in the console (I 68 = PIO A data, I 88 = CTC 0), outputs set with O. The simulator shows them here."/>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Card}" Visibility="{Binding IsSimulator, Converter={StaticResource Visible}}">
                         <StackPanel>
                             <TextBlock Text="I/O  -  SC126 LEDs, SC717 PIO, SC718 CTC" Style="{StaticResource CardTitle}"/>
                             <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
@@ -442,7 +457,8 @@
         <DockPanel Grid.Row="5" Margin="14,2,14,6">
             <TextBlock DockPanel.Dock="Right" Foreground="{StaticResource TextDim}" FontSize="12"
                        Text="F5 run  F10/F11 step  F9 breakpoint  F7 build"/>
-            <TextBlock DockPanel.Dock="Right" Text="{Binding BoardTime, StringFormat=board time {0}}" Foreground="{StaticResource TextDim}" FontSize="12" Margin="0,0,24,0"/>
+            <TextBlock DockPanel.Dock="Right" Text="{Binding BoardTime, StringFormat=board time {0}}" Foreground="{StaticResource TextDim}" FontSize="12" Margin="0,0,24,0"
+                       Visibility="{Binding IsSimulator, Converter={StaticResource Visible}}"/>
             <TextBlock Text="{Binding Status}" Foreground="{StaticResource TextDim}" FontSize="12" TextTrimming="CharacterEllipsis"/>
         </DockPanel>
     </Grid>

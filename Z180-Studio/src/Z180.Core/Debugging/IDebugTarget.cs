@@ -55,6 +55,8 @@ public enum StopReason
     /// <summary>A step did not finish in time (e.g. an endless loop under step over).</summary>
     Timeout,
     Reset,
+    /// <summary>The program returned to the monitor prompt (board target).</summary>
+    Exited,
 }
 
 /// <summary>
@@ -65,6 +67,9 @@ public interface IDebugTarget : IDisposable
     string Name { get; }
     TargetState State { get; }
     StopReason LastStop { get; }
+
+    /// <summary>Line map of the loaded program (used by step out on the board).</summary>
+    SourceMap? Map { get; set; }
 
     /// <summary>Breakpoint addresses (logical). Change them only while stopped or through the methods.</summary>
     IReadOnlyCollection<ushort> Breakpoints { get; }

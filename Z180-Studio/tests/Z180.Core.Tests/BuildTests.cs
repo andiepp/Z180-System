@@ -106,6 +106,7 @@ public class BuildTests(ITestOutputHelper output)
         Assert.Equal(new SourceLocation(main, 4), r.Map.Locate(0x8006));   // MLT BC (ED 4C)
         Assert.Equal(new ushort[] { 0x8008 }, r.Map.AddressesOf(main, 5));
         Assert.Equal(0x8003, r.Map.Symbols["sub1"]);
+        Assert.True(r.Map.IsLineStart(0x8003));
         Assert.Equal("sub1+1", r.Map.SymbolFor(0x8004));
         Assert.True(File.Exists(r.HexFile));
     }

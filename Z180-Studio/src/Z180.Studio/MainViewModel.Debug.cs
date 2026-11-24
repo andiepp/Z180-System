@@ -111,16 +111,16 @@ public sealed partial class MainViewModel
         SaveAllCommand = new RelayCommand(() => { foreach (var d in Documents.Where(d => d.IsDirty)) d.Save(); });
         CloseCommand = new RelayCommand(p => Close(p as SourceDocument ?? ActiveDocument));
         BuildCommand = new RelayCommand(async () => await BuildAsync(), () => Idle() && ActiveDocument != null);
-        StartCommand = new RelayCommand(async () => await StartOrContinueAsync(), () => Idle() && (IsStopped || ActiveDocument != null));
-        StartAtEntryCommand = new RelayCommand(async () => await StartProgramAsync(stopAtEntry: true), () => Idle() && ActiveDocument != null);
-        StartWithoutDebuggingCommand = new RelayCommand(async () => await StartProgramAsync(stopAtEntry: false, ignoreBreakpoints: true), () => Idle() && ActiveDocument != null);
-        LoadCommand = new RelayCommand(async () => await LoadProgramAsync(), () => Idle() && ActiveDocument != null);
-        PauseCommand = new RelayCommand(() => Target.Pause(), () => IsRunning);
-        ResetCommand = new RelayCommand(async () => await ResetAsync(), Idle);
-        StepIntoCommand = new RelayCommand(async () => await StepAsync(over: false), () => Idle() && (IsStopped || ActiveDocument != null));
-        StepOverCommand = new RelayCommand(async () => await StepAsync(over: true), CanStep);
-        StepOutCommand = new RelayCommand(async () => await RunCommandAsync(Target.StepOutAsync()), CanStep);
-        RunToCursorCommand = new RelayCommand(async () => await RunToCursorAsync(), () => CanStep() && ActiveDocument != null);
+        StartCommand = new RelayCommand(async () => await Guard(StartOrContinueAsync), () => Idle() && (IsStopped || ActiveDocument != null));
+        StartAtEntryCommand = new RelayCommand(async () => await Guard(() => StartProgramAsync(stopAtEntry: true)), () => Idle() && ActiveDocument != null);
+        StartWithoutDebuggingCommand = new RelayCommand(async () => await Guard(() => StartProgramAsync(stopAtEntry: false, ignoreBreakpoints: true)), () => Idle() && ActiveDocument != null);
+        LoadCommand = new RelayCommand(async () => await Guard(LoadProgramAsync), () => Idle() && ActiveDocument != null);
+        PauseCommand = new RelayCommand(PauseTarget, () => IsRunning);
+        ResetCommand = new RelayCommand(async () => await Guard(ResetAsync), Idle);
+        StepIntoCommand = new RelayCommand(async () => await Guard(() => StepAsync(over: false)), () => Idle() && (IsStopped || ActiveDocument != null));
+        StepOverCommand = new RelayCommand(async () => await Guard(() => StepAsync(over: true)), CanStep);
+        StepOutCommand = new RelayCommand(async () => await Guard(() => RunCommandAsync(Target.StepOutAsync())), CanStep);
+        RunToCursorCommand = new RelayCommand(async () => await Guard(RunToCursorAsync), () => CanStep() && ActiveDocument != null);
         ToggleBreakpointCommand = new RelayCommand(() => ActiveDocument?.ToggleBreakpoint(ActiveDocument.CaretLine), () => ActiveDocument != null);
         ClearBreakpointsCommand = new RelayCommand(ClearAllBreakpoints);
         ApplyRegistersCommand = new RelayCommand(ApplyRegisters, () => IsStopped);
@@ -148,6 +148,13 @@ public sealed partial class MainViewModel
     }
 
     // ---- program control ----------------------------------------------------------------------
+
+    private void PauseTarget()
+    {
+        Target.Pause();
+        if (UseBoard)
+            Status = "The board cannot be paused (no NMI on the SC126): it stops at the next breakpoint - or reset it (Shift+F5)";
+    }
 
     private async Task StartOrContinueAsync()
     {
@@ -298,7 +305,9 @@ public sealed partial class MainViewModel
         {
             StateText = "Running";
             PcLocation = "";
-            if (!Busy) Status = "Running";
+            if (reason == StopReason.Exited) Status = "The program returned to SCM";
+            else if (reason == StopReason.Trap) Status = "TRAP: undefined opcode - SCM restarted";
+            else if (!Busy) Status = "Running";
             ClearExecutionLines();
             return;
         }
@@ -447,7 +456,7 @@ public sealed partial class MainViewModel
             {
                 ushort a = (ushort)(pc - back);
                 if (symbolStart == null && symbols.Contains(a)) symbolStart = a;
-                if (back > 0 && back <= 12 && map.IsLineStart(a)) lineStart = a;
+                if (back > 0 && back <= 24 && map.IsLineStart(a)) lineStart = a;
             }
             start = (ushort)(symbolStart ?? lineStart ?? pc);
         }

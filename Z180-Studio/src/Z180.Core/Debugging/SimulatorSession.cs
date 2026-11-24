@@ -39,11 +39,15 @@ public sealed class SimulatorSession : IDebugTarget
     }
 
     public string Name => "Simulator";
+    public SourceMap? Map { get; set; }
     public Sc126Board Board { get; } = new();
     public object Sync { get; } = new();
 
     /// <summary>Run at the board's speed (true) or as fast as possible.</summary>
     public bool RealTime { get; set; } = true;
+
+    /// <summary>Stop when the CPU traps (debugger); false lets SCM restart as on the real board.</summary>
+    public bool StopOnTrap { get; set; } = true;
 
     public TargetState State { get; private set; } = TargetState.Stopped;
     public StopReason LastStop { get; private set; } = StopReason.Reset;
@@ -339,7 +343,7 @@ public sealed class SimulatorSession : IDebugTarget
                     job.Before?.Invoke();
                     Board.Step();
                     byte trap = (byte)(cpu.Itc & Z180Cpu.ItcTrap);
-                    if (trap != 0 && lastTrap == 0) return StopReason.Trap;
+                    if (trap != 0 && lastTrap == 0 && StopOnTrap) return StopReason.Trap;
                     lastTrap = trap;
                     if (job.Until != null && job.Until()) return job.UntilReason;
                     if (_pause) return StopReason.Pause;

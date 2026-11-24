@@ -22,8 +22,9 @@ Successor of ZASMO (History\SC126_Z180_Motherboard\ZASMO). Design and steps: [do
 
 ```
 dotnet build Z180Studio.slnx
-dotnet test tests/Z180.Core.Tests --filter "Category!=Long"          # unit + toolchain tests, ~10 s
+dotnet test tests/Z180.Core.Tests --filter "Category!=Long&Category!=Board"   # unit + toolchain tests, ~20 s
 dotnet test tests/Z180.Core.Tests -c Release --filter "Category=Long" # ZEXDOC + ZEXALL, ~4 min
+dotnet test tests/Z180.Core.Tests --filter "Category=Board"          # real SC126 on COM30, ~2 min
 ```
 
 ## Build pipeline (Z180.Core.Build)
@@ -56,6 +57,30 @@ Toolchains in `I:\Z180-Toolchain` (zmac 18oct2022, z88dk 2.3), set in `Toolchain
   (also `--entry`, `--continue`, `--step N`, `--type TEXT`, `--pio A|B HEX`, `--tab N`).
 - Debugging goes through `IDebugTarget` (Core/Debugging); `SimulatorSession` runs the board on its own
   thread in real time or as fast as possible. The board target follows in S5.
+
+## The real board (Z180.Core.Debugging.ScmTarget)
+
+![Debugging hello.c on the SC126](docs/images/main-window-board.png)
+
+The board target talks to SCM S6 1.3.1 on serial A (COM30, 115200):
+- **Reset**: DTR (ZASMO modification: DTR asserted holds the Z180 in reset); opening the port does not reset.
+- **Download**: Intel HEX records at full speed (SCM answers `Ready`), read back with `M` and compared.
+  2 KB: 0.5 s download + 1.3 s verify.
+- **Breakpoints**: the IDE plants `RST 28` bytes (SCM reports a foreign RST 28 as `Trap` with the
+  registers and resumes with `G` at that address). All planted bytes are removed at every stop.
+- **Steps**: instruction steps with SCM's `S` (SCM predicts the next address and steps over monitor
+  calls), ~90 ms each; line steps and step over/out with temporary breakpoints on every other line
+  start of the program (only code lines: zmac `u` records / SDCC code sections), ~95 ms.
+- **Registers**: `R` (two lines incl. SP, alternate set, IR), edits with `R name` + value.
+- **End of program**: a bare prompt = returned to SCM; the SCM banner = restart, ITC bit 7 tells a TRAP.
+- The protocol traffic is not shown in the console: only the program's own output.
+- A running program cannot be paused (no NMI on the SC126): it stops at breakpoints, or reset.
+- Tests: `ScmTargetTests` run the same protocol against the simulator's SCM;
+  `dotnet test --filter Category=Board` runs them on the real board (resets it, uses its RAM).
+
+**Measured on the board:** the Z8S180 never changes F bits 5 and 3 in instructions (only POP AF and
+EX AF,AF' load them), unlike the Z80. The Z180 model does the same; a 150-instruction trace through the
+C startup and printf is now identical on board and simulator.
 
 ## Simulator model (Z180.Core.Machine)
 

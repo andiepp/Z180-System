@@ -93,7 +93,7 @@ public sealed partial class Builder(ToolchainSettings settings)
         var map = new SourceMap();
         var lineCounters = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         string? file = null;
-        var pending = new List<(ushort Address, int Length)>();
+        var pending = new List<(ushort Address, int Length, bool IsCode)>();
         foreach (string line in lines)
         {
             if (line.Length >= 11 && line[4] == ' ' && line[9] == ' ' && line.Length > 10 && line[11 - 1] != ' ' && IsHex4(line, 0) && IsHex4(line, 5))
@@ -108,12 +108,20 @@ public sealed partial class Builder(ToolchainSettings settings)
                         lineCounters.TryAdd(file, 0);
                         break;
                     case 'd':
-                        pending.Add((address, rest.Trim().Length / 2));
+                        pending.Add((address, rest.Trim().Length / 2, true));
+                        break;
+                    case 'u':
+                        // usage of the preceding bytes: "03 01" = 3 bytes of code, "01 02" = data
+                        if (pending.Count > 0 && pending[^1].Address == address)
+                        {
+                            var usage = rest.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                            if (usage.Length >= 2) pending[^1] = pending[^1] with { IsCode = usage[1] == "01" };
+                        }
                         break;
                     case 's':
                         if (file == null) break;
                         int n = ++lineCounters[file];
-                        foreach (var (a, len) in pending) map.Add(a, len, file, n);
+                        foreach (var (a, len, code) in pending) map.Add(a, len, file, n, code);
                         pending.Clear();
                         break;
                 }
@@ -318,7 +326,10 @@ public sealed partial class Builder(ToolchainSettings settings)
                 location[section] = offset + length;
                 if (isC)
                 {
-                    if (cFile != null) blocks.Add((section, offset, length, cFile, cLine));
+                    // only the code: string constants and variables (rodata_, data_, bss_ sections)
+                    // must not become line starts (stepping on the board plants RST 28 there)
+                    if (cFile != null && section.StartsWith("code", StringComparison.Ordinal))
+                        blocks.Add((section, offset, length, cFile, cLine));
                 }
                 else
                 {
@@ -350,7 +361,7 @@ public sealed partial class Builder(ToolchainSettings settings)
 
         foreach (var b in blocks)
             if (bases.TryGetValue(b.Section, out int baseAddress))
-                map.Add((ushort)(baseAddress + b.Offset), b.Length, b.File, b.Line);
+                map.Add((ushort)(baseAddress + b.Offset), b.Length, b.File, b.Line, b.Section.StartsWith("code", StringComparison.Ordinal));
 
         void CheckLabel(string src, int offset)
         {
