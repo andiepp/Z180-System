@@ -20,3 +20,6 @@ Z180-Studio/firmware/**/secrets.h
 
 # flash backups (may contain WiFi credentials)
 Z180-Studio/firmware/backup/
+
+# WiFi credentials of the old bridge firmware
+History/SC126_Z180_Motherboard/SerialToWiFiHHB/include/secrets.h
