@@ -107,7 +107,7 @@ it to `%LocalAppData%\Programs\Z180 Studio` and puts the shortcut "Z180 Studio" 
 | Memory | 128 bytes from an address or symbol; edit the hex and press Enter to write |
 | Console | SCM's console (serial A, or serial B over WiFi): type commands, paste HEX files |
 | Output, Problems | build output and messages; double-click a problem to go to its line |
-| Disassembly | the code around PC with symbols, bytes, instructions, source lines and breakpoints |
+| Disassembly | the code around PC with symbols, bytes, instructions, source lines and breakpoints; data of the program (`.DB`, `.DW`, C strings and variables) as `DB` lines, strings in quotes |
 | Status bar | messages, board time of the simulator, keys |
 
 ## 4. Writing programs

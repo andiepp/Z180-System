@@ -294,6 +294,10 @@ public sealed partial class Builder(ToolchainSettings settings)
     [GeneratedRegex(@"^\s*(?<n>\d+)\s+(?<addr>[0-9a-f]{4})\s+(?<bytes>[0-9a-f]+)(?:\s+(?<src>.*))?$")]
     private static partial Regex LisCodeRegex();
 
+    // continuation of a long DEFM: "              6f19004300006e20  "
+    [GeneratedRegex(@"^\s{8,}(?<bytes>(?:[0-9a-f]{2})+)\s*$")]
+    private static partial Regex LisContinuationRegex();
+
     // listing line without code: "   340                          l_main_00102:"
     [GeneratedRegex(@"^\s*(?<n>\d+)\s{2,}(?<src>.*)$")]
     private static partial Regex LisTextRegex();
@@ -322,12 +326,23 @@ public sealed partial class Builder(ToolchainSettings settings)
         var location = new Dictionary<string, int>();     // section -> current offset
         var bases = new Dictionary<string, int>();        // section -> address of offset 0
         var blocks = new List<(string Section, int Offset, int Length, string File, int Line)>();
+        var dataBlocks = new List<(string Section, int Offset, int Length)>();
         string section = "code_compiler";
         string? cFile = null;
         int cLine = 0;
 
         foreach (string line in lis)
         {
+            // a long DEFM continues its bytes on lines without line number and address
+            var more = LisContinuationRegex().Match(line);
+            if (more.Success && isC && dataBlocks.Count > 0 && !section.StartsWith("code", StringComparison.Ordinal))
+            {
+                int extra = more.Groups["bytes"].Value.Length / 2;
+                var last = dataBlocks[^1];
+                dataBlocks[^1] = last with { Length = last.Length + extra };
+                location[section] = last.Offset + last.Length + extra;
+                continue;
+            }
             var code = LisCodeRegex().Match(line);
             string src;
             if (code.Success)
@@ -340,8 +355,14 @@ public sealed partial class Builder(ToolchainSettings settings)
                 {
                     // only the code: string constants and variables (rodata_, data_, bss_ sections)
                     // must not become line starts (stepping on the board plants RST 28 there)
-                    if (cFile != null && section.StartsWith("code", StringComparison.Ordinal))
-                        blocks.Add((section, offset, length, cFile, cLine));
+                    if (section.StartsWith("code", StringComparison.Ordinal))
+                    {
+                        if (cFile != null) blocks.Add((section, offset, length, cFile, cLine));
+                    }
+                    else
+                    {
+                        dataBlocks.Add((section, offset, length));   // shown as DB in the disassembly
+                    }
                 }
                 else
                 {
@@ -374,6 +395,9 @@ public sealed partial class Builder(ToolchainSettings settings)
         foreach (var b in blocks)
             if (bases.TryGetValue(b.Section, out int baseAddress))
                 map.Add((ushort)(baseAddress + b.Offset), b.Length, b.File, b.Line, b.Section.StartsWith("code", StringComparison.Ordinal));
+        foreach (var d in dataBlocks)
+            if (bases.TryGetValue(d.Section, out int baseAddress))
+                map.AddData((ushort)(baseAddress + d.Offset), d.Length);
 
         void CheckLabel(string src, int offset)
         {

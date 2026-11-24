@@ -25,6 +25,29 @@ public sealed class SourceMap
         if (length <= 0) return;
         if (_entries.Count > 0 && _entries[^1].Address > address) _sorted = false;
         _entries.Add(new Entry(address, length, new SourceLocation(file, line), isCode));
+        if (!isCode) AddData(address, length);
+    }
+
+    // data bytes of the program (assembler DB/DW/DS, C constants and variables): the disassembly
+    // shows them as DB instead of decoding them as instructions
+    private readonly List<(ushort Address, int Length)> _data = new();
+
+    /// <summary>Marks bytes as data (no source line needed: C strings and variables).</summary>
+    public void AddData(ushort address, int length)
+    {
+        if (length > 0) _data.Add((address, length));
+    }
+
+    /// <summary>Number of data bytes from <paramref name="address"/> to the end of its data block, 0 for code.</summary>
+    public int DataLengthAt(ushort address)
+    {
+        int best = 0;
+        foreach (var (a, len) in _data)
+        {
+            int offset = (ushort)(address - a);
+            if (offset < len) best = Math.Max(best, len - offset);
+        }
+        return best;
     }
 
     public void AddSymbol(string name, ushort value) => _symbols[name] = value;

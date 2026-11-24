@@ -38,6 +38,34 @@ public static class Disassembler
         return (char.IsLetter(s[0]) ? "0" : "") + s + "h";
     }
 
+    /// <summary>
+    /// Data bytes as a DB line: runs of printable characters as a string, the rest in hex
+    /// (<c>DB "Hello",0Dh,0Ah,00h</c>). A run needs three characters, or two when a terminator
+    /// (00h, CR, LF) follows - so that numbers such as 5678h do not show as "xV".
+    /// </summary>
+    public static string FormatData(IReadOnlyList<byte> bytes)
+    {
+        var parts = new List<string>();
+        int i = 0;
+        while (i < bytes.Count)
+        {
+            int j = i;
+            while (j < bytes.Count && bytes[j] is >= 0x20 and < 0x7F and not (byte)'"') j++;
+            bool terminated = j < bytes.Count && bytes[j] is 0x00 or 0x0D or 0x0A;
+            if (j - i >= 3 || (j - i == 2 && terminated))
+            {
+                parts.Add("\"" + string.Concat(Enumerable.Range(i, j - i).Select(k => (char)bytes[k])) + "\"");
+                i = j;
+            }
+            else
+            {
+                parts.Add(Hex8(bytes[i]));
+                i++;
+            }
+        }
+        return "DB " + string.Join(",", parts);
+    }
+
     /// <summary>Disassembles the instruction at <paramref name="address"/>.</summary>
     /// <param name="symbol">Optional name for an address operand (e.g. a label).</param>
     public static Instruction Decode(Func<ushort, byte> read, ushort address, Func<ushort, string?>? symbol = null)

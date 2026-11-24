@@ -112,6 +112,33 @@ public class BuildTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public async Task Assembler_data_is_marked_as_data_not_code()
+    {
+        string dir = TempDir();
+        string main = Path.Combine(dir, "data.z");
+        File.WriteAllText(main, "  .ORG 8000h\nstart: ld a,(count)\n  ret\ncount: .DB 0\nmsg: .DB \"Hi\",0Dh,0Ah,0\nword: .DW 1234h\n");
+        var r = await _builder.BuildAsync(new BuildProject(main));
+        Report(r);
+        Assert.True(r.Success);
+        Assert.Equal(0, r.Map.DataLengthAt(0x8000));          // LD A,(nn)
+        Assert.Equal(0, r.Map.DataLengthAt(0x8003));          // RET
+        Assert.Equal(1, r.Map.DataLengthAt(r.Map.Symbols["count"]));
+        Assert.Equal(5, r.Map.DataLengthAt(r.Map.Symbols["msg"]));
+        Assert.Equal(2, r.Map.DataLengthAt(r.Map.Symbols["word"]));
+        Assert.False(r.Map.IsLineStart(r.Map.Symbols["count"]));   // never a step target
+    }
+
+    [Fact]
+    public void Data_lines_show_strings_and_hex()
+    {
+        Assert.Equal("DB 00h", Z180.Core.Cpu.Disassembler.FormatData(new byte[] { 0 }));
+        Assert.Equal("DB \"Hi\",0Dh,0Ah,00h", Z180.Core.Cpu.Disassembler.FormatData("Hi\r\n\0"u8.ToArray()));
+        Assert.Equal("DB 41h,0FFh", Z180.Core.Cpu.Disassembler.FormatData(new byte[] { 0x41, 0xFF }));   // one letter stays hex
+        Assert.Equal("DB 34h,12h,78h,56h", Z180.Core.Cpu.Disassembler.FormatData(new byte[] { 0x34, 0x12, 0x78, 0x56 }));   // DW 1234h,5678h, not "xV"
+        Assert.Equal("DB \"abc\"", Z180.Core.Cpu.Disassembler.FormatData("abc"u8.ToArray()));
+    }
+
+    [Fact]
     public async Task Missing_include_is_reported()
     {
         string dir = TempDir();
@@ -152,6 +179,12 @@ public class BuildTests(ITestOutputHelper output)
         Assert.NotEmpty(r.Map.AddressesOf(file, 14));   // printf
         Assert.Empty(r.Map.AddressesOf(file, 10));      // blank line
         Assert.False(File.Exists(file + ".lis"));       // listing moved out of the source folder
+        Assert.Equal(0, r.Map.DataLengthAt(main));      // code
+        // the string constant (rodata) is data for the disassembly
+        byte[] text = "Hello from C"u8.ToArray();
+        var seg = r.Image.First(s => s.Data.AsSpan().IndexOf(text) >= 0);
+        ushort str = (ushort)(seg.Address + seg.Data.AsSpan().IndexOf(text));
+        Assert.True(r.Map.DataLengthAt(str) >= text.Length);
 
         string console = RunUnderScm(r, out var board);
         output.WriteLine(console);

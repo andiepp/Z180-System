@@ -511,8 +511,8 @@
                                         <ColumnDefinition Width="20"/>
                                         <ColumnDefinition Width="60"/>
                                         <ColumnDefinition Width="150"/>
-                                        <ColumnDefinition Width="120"/>
-                                        <ColumnDefinition Width="280"/>
+                                        <ColumnDefinition Width="200"/>
+                                        <ColumnDefinition Width="300"/>
                                         <ColumnDefinition Width="*"/>
                                     </Grid.ColumnDefinitions>
                                     <TextBlock Grid.Column="0" Text="&#x25CF;" Foreground="{StaticResource BreakpointBrush}"

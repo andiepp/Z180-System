@@ -483,6 +483,21 @@ public sealed partial class MainViewModel
         ushort addr = start;
         for (int i = 0; i < 48 && (ushort)(addr - start) < 240; i++)
         {
+            int data = map?.DataLengthAt(addr) ?? 0;
+            if (data > 0)
+            {
+                // DB/DW/strings/variables: up to 8 bytes per line, a new line at each label
+                int n = Math.Min(data, 8);
+                for (int k = 1; k < n; k++)
+                    if (Symbol((ushort)(addr + k)) != null) { n = k; break; }
+                var dataBytes = Enumerable.Range(0, n).Select(k => Read((ushort)(addr + k))).ToArray();
+                var dataLoc = map!.Locate(addr);
+                bool firstOfLine = dataLoc != null && (addr == 0 || map.Locate((ushort)(addr - 1)) != dataLoc);
+                lines.Add(new DisasmLine(addr, Symbol(addr) ?? "", string.Join(" ", dataBytes.Select(b => b.ToString("X2"))),
+                    Disassembler.FormatData(dataBytes), firstOfLine ? dataLoc!.ToString() : "", addr == pc, bps.Contains(addr)));
+                addr = (ushort)(addr + n);
+                continue;
+            }
             var ins = Disassembler.Decode(Read, addr, Symbol);
             string bytes = string.Join(" ", Enumerable.Range(0, ins.Length).Select(k => Read((ushort)(addr + k)).ToString("X2")));
             string label = Symbol(addr) ?? "";
