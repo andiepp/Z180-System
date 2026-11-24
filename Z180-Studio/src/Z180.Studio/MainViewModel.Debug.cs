@@ -190,7 +190,8 @@ public sealed partial class MainViewModel
         var build = await EnsureBuiltAsync();
         if (build == null) return;
         await Target.LoadAsync(build);
-        Status = $"Loaded {build.Size} bytes at {build.EntryPoint:X4}h - start with G {build.EntryPoint:X4} in the console";
+        SetConnection(true);
+        Status =$"Loaded {build.Size} bytes at {build.EntryPoint:X4}h - start with G {build.EntryPoint:X4} in the console";
         WriteLog(Status);
     }
 
@@ -296,7 +297,8 @@ public sealed partial class MainViewModel
                 foreach (ushort a in addresses) Target.SetBreakpoint(a, true);
             }
         }
-        RefreshDisassembly();
+        // only while a program is stopped: before F5 the board may not answer yet (F5 resets it first)
+        if (IsStopped) RefreshDisassembly();
     }
 
     private void ClearAllBreakpoints()

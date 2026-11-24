@@ -239,7 +239,11 @@ memory can be changed. A TRAP (undefined opcode) stops the simulator with a mess
 
 ### 7.1 USB
 
-Choose "SC126 board" in the toolbar with COM30 in the port box. Z180 Studio checks that SCM answers. F5
+Choose "SC126 board" in the toolbar with COM30 in the port box. Z180 Studio checks that SCM answers; the
+text next to the port box shows the result ("COM30: SCM answers" or "COM30: no SCM prompt") and is updated
+by every reset, download, start and stop. "No SCM prompt" usually means that the console is still on
+serial B after WiFi work, that a program is running, or that jumper P3 is fitted: Shift+F5 resets the
+board. F5
 resets the board (DTR), downloads the program as Intel HEX, reads it back to verify, and starts it with
 `G 8000`; the console shows what the program prints. Jumper P3 must be removed (SCM).
 

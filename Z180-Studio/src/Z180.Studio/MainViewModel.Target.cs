@@ -73,7 +73,21 @@ public sealed partial class MainViewModel
         if (target is ScmTarget scm) scm.Log -= OnTargetLog;
     }
 
-    private void OnTargetState(TargetState state, StopReason reason) => _ui.BeginInvoke(() => OnTargetStateChanged(state, reason));
+    private void OnTargetState(TargetState state, StopReason reason) => _ui.BeginInvoke(() =>
+    {
+        // every state change of the board target comes from an SCM answer (banner, prompt, Trap, step)
+        if (_useBoard && reason != StopReason.Timeout) SetConnection(true);
+        OnTargetStateChanged(state, reason);
+    });
+
+    /// <summary>Toolbar text: refreshed by every board operation, not only the probe when connecting.</summary>
+    private void SetConnection(bool answers)
+    {
+        if (!_useBoard || _board == null) return;
+        Connection = answers ? $"{_connectedPort}: SCM answers" : $"{_connectedPort}: no SCM prompt";
+    }
+
+    private string _connectedPort = "";
     private void OnTargetLog(string text) => _ui.BeginInvoke(() => WriteLog(text));
 
     private async Task SwitchTargetAsync(bool board)
@@ -115,6 +129,7 @@ public sealed partial class MainViewModel
                 // the simulator keeps running in the background; its console is not shown
                 DetachTarget(Simulator);
                 _board = target;
+                _connectedPort = BoardPort;
                 _useBoard = true;
                 AttachTarget(target);
                 ConsoleOutput?.Invoke(System.Text.Encoding.ASCII.GetBytes($"\n--- SC126 board on {BoardPort} ---\n"));
@@ -125,7 +140,7 @@ public sealed partial class MainViewModel
                     await Task.Run(tcp.SwitchConsoleToSerialB);
                     answers = await target.ProbeAsync();
                 }
-                Connection = answers ? $"{BoardPort}: SCM answers" : $"{BoardPort}: no SCM prompt";
+                SetConnection(answers);
                 Status = answers
                     ? $"Connected to the SC126 on {BoardPort} (SCM prompt) - F5 resets the board, loads and starts the program"
                     : wifi
@@ -172,6 +187,7 @@ public sealed partial class MainViewModel
         {
             Status = ex.Message;
             WriteLog($"{Target.Name}: {ex.Message}");
+            if (ex is TimeoutException) SetConnection(false);
             ShowPane?.Invoke("output");
         }
     }
