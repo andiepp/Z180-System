@@ -1,6 +1,6 @@
 # Z180 Studio - design draft
 
-Status: DRAFT 2026-11-24, waiting for approval.
+Status: APPROVED 2026-11-24 with decisions D1-D8 as recommended (D2: CONSOLE 2 via USB; D3: no reset wire). Steps S1-S8 done 2026-11-24 (Z180 Studio 1.0); the CYD firmware is written but not flashed.
 
 Z180 Studio replaces ZASMO (2024, .NET 8, Prism + Syncfusion) as the development environment for the
 SC126 Z180 system. It follows IM6100 Studio: one .NET 10 WPF window (Fluent dark), a core library with

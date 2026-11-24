@@ -59,6 +59,9 @@ public sealed class AppSettings
     /// <summary>USB adapter used for reset and CONSOLE 2 while debugging over WiFi.</summary>
     public string ResetPort { get; set; } = "COM30";
 
+    /// <summary>Where F1 writes and opens the manual (falls back to %AppData%\Z180 Studio if unusable).</summary>
+    public string ManualFolder { get; set; } = @"H:\Z180-System\docs";
+
     /// <summary>Breakpoint lines per file.</summary>
     public Dictionary<string, List<int>> Breakpoints { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 

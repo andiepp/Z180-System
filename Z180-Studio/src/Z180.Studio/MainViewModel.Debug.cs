@@ -280,9 +280,22 @@ public sealed partial class MainViewModel
         Target.ClearBreakpoints();
         if (map == null) return;
         foreach (var doc in Documents)
+        {
+            bool inProgram = map.Files.Any(f => SourceMap.SameFile(f, doc.FilePath));
             foreach (int line in doc.BreakpointLines)
-                foreach (ushort a in map.AddressesOf(doc.FilePath, line))
-                    Target.SetBreakpoint(a, true);
+            {
+                var addresses = map.AddressesOf(doc.FilePath, line);
+                if (addresses.Count == 0 && inProgram && map.NextLineWithCode(doc.FilePath, line) is int next)
+                {
+                    // set before the build on a line without code (a brace, a comment): move it
+                    doc.SetBreakpoint(line, false);
+                    doc.SetBreakpoint(next, true);
+                    WriteLog($"Breakpoint {doc.FileName}:{line} moved to line {next} (first line with code)");
+                    addresses = map.AddressesOf(doc.FilePath, next);
+                }
+                foreach (ushort a in addresses) Target.SetBreakpoint(a, true);
+            }
+        }
         RefreshDisassembly();
     }
 

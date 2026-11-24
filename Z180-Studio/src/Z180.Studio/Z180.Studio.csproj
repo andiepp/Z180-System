@@ -8,9 +8,10 @@
     <UseWPF>true</UseWPF>
     <AssemblyName>Z180Studio</AssemblyName>
     <RootNamespace>Z180.Studio</RootNamespace>
-    <Version>0.4.0</Version>
+    <Version>1.0.0</Version>
     <Product>Z180 Studio</Product>
     <Authors>Dr. Andreas Eppinger</Authors>
+    <ApplicationIcon>Z180Studio.ico</ApplicationIcon>
     <!-- the Fluent theme (ThemeMode) is flagged experimental -->
     <NoWarn>$(NoWarn);WPF0001</NoWarn>
   </PropertyGroup>
@@ -21,6 +22,16 @@
 
   <ItemGroup>
     <PackageReference Include="AvalonEdit" Version="6.3.0.90" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Z180Studio.ico" />
+  </ItemGroup>
+
+  <!-- help (tools/make_help.py) and manual (tools/manual_pdf.py), both from docs/Manual.md -->
+  <ItemGroup>
+    <EmbeddedResource Include="Help\help.json" LogicalName="Z180.Studio.Help.json" />
+    <EmbeddedResource Include="..\..\..\docs\Z180 Studio Manual.pdf" LogicalName="Z180.Studio.Manual.pdf" />
   </ItemGroup>
 
   <ItemGroup>

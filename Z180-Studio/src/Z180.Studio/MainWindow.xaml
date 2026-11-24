@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:Z180.Studio"
         Title="{Binding WindowTitle}" Width="1600" Height="950" MinWidth="1100" MinHeight="650"
-        Background="{StaticResource AppBackground}">
+        Icon="Z180Studio.ico" Background="{StaticResource AppBackground}">
 
     <Window.InputBindings>
         <KeyBinding Key="F5" Command="{Binding StartCommand}"/>
@@ -146,6 +146,12 @@
                 <MenuItem Header="Clear all breakpoints" Command="{Binding ClearBreakpointsCommand}"/>
                 <Separator/>
                 <MenuItem Header="Real time" IsCheckable="True" IsChecked="{Binding RealTime}"/>
+            </MenuItem>
+            <MenuItem Header="_Help">
+                <MenuItem Header="_Manual" InputGestureText="F1" Click="Manual_Click"/>
+                <MenuItem Header="_Help" InputGestureText="F2" Click="Help_Click"/>
+                <Separator/>
+                <MenuItem Header="_About Z180 Studio" Click="About_Click"/>
             </MenuItem>
         </Menu>
 
@@ -478,7 +484,7 @@
         <!-- status bar -->
         <DockPanel Grid.Row="5" Margin="14,2,14,6">
             <TextBlock DockPanel.Dock="Right" Foreground="{StaticResource TextDim}" FontSize="12"
-                       Text="F5 run  F10/F11 step  F9 breakpoint  F7 build"/>
+                       Text="F1 manual  F2 help  F5 run  F10/F11 step  F9 breakpoint  F7 build"/>
             <TextBlock DockPanel.Dock="Right" Text="{Binding BoardTime, StringFormat=board time {0}}" Foreground="{StaticResource TextDim}" FontSize="12" Margin="0,0,24,0"
                        Visibility="{Binding IsSimulator, Converter={StaticResource Visible}}"/>
             <TextBlock Text="{Binding Status}" Foreground="{StaticResource TextDim}" FontSize="12" TextTrimming="CharacterEllipsis"/>

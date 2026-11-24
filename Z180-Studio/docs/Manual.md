@@ -1,0 +1,731 @@
+# Z180 Studio
+
+Z180 Studio is the development environment for the SC126 Z180 system: a Z8S180 computer on Stephen C
+Cousins' SC126 motherboard with a Z80 PIO card, a Z80 CTC card, the Small Computer Monitor (SCM) in
+flash, and an ESP32-C3 WiFi bridge on its second serial port. Z180 Studio edits, assembles and compiles
+programs (zmac for assembler, z88dk with SDCC for C), runs them in a simulator of the whole computer -
+the CPU, the SC126 and the real SCM ROM - and debugs them on the simulator and on the real board, over
+USB or over WiFi. Programs can draw on a 320 x 240 display that Z180 Studio shows next to the source.
+
+This manual describes Z180 Studio 1.0 and the WiFi bridge firmware 1.0. Chapters 1 to 8 explain the
+system and the program; chapter 9 is the reference: every instruction, monitor command, API function,
+register, port and library function. The help window of the program (F2) shows the same reference,
+entry by entry.
+
+## 1. The system
+
+### 1.1 History
+
+**2024: the SC126 and ZASMO.** The SC126 kit (Small Computer Central) was built in 2024 with an SC717 Z80
+PIO card and an SC718 Z80 CTC card on its RCBus backplane. The first PC side was ZASMO, a WPF application
+(.NET 8, Prism, Syncfusion) that assembled with zmac, loaded programs into SCM and single-stepped them with
+SCM's own commands, with a small display emulation for a game demo.
+
+**2025: WiFi and displays.** An ESP32-C3 on the second serial port (serial B) forwarded graphics commands
+over WiFi (UDP) to a Mega 2560 with a Gameduino and to an ESP32 "Cheap Yellow Display" (CYD).
+
+**2026: Z180 Studio.** Z180 Studio replaces ZASMO. It is built in eight steps (design in docs/Design.md):
+a Z180 CPU core verified with the Z80 instruction exercisers, a model of the SC126 that boots the real
+SCM ROM, a build pipeline for assembler and C with source-line maps, the IDE with simulator debugging,
+debugging on the board through SCM, a graphics protocol with libraries and a display, and the WiFi
+bridge. The simulator was checked against the board: register read-back after power-up and a
+150-instruction trace through the C library are identical.
+
+![The SC126 Z180 system: SC126 motherboard, PIO and CTC cards (left), ESP32-C3 WiFi bridge (green), USB adapter (red), SD card module (blue)](images/sc126-system.jpg)
+
+### 1.2 The hardware
+
+| Part | Details |
+|---|---|
+| CPU | Zilog Z8S180 at 18.432 MHz (9.216 MHz after reset until SCM sets the clock divider) |
+| Flash | two 512 KB flash chips: U1 = SCM S6 (Small Computer Monitor 1.3.1), U2 = RomWBW; jumper P3 selects |
+| RAM | 512 KB (physical 80000h-FFFFFh) |
+| LEDs | 8 diagnostic LEDs, output port 0Dh |
+| Serial A | Z180 ASCI0 at C0h, USB adapter (FTDI) on COM30, 115200 8N1; DTR resets the Z180 |
+| Serial B | Z180 ASCI1, ESP32-C3 WiFi bridge (GPIO 9/10), 115200 8N1 |
+| PIO | SC717: Z80 PIO at 68h-6Bh (A data, B data, A control, B control) |
+| CTC | SC718: Z80 CTC at 88h-8Bh, clocked at 18.432 MHz |
+| RTC, SD | DS1302 clock with CR2032, SD card module (used by RomWBW, not by SCM or the simulator) |
+
+Jumper P3 removed: the Z180 starts SCM (U1); fitted: RomWBW with CP/M (U2). Z180 Studio uses SCM.
+
+The ZASMO modification connects the reset input P8 to the serial A header, so the USB adapter's DTR line
+resets the Z180. Opening COM30 with DTR off does not reset the board; Z180 Studio asserts DTR only for a
+reset.
+
+### 1.3 How the parts work together
+
+```
+  PC: Z180 Studio --USB-- FTDI adapter (COM30) --serial A-- Z8S180 ASCI0
+                  --WiFi-- ESP32-C3 bridge (z180.local:2323) --serial B-- Z8S180 ASCI1
+                  simulator: Z180 core + SC126 model + SCM ROM image (same protocol)
+```
+
+SCM is the monitor in flash. It prints its prompt `*` on the console, loads Intel HEX, runs programs
+with `G`, shows and edits registers and memory, and single-steps. Z180 Studio uses exactly these commands
+on the board; in the simulator the same SCM runs on the simulated CPU.
+
+### 1.4 Memory under SCM
+
+| Logical | Physical | Content |
+|---|---|---|
+| 0000h-7FFFh | 00000h-07FFFh | SCM in flash (RST 30h = API entry, RST 28h = breakpoint) |
+| 8000h-FFFFh | 88000h-8FFFFh | RAM: programs from 8000h; SCM's variables and stack at the top (SP near FC80h) |
+
+SCM sets the MMU so (CBAR = 80h, CBR = 80h, BBR = 00h) and moves the Z180's internal registers to C0h-FFh.
+Programs are loaded at 8000h and started with `G 8000`; a program that ends with `RET` returns to the
+monitor prompt.
+
+## 2. Installing and starting
+
+**Toolchains.** Z180 Studio uses zmac and z88dk from `I:\Z180-Toolchain` (`zmac\zmac.exe`,
+`z88dk\bin\zcc.exe`); the folder can be changed in the settings file.
+
+**Installing.** `tools\Publish-Z180Studio.ps1` runs the tests, publishes one self-contained
+Z180Studio.exe (no .NET installation needed) with the ROM, the runtime library and the examples, installs
+it to `%LocalAppData%\Programs\Z180 Studio` and puts the shortcut "Z180 Studio" on the desktop.
+
+```
+& H:\Z180-System\Z180-Studio\tools\Publish-Z180Studio.ps1
+```
+
+**Settings** (open files, breakpoints, target, ports, window) are kept in
+`%AppData%\Z180 Studio\settings.json`. The manual (F1) is written to `H:\Z180-System\docs`.
+
+**Starting.** At the start Z180 Studio boots SCM in the simulator: the console shows
+"Small Computer Monitor - SC126" and the prompt. The files open last time are opened again.
+
+## 3. The window
+
+| Area | Content |
+|---|---|
+| Toolbar | new, open, save; target Simulator / SC126 board with the port (COM30 or z180.local); build; run, pause, step into, step over, step out, run to cursor, breakpoint, reset; real time; instruction steps; state |
+| Editor | one tab per file; colours for Z180 assembler and C; breakpoint margin (click), the line where the CPU stopped (amber arrow), lines with build errors (red) |
+| Z8S180 CPU | PC SP AF BC DE HL IX IY, flags, alternate registers, I and R; values that changed since the last stop in amber; editable while stopped (Enter); the source line and symbol of PC; clock and MMU |
+| Display 320 x 240 | the graphics of the program (chapter 8); save as PNG, clear, larger window |
+| I/O | simulator: LEDs, PIO A and B (outputs as LEDs, inputs as switches), CTC channels |
+| Memory | 128 bytes from an address or symbol; edit the hex and press Enter to write |
+| Console | SCM's console (serial A, or serial B over WiFi): type commands, paste HEX files |
+| Output, Problems | build output and messages; double-click a problem to go to its line |
+| Disassembly | the code around PC with symbols, bytes, instructions, source lines and breakpoints |
+| Status bar | messages, board time of the simulator, keys |
+
+## 4. Writing programs
+
+### 4.1 Assembler
+
+Assembler programs are assembled with zmac (`.z`, `.asm`, `.z80` files) with the Z180 instructions
+enabled. A program starts at 8000h and returns to SCM with `RET`; SCM's API is called with `RST 30h` and
+the function number in C (reference 9.6).
+
+```
+LED_PORT    .EQU 0Dh
+            .ORG 8000h
+start:      ld   a,55h
+            out  (LED_PORT),a     ; SC126 LEDs
+            ld   de,500
+            ld   c,0Ah            ; SCM API 0Ah: delay DE ms
+            rst  30h
+            ret                   ; back to the SCM prompt
+```
+
+`include file` inserts another file; zmac looks for it in the program's folder and in Z180 Studio's
+library folder (gfx.inc). Labels, `.EQU`, `.DB`/`.DW`/`.DS` and the other directives are zmac's
+(reference 9.11). The Z180 instructions IN0, OUT0, TST, TSTIO, MLT, OTIM/OTDM(R) and SLP can be used.
+Undocumented Z80 instructions (IXH, SLL, ...) trap on the Z180.
+
+### 4.2 C
+
+C programs (`.c`) are compiled by z88dk with the SDCC compiler and z88dk's classic library, as plain Z80
+code loaded at 8000h. `main()` returning goes back to the SCM prompt. `printf`, `getchar` and the other
+console functions use SCM's console. `scm.h` (reference 9.7) adds the delay, ports and the Z180 registers:
+
+```
+#include <stdio.h>
+#include "scm.h"
+
+int main(void)
+{
+    uint8_t i;
+    for (i = 0; i < 8; i++) {
+        LEDS = 1 << i;          /* port 0Dh */
+        scm_delay(100);
+    }
+    printf("CNTLA0 = %02X\n", z180_in(0x00));
+    return 0;
+}
+```
+
+External ports are declared with `__sfr __at` and used like variables (`LEDS`, `PIO_A_DATA`, `CTC_0` are
+in scm.h). The Z180's own registers (C0h-FFh) need the upper address byte 0: use `z180_in` and
+`z180_out`. Notes on the build: code, data and variables are one RAM image from 8000h (`CRT_MODEL=0`);
+z88dk's classic library exists only for the Z80, so C code uses no Z180 instructions - put those into an
+assembler file of the project or into the runtime.
+
+### 4.3 Building
+
+F7 builds the program of the active tab (an included file builds the program last built). The results
+are in the `build` folder next to the source:
+
+| File | Content |
+|---|---|
+| program.hex | Intel HEX for SCM |
+| program.lst / .bds | zmac listing and line map (assembler) |
+| program.map / *.lis | linker map and listings (C) |
+
+Errors appear in the Problems list and as red lines in the editor. After a successful build Z180 Studio
+knows for every address the source line (the line map) - this is what breakpoints and line steps use.
+
+### 4.4 Examples
+
+File > Examples opens the examples (installed with the program):
+
+| Example | Shows |
+|---|---|
+| asm/counter/counter.z | binary counter on the LEDs, SCM delay and key test |
+| asm/graphics/graphics.z | rectangles, circle and text with gfx.inc |
+| c/hello/hello.c | printf, a loop, a global variable (for breakpoints and steps) |
+| c/leds/leds.c | LEDs, PIO port A, a Z180 register from C |
+| c/graphics/graphics.c | a graphics scene, a bitmap and a bouncing ball |
+
+## 5. The simulator
+
+The simulator runs the whole SC126 with the real SCM ROM:
+
+- **CPU**: the Z8S180 instruction set with exact flags and Z180 clock states, TRAP on undefined opcodes,
+  interrupts NMI, INT0 (modes 0, 1, 2) and the vectored Z180 interrupts. Measured on the board: the
+  Z8S180 never changes flag bits 5 and 3 in instructions (only POP AF and EX AF,AF' load them); the
+  simulator does the same.
+- **Z180 peripherals**: MMU, ASCI0/1 with baud rate and character timing, PRT0/1, FRC, CSI/O, wait states,
+  refresh, clock divider. Not modelled: DMA transfers, power-down modes.
+- **SC126**: flash, RAM, LEDs, SC717 PIO (modes 0 to 3, interrupts), SC718 CTC (timer and counter, ZC/TO,
+  interrupts), the interrupt daisy chain (CTC before PIO). Empty ports return the last byte on the data
+  bus, as on the real bus (SCM's device detection depends on it).
+
+**Real time.** With "Real time" on, the simulator runs at the board's speed (18.432 MHz); off, as fast as
+possible (about four times faster on this PC). The board time is shown in the status bar.
+
+**I/O card.** The LEDs show port 0Dh. PIO ports show their mode and pins: outputs as LEDs, inputs as
+switches 0/1 that set the input pins (and can trigger PIO interrupts in mode 3). The CTC lines show mode,
+time constant, period and the number of zero counts.
+
+**Serial B.** In the simulator, what a program sends on serial B (device 2) also reaches the Display card.
+
+## 6. Debugging
+
+| Key | Command |
+|---|---|
+| F5 | start (reset, load, `G 8000`) or continue after a stop |
+| F11 | when no program is stopped: start and stop at the first instruction; else step into |
+| F10 | step over |
+| Shift+F11 | step out (run until the current function returns) |
+| Ctrl+F10 | run to the line of the cursor |
+| F9 | breakpoint on the cursor line (or click the margin) |
+| F6 | pause (simulator) |
+| Shift+F5 | reset: SCM restarts |
+| Ctrl+F5 | start without breakpoints |
+
+**Breakpoints** belong to source lines. After a build they are placed on the code of their line; a
+breakpoint on a line without code moves to the next line with code. They are kept in the settings.
+
+**Steps.** Where the line map knows the PC, F10 and F11 step by source lines (a C statement, an assembler
+line); a call to a library function like printf runs through. Elsewhere - in SCM, in the library - and
+with "Instruction steps" ticked, they step machine instructions.
+
+**When stopped**, the CPU card, the memory card and the disassembly show the state; registers, flags and
+memory can be changed. A TRAP (undefined opcode) stops the simulator with a message.
+
+## 7. The real board
+
+### 7.1 USB
+
+Choose "SC126 board" in the toolbar with COM30 in the port box. Z180 Studio checks that SCM answers. F5
+resets the board (DTR), downloads the program as Intel HEX, reads it back to verify, and starts it with
+`G 8000`; the console shows what the program prints. Jumper P3 must be removed (SCM).
+
+### 7.2 How debugging works on the board
+
+Z180 Studio drives SCM through its console:
+
+| Function | How |
+|---|---|
+| download | Intel HEX records (SCM answers "Ready"), then `M` to read back and compare |
+| breakpoints | Z180 Studio writes RST 28h at the addresses; SCM stops on it with "Trap" and the registers and continues with `G` at that address; the original bytes are put back at every stop |
+| instruction step | SCM's `S`: SCM works out the next address (jumps, calls, conditions) and steps over calls into the monitor |
+| line step, step over/out | temporary breakpoints on the line starts of the program (code lines only) |
+| registers | `R` (two lines), changed with `R name` |
+| memory | `M` (128 bytes per page) |
+| end of the program | SCM's bare prompt; a restart banner with ITC bit 7 set = TRAP |
+
+The protocol traffic is not shown in the console. Measured: a step takes about 90 ms, a line step about
+95 ms, a 2 KB download and verify about 1.8 s. A running program cannot be paused (the SC126 has no NMI
+source): it stops at a breakpoint, or reset it.
+
+### 7.3 WiFi
+
+The ESP32-C3 on serial B joins the home WiFi as `z180.local` and passes TCP port 2323 to serial B.
+Enter `z180.local` (or its IP address) in the port box and choose "SC126 board".
+
+SCM always starts with its console on serial A (ROM byte 0040h). Over WiFi, Z180 Studio therefore resets
+the board through the USB adapter (DTR), waits for SCM's banner on serial A and types `CONSOLE 2` there;
+from then on SCM's console is serial B and everything else runs over WiFi. When connecting, a silent SCM
+is switched the same way. Without the USB cable: press the reset button and type `CONSOLE 2` on serial A,
+or work over USB.
+
+Measured over WiFi: reset and console switch 1.1-2.1 s, 2 KB download and verify 1.6 s, a line step
+about 70 ms, an instruction step about 60 ms.
+
+### 7.4 Firmware of the ESP32 boards
+
+**WiFi bridge** (`firmware/Z180WiFiBridge`, ESP32-C3 Super Mini): the WiFi networks are in `secrets.h`
+(copy `secrets.example.h`; never committed): `WIFI_SSID`/`WIFI_PASSWORD`, and `WIFI_SSID_AUX`/
+`WIFI_PASSWORD_AUX` used when the regular network does not connect within 12 s. Over its USB serial,
+`?` shows the network, IP address, signal and byte counts. Build and flash with the Arduino CLI
+(board `esp32:esp32:esp32c3:CDCOnBoot=cdc`).
+
+**CYD display** (`firmware/Z180Display` 2.0, ESP32-2432S028R): draws the graphics frames of chapter 8 on
+its 320 x 240 screen from its serial port (GPIO 35/22) or USB; built with TFT_eSPI and the CYD setup.
+
+## 8. Graphics
+
+### 8.1 The display
+
+Programs draw on a 320 x 240 screen with 16-bit RGB565 colours (as the CYD), origin top left. They send
+frames on a serial device:
+
+```
+08h  LEN  CMD  parameters...      LEN = 1 + number of parameter bytes, 16-bit values little endian
+```
+
+The frames are those of reference 9.12. Z180 Studio takes them out of the console stream and draws them
+in the Display card; the text around them goes to the console as before. 08h is also Backspace: a frame
+is only accepted when LEN fits the command, so SCM's backspace echo (08 20 08) stays text.
+
+| Device | Where the frames go |
+|---|---|
+| 0 = console | SCM's current console: Z180 Studio's Display card (simulator, board over USB or WiFi) |
+| 1 | serial A |
+| 2 | serial B: the WiFi bridge (and the CYD); in the simulator also the Display card |
+
+### 8.2 From C
+
+```
+#include "scm.h"
+#include "gfx.h"
+
+int main(void)
+{
+    gfx_clear(GFX_NAVY);
+    gfx_text(10, 8, "Hello Z180", GFX_YELLOW, GFX_NAVY, 2);
+    gfx_fill_circle(160, 120, 40, GFX_GREEN);
+    gfx_rect(100, 60, 120, 120, GFX_WHITE);
+    return 0;
+}
+```
+
+Including `gfx.h` is enough: Z180 Studio adds gfx.c to the build. The functions are in reference 9.13.
+
+### 8.3 From assembler
+
+```
+            ld   hl,GFX_BLUE
+            ld   (gfx_c),hl
+            call GfxClear
+            ld   hl,160
+            ld   (gfx_x0),hl
+            ld   hl,120
+            ld   (gfx_y0),hl
+            ld   hl,40
+            ld   (gfx_x1),hl          ; radius
+            ld   hl,GFX_YELLOW
+            ld   (gfx_c),hl
+            call GfxFillCircle
+            ret
+            include gfx.inc
+```
+
+The routines take their parameters from the variables of gfx.inc (reference 9.14).
+
+### 8.4 Speed
+
+Every byte goes through SCM's console output at 115200 baud (87 us per byte): a filled rectangle
+(13 bytes) takes about 1.2 ms, a text of 20 characters about 2.6 ms. The example c/graphics sends
+147 frames; on the board, over USB and over WiFi, the picture is identical to the simulator's.
+
+## 9. Reference
+
+### 9.1 Z180 instructions
+
+The instructions the Z180 adds to the Z80. States: Z180 clock states without wait states.
+
+| Name | Code | Description |
+|---|---|---|
+| `IN0` | ED 00+8r n, 12 states | `IN0 r,(n)`: read internal port n (upper address 00h) into r; flags S Z P, H=N=0. `IN0 (n)` (ED 30) only sets the flags |
+| `OUT0` | ED 01+8r n, 13 states | `OUT0 (n),r`: write r to port n with upper address 00h - for the Z180's own registers |
+| `TST` | ED 04+8r / ED 34 / ED 64 n | `TST r`, `TST (HL)`, `TST n`: A AND operand, only the flags (S Z P, H=1, N=C=0); 7 / 10 / 9 states |
+| `TSTIO` | ED 74 n, 12 states | `TSTIO (n)`: the port in C (upper address 00h) AND n, only the flags |
+| `MLT` | ED 4C/5C/6C/7C, 17 states | `MLT BC/DE/HL/SP`: high byte x low byte of the pair, 16-bit result in the pair; no flags |
+| `OTIM` | ED 83, 14 states | (HL) to port C (upper 00h), HL+1, C+1, B-1; Z when B = 0, N = bit 7 of the data |
+| `OTIMR` | ED 93, 16/14 states | OTIM repeated until B = 0 |
+| `OTDM` | ED 8B, 14 states | (HL) to port C (upper 00h), HL-1, C-1, B-1 |
+| `OTDMR` | ED 9B, 16/14 states | OTDM repeated until B = 0 |
+| `SLP` | ED 76, 8 states | sleep until an interrupt or reset |
+
+### 9.2 Z80 instructions
+
+The Z80 instructions as the Z180 executes them (undocumented Z80 opcodes cause a TRAP).
+r = B C D E H L A, rr = BC DE HL SP, (HL) also (IX+d) and (IY+d).
+
+| Name | Code | Description |
+|---|---|---|
+| `LD` | 40-7F, 06+8r n, 01+16p nn, ... | load: `LD r,r'` 4, `LD r,n` 6, `LD r,(HL)` 6, `LD (HL),r` 7, `LD rr,nn` 9, `LD A,(nn)` 12, `LD (nn),A` 13, `LD HL,(nn)` 15, `LD (nn),HL` 16, `LD r,(IX+d)` 14 states |
+| `PUSH` | C5+16p, 11 states | push BC DE HL AF (IX, IY: 14) |
+| `POP` | C1+16p, 9 states | pop BC DE HL AF (IX, IY: 12) |
+| `EX` | EB, 08, E3 | `EX DE,HL` 3, `EX AF,AF'` 4, `EX (SP),HL` 16 states |
+| `EXX` | D9, 3 states | exchange BC DE HL with the alternate set |
+| `LDI` | ED A0, 12 states | (DE) = (HL), HL+1, DE+1, BC-1; P/V = BC not 0 |
+| `LDIR` | ED B0, 14/12 states | LDI repeated until BC = 0 |
+| `LDD` | ED A8, 12 states | (DE) = (HL), HL-1, DE-1, BC-1 |
+| `LDDR` | ED B8, 14/12 states | LDD repeated until BC = 0 |
+| `CPI` | ED A1, 12 states | compare A with (HL), HL+1, BC-1 |
+| `CPIR` | ED B1, 14/12 states | CPI repeated until equal or BC = 0 |
+| `CPD` | ED A9, 12 states | compare A with (HL), HL-1, BC-1 |
+| `CPDR` | ED B9, 14/12 states | CPD repeated until equal or BC = 0 |
+| `ADD` | 80+r, C6 n, 09+16p | `ADD A,r` 4, `ADD A,n` 6, `ADD A,(HL)` 6, `ADD HL,rr` 7 (IX/IY 10) states |
+| `ADC` | 88+r, CE n, ED 4A+16p | add with carry: A 4/6, `ADC HL,rr` 10 states |
+| `SUB` | 90+r, D6 n | subtract from A: 4 / 6 states |
+| `SBC` | 98+r, DE n, ED 42+16p | subtract with carry: A 4/6, `SBC HL,rr` 10 states |
+| `AND` | A0+r, E6 n | A AND operand; H=1: 4 / 6 states |
+| `XOR` | A8+r, EE n | A XOR operand: 4 / 6 states |
+| `OR` | B0+r, F6 n | A OR operand: 4 / 6 states |
+| `CP` | B8+r, FE n | compare A with the operand (A - operand, only flags): 4 / 6 states |
+| `INC` | 04+8r, 03+16p | `INC r` 4, `INC (HL)` 10, `INC rr` 4, `INC (IX+d)` 18 states |
+| `DEC` | 05+8r, 0B+16p | `DEC r` 4, `DEC (HL)` 10, `DEC rr` 4 states |
+| `DAA` | 27, 4 states | decimal adjust A after BCD add or subtract |
+| `CPL` | 2F, 3 states | complement A |
+| `NEG` | ED 44, 6 states | A = 0 - A |
+| `CCF` | 3F, 3 states | complement carry |
+| `SCF` | 37, 3 states | set carry |
+| `NOP` | 00, 3 states | no operation |
+| `HALT` | 76, 3 states | wait for an interrupt |
+| `DI` | F3, 3 states | disable maskable interrupts |
+| `EI` | FB, 3 states | enable maskable interrupts (after the next instruction) |
+| `IM` | ED 46/56/5E, 6 states | interrupt mode 0, 1, 2 for INT0 |
+| `RLCA` | 07, 3 states | rotate A left, bit 7 to carry |
+| `RLA` | 17, 3 states | rotate A left through carry |
+| `RRCA` | 0F, 3 states | rotate A right, bit 0 to carry |
+| `RRA` | 1F, 3 states | rotate A right through carry |
+| `RLC` | CB 00+r, 7 states | rotate left circular (HL: 13, IX+d: 19) |
+| `RL` | CB 10+r, 7 states | rotate left through carry |
+| `RRC` | CB 08+r, 7 states | rotate right circular |
+| `RR` | CB 18+r, 7 states | rotate right through carry |
+| `SLA` | CB 20+r, 7 states | shift left arithmetic |
+| `SRA` | CB 28+r, 7 states | shift right arithmetic (bit 7 kept) |
+| `SRL` | CB 38+r, 7 states | shift right logical |
+| `RLD` | ED 6F, 16 states | rotate a BCD digit left between A and (HL) |
+| `RRD` | ED 67, 16 states | rotate a BCD digit right between A and (HL) |
+| `BIT` | CB 40+8b+r | test bit b: 6 states, (HL) 9, (IX+d) 15 |
+| `SET` | CB C0+8b+r | set bit b: 7 states, (HL) 13, (IX+d) 19 |
+| `RES` | CB 80+8b+r | reset bit b: 7 states, (HL) 13, (IX+d) 19 |
+| `JP` | C3 nn, C2+8c nn, E9 | jump: 9 states; conditional 9 / 6 (not taken); `JP (HL)` 3 |
+| `JR` | 18 e, 20+8c e | relative jump: 8 states; `JR NZ/Z/NC/C` 8 / 6 |
+| `DJNZ` | 10 e | B-1, jump if not 0: 9 / 7 states |
+| `CALL` | CD nn, C4+8c nn | call: 16 states; conditional 16 / 6 |
+| `RET` | C9, C0+8c | return: 9 states; conditional 10 / 5 |
+| `RETI` | ED 4D, 12 states | return from interrupt (Z80 peripherals end their service) |
+| `RETN` | ED 45, 12 states | return from NMI (IEF1 = IEF2) |
+| `RST` | C7+8n, 11 states | call 00h 08h ... 38h; RST 30h = SCM API, RST 28h = breakpoint |
+| `IN` | DB n, ED 40+8r | `IN A,(n)` 9 (upper address A), `IN r,(C)` 9 (upper address B) |
+| `OUT` | D3 n, ED 41+8r | `OUT (n),A` 10, `OUT (C),r` 10 states |
+| `INI` | ED A2, 12 states | (HL) = port C, HL+1, B-1 |
+| `INIR` | ED B2, 14/12 states | INI repeated until B = 0 |
+| `IND` | ED AA, 12 states | (HL) = port C, HL-1, B-1 |
+| `INDR` | ED BA, 14/12 states | IND repeated until B = 0 |
+| `OUTI` | ED A3, 12 states | port C = (HL), HL+1, B-1 |
+| `OTIR` | ED B3, 14/12 states | OUTI repeated until B = 0 |
+| `OUTD` | ED AB, 12 states | port C = (HL), HL-1, B-1 |
+| `OTDR` | ED BB, 14/12 states | OUTD repeated until B = 0 |
+
+### 9.3 Z180 internal registers
+
+Under SCM at C0h-FFh (ICR = C0h); read and write them with IN0/OUT0, or `z180_in`/`z180_out` in C.
+
+| Name | Code | Description |
+|---|---|---|
+| `CNTLA0` | C0h | ASCI0 control A: RE, TE, data format (SCM: 64h = 8N1, receiver and transmitter on) |
+| `CNTLA1` | C1h | ASCI1 control A (serial B) |
+| `CNTLB0` | C2h | ASCI0 control B: prescaler, divide ratio, speed (SCM: 115200); bit 5 reads /CTS0 |
+| `CNTLB1` | C3h | ASCI1 control B |
+| `STAT0` | C4h | ASCI0 status: RDRF (bit 7, byte received), OVRN, PE, FE, RIE, DCD0, TDRE (bit 1, ready to send), TIE |
+| `STAT1` | C5h | ASCI1 status |
+| `TDR0` | C6h | ASCI0 transmit data |
+| `TDR1` | C7h | ASCI1 transmit data |
+| `RDR0` | C8h | ASCI0 receive data (4-byte FIFO) |
+| `RDR1` | C9h | ASCI1 receive data |
+| `CNTR` | CAh | CSI/O control and status |
+| `TRDR` | CBh | CSI/O data |
+| `TMDR0` | CCh/CDh | PRT0 counter (low, high); counts down at phi/20 |
+| `RLDR0` | CEh/CFh | PRT0 reload value |
+| `TCR` | D0h | timer control: TIF1 TIF0 (bit 7/6, cleared by reading TCR then TMDR), TIE1 TIE0, TDE1 TDE0 |
+| `ASEXT0` | D2h | ASCI0 extension (SCM: 60h) |
+| `ASEXT1` | D3h | ASCI1 extension |
+| `TMDR1` | D4h/D5h | PRT1 counter |
+| `RLDR1` | D6h/D7h | PRT1 reload value |
+| `FRC` | D8h | free running counter (phi/10) |
+| `ASTC0` | DAh/DBh | ASCI0 time constant (baud rate generator mode) |
+| `ASTC1` | DCh/DDh | ASCI1 time constant |
+| `CMR` | DEh | clock multiplier (bit 7: x2) |
+| `CCR` | DFh | CPU control (bit 7: phi = XTAL instead of XTAL/2; SCM sets it) |
+| `DCNTL` | F2h | wait states: bits 7-6 memory, 5-4 I/O (SCM: 30h = no memory waits) |
+| `IL` | F3h | interrupt vector low (bits 7-5) for the Z180's own interrupts |
+| `ITC` | F4h | INT/TRAP control: TRAP (bit 7, set by an undefined opcode), UFO, ITE2-ITE0 |
+| `RCR` | F6h | refresh control (SCM: refresh off) |
+| `CBR` | F8h | MMU common base (SCM: 80h) |
+| `BBR` | F9h | MMU bank base (SCM: 00h) |
+| `CBAR` | FAh | MMU common/bank areas (SCM: 80h) |
+| `OMCR` | FEh | operation mode control |
+| `ICR` | FFh | I/O base (SCM: C0h) |
+
+### 9.4 Ports of the SC126 system
+
+| Name | Code | Description |
+|---|---|---|
+| `LEDS` | 0Dh | 8 diagnostic LEDs (write) |
+| `RTC/SPI` | 0Ch | DS1302 clock and SD card SPI latch (not modelled in the simulator) |
+| `PIO_A_DATA` | 68h | SC717 PIO port A data |
+| `PIO_B_DATA` | 69h | SC717 PIO port B data |
+| `PIO_A_CTRL` | 6Ah | PIO port A control: mode (xF: 0Fh output, 4Fh input, 8Fh bidirectional, CFh bit mode + I/O mask), interrupt control (x7), vector (bit 0 = 0) |
+| `PIO_B_CTRL` | 6Bh | PIO port B control |
+| `CTC_0` | 88h | SC718 CTC channel 0: control word (bit 0 = 1: interrupt, counter/timer, prescaler 16/256, time constant follows, reset), time constant, vector (channel 0); reading gives the counter |
+| `CTC_1` | 89h | CTC channel 1 |
+| `CTC_2` | 8Ah | CTC channel 2 |
+| `CTC_3` | 8Bh | CTC channel 3 |
+
+### 9.5 SCM commands
+
+| Name | Code | Description |
+|---|---|---|
+| `A` | A [addr] | assemble (Z80 mnemonics) into memory |
+| `B` | B [addr] | set or clear SCM's one breakpoint (RST 28h) |
+| `D` | D [addr] | disassemble |
+| `E` | E [addr] | edit memory |
+| `F` | F [name] | show or change flags |
+| `G` | G [addr] | go: run from addr, or continue after a breakpoint with the saved registers |
+| `I` | I port | read a port and show the byte |
+| `M` | M [addr] | memory display, 128 bytes; Enter shows more, Esc ends |
+| `O` | O port data | write a byte to a port |
+| `R` | R [name] | show the registers (two lines); `R HL` asks for a new value |
+| `S` | S [addr] | single step: shows the registers, Enter executes one instruction, Esc ends |
+| `BAUD` | BAUD device rate | baud rate of device 1 to 6 (rate code 1 = 230400, 2 = 115200, 3 = 57600, or the first digits) |
+| `CONSOLE` | CONSOLE device | console device: 1 = serial A, 2 = serial B |
+| `FILL` | FILL start end byte | fill memory |
+| `API` | API fn [A] [DE] | call an API function |
+| `DEVICES` | DEVICES | list the devices and which were detected |
+| `DIR` | DIR | list the ROM files |
+| `HELP` | HELP or ? | commands and version (on this board: Configuration S6 20221016, Monitor 1.3.1, SCZ180 BIOS 1.3.1) |
+| `RESET` | RESET | restart the system |
+| `BASIC` | BASIC | Grant Searle's Microsoft BASIC from the ROM |
+| `WBASIC` | WBASIC | warm start BASIC (keeps the program) |
+| `CPM` | CPM | load CP/M from a compact flash card |
+| `:` | :LLAAAATT... | an Intel HEX record: loads into memory; the end record answers "Ready" |
+
+### 9.6 SCM API (RST 30h)
+
+Function number in C, call with `RST 30h`. AF BC DE HL may change; IX IY and the alternate registers are
+kept.
+
+| Name | Code | Description |
+|---|---|---|
+| `API 00h` | system reset | A = 0 cold start, 1 warm start |
+| `API 01h` | input character | waits for a character from the console; returns A |
+| `API 02h` | output character | A = character to the console; waits until sent |
+| `API 03h` | input status | NZ if a character is waiting |
+| `API 04h` | input line | DE = buffer, A = size; returns the line, A = length |
+| `API 05h` | input line default | input line with the default buffer; returns DE |
+| `API 06h` | output line | DE = zero-terminated string to the console |
+| `API 07h` | output new line | CR LF |
+| `API 08h` | get version details | D E A = monitor version, B C = configuration, HL = hardware |
+| `API 09h` | claim jump table entry | A = entry, DE = new address |
+| `API 0Ah` | delay | DE = milliseconds (calibrated for 18.432 MHz on the SC126) |
+| `API 0Bh` | output embedded message | the zero-terminated string after the RST |
+| `API 0Ch` | read jump table entry | A = entry; returns DE |
+| `API 0Dh` | select console device | A = device for input and output |
+| `API 0Eh` | select console input device | A = device |
+| `API 0Fh` | select console output device | A = device |
+| `API 10h` | input from a device | E = device; NZ and A = character if one came |
+| `API 11h` | output to a device | A = character, E = device; Z if the device was busy (try again) |
+| `API 12h` | poll idle events | |
+| `API 13h` | configure idle events | A = event mode |
+| `API 14h` | timer 1 event set up | A = period, DE = handler |
+| `API 15h` | timer 2 event set up | A = period, DE = handler |
+| `API 16h` | timer 3 event set up | A = period, DE = handler |
+| `API 17h` | output port initialise | A = port address |
+| `API 18h` | write to output port | A = byte |
+| `API 19h` | read from output port | returns A |
+| `API 1Ah` | test output port bit | A = bit; Z if low |
+| `API 1Bh` | set output port bit | A = bit |
+| `API 1Ch` | clear output port bit | A = bit |
+| `API 1Dh` | invert output port bit | A = bit |
+| `API 1Eh` | input port initialise | A = port address |
+| `API 1Fh` | read from input port | returns A |
+| `API 20h` | test input port bit | A = bit; Z if low |
+| `API 21h` | set baud rate | A = device, E = rate code |
+| `API 22h` | execute command line | DE = command line |
+| `API 23h` | get pointer to command line | returns DE |
+| `API 24h` | skip delimiter | in the command line |
+| `API 25h` | skip non-delimiters | in the command line |
+| `API 26h` | get hexadecimal parameter | from the command line; returns DE |
+| `API 27h` | get console device numbers | returns D = input, E = output device |
+| `API 28h` | get top of free memory | returns DE |
+| `API 29h` | set top of free memory | DE = top |
+
+### 9.7 C runtime (scm.h)
+
+| Name | Code | Description |
+|---|---|---|
+| `scm_delay` | void scm_delay(uint16_t ms) | wait ms milliseconds (SCM API 0Ah) |
+| `scm_putc` | void scm_putc(char c) | character to the console (API 02h) |
+| `scm_getc` | char scm_getc(void) | wait for a character from the console (API 01h) |
+| `scm_kbhit` | uint8_t scm_kbhit(void) | 1 if a character is waiting (API 03h) |
+| `scm_set_baud` | void scm_set_baud(uint8_t device, uint8_t rate) | baud rate of a serial device (API 21h) |
+| `scm_putc_dev` | void scm_putc_dev(uint8_t device, char c) | character to a device, waits while it is busy (API 11h) |
+| `z180_in` | uint8_t z180_in(uint8_t reg) | read Z180 register C0h + reg |
+| `z180_out` | void z180_out(uint8_t reg, uint8_t value) | write Z180 register C0h + reg |
+| `printf` | printf, puts, putchar, getchar, getk | z88dk's classic library on SCM's console ('\n' sent as CR LF) |
+| `__sfr` | __sfr __at 0x0D LEDS; | declares an external port: `LEDS = 5;` writes, `x = LEDS;` reads (OUT/IN) |
+
+### 9.8 Build settings (C)
+
+| Name | Code | Description |
+|---|---|---|
+| `zcc` | +z80 -clib=classic -compiler=sdcc | z88dk with SDCC and the classic library, plain Z80 code |
+| `CRT_ORG_CODE` | 0x8000 | load and start address |
+| `CRT_MODEL` | 0 | code, data and variables in one RAM image |
+| `CRT_ON_EXIT` | 0x10002 | main() returning goes back to SCM |
+| `zmac` | --z180 | assembler with the Z180 instructions; the .bds file gives the line map |
+
+### 9.9 Debugger stops
+
+| Name | Code | Description |
+|---|---|---|
+| `Breakpoint` | F9 | the CPU reached a breakpoint |
+| `Program entry` | F11 | stopped at the first instruction of the program |
+| `Stopped` | F10, F11 | a step ended |
+| `Paused` | F6 | paused (simulator) |
+| `TRAP` | Z180 | an undefined opcode: the Z180 stacks PC and restarts at 0000h (simulator: stops there; board: SCM restarts) |
+| `Exited` | board | the program returned to the SCM prompt |
+
+### 9.10 Settings
+
+| Name | Code | Description |
+|---|---|---|
+| `ToolchainRoot` | I:\Z180-Toolchain | folder with zmac and z88dk |
+| `BoardPort` | COM30 | port box: COM port (USB) or host (WiFi) |
+| `WifiHost` | z180.local | the WiFi bridge, offered in the port list |
+| `ResetPort` | COM30 | USB adapter used for reset and CONSOLE 2 over WiFi |
+| `ManualFolder` | H:\Z180-System\docs | where F1 writes and opens the manual |
+
+### 9.11 zmac directives
+
+| Name | Code | Description |
+|---|---|---|
+| `.ORG` | .ORG 8000h | address of the following code |
+| `.EQU` | name .EQU value | constant |
+| `.DB` | .DB 1,2,"text" | bytes and strings |
+| `.DW` | .DW 1234h,label | 16-bit words |
+| `.DS` | .DS 16 | reserve bytes |
+| `include` | include file | insert a file (program folder, then the library folder) |
+| `MACRO` | name MACRO args ... ENDM | macro |
+| `IF` | IF expr ... ELSE ... ENDIF | conditional assembly |
+| `hex` | 0FFh, 0xFF, $FF | hexadecimal numbers (a leading digit before h) |
+
+### 9.12 Graphics frames
+
+Each frame: 08h, LEN (1 + parameter bytes), the command, the parameters (16-bit little endian, colours
+RGB565).
+
+| Name | Code | Description |
+|---|---|---|
+| `SHIP` | 01h x | 2024 demo: the ship at x (one byte), y = 200 |
+| `CLEAR` | 10h c | fill the screen with colour c |
+| `PIXEL` | 11h x y c | one pixel |
+| `LINE` | 12h x0 y0 x1 y1 c | line |
+| `RECT` | 13h x y w h c | rectangle outline |
+| `FILLRECT` | 14h x y w h c | filled rectangle |
+| `CIRCLE` | 15h x y r c | circle outline |
+| `FILLCIRCLE` | 16h x y r c | filled circle |
+| `TRIANGLE` | 17h x0 y0 x1 y1 x2 y2 c | triangle outline |
+| `FILLTRIANGLE` | 18h x0 y0 x1 y1 x2 y2 c | filled triangle |
+| `TEXT` | 19h x y fg bg size text | text in the 5x7 font, cell 6 x 8 times size; fg = bg: transparent |
+| `BITMAP` | 1Ah x y w(1) h(1) fg bg bits | 1 bit per pixel, MSB left, rows padded to whole bytes; fg = bg: transparent |
+
+### 9.13 Graphics in C (gfx.h)
+
+| Name | Code | Description |
+|---|---|---|
+| `gfx_device` | void gfx_device(uint8_t device) | GFX_CONSOLE (0, default), GFX_SERIAL_A (1), GFX_SERIAL_B (2) |
+| `gfx_clear` | void gfx_clear(uint16_t color) | CLEAR |
+| `gfx_pixel` | gfx_pixel(x, y, color) | PIXEL |
+| `gfx_line` | gfx_line(x0, y0, x1, y1, color) | LINE |
+| `gfx_rect` | gfx_rect(x, y, w, h, color) | RECT |
+| `gfx_fill_rect` | gfx_fill_rect(x, y, w, h, color) | FILLRECT |
+| `gfx_circle` | gfx_circle(x, y, r, color) | CIRCLE |
+| `gfx_fill_circle` | gfx_fill_circle(x, y, r, color) | FILLCIRCLE |
+| `gfx_triangle` | gfx_triangle(x0, y0, x1, y1, x2, y2, color) | TRIANGLE |
+| `gfx_fill_triangle` | gfx_fill_triangle(x0, y0, x1, y1, x2, y2, color) | FILLTRIANGLE |
+| `gfx_text` | gfx_text(x, y, text, fg, bg, size) | TEXT (up to 240 characters) |
+| `gfx_bitmap` | gfx_bitmap(x, y, w, h, bits, fg, bg) | BITMAP (w * h / 8 up to 244 bytes) |
+| `GFX_RGB` | GFX_RGB(r, g, b) | RGB565 colour from 8-bit components |
+| `GFX_BLACK` | GFX_BLACK GFX_WHITE GFX_RED ... | colours: BLACK WHITE RED GREEN BLUE YELLOW CYAN MAGENTA ORANGE GREY DARKGREY NAVY |
+
+### 9.14 Graphics in assembler (gfx.inc)
+
+| Name | Code | Description |
+|---|---|---|
+| `GfxClear` | gfx_c | CLEAR |
+| `GfxPixel` | gfx_x0 gfx_y0 gfx_c | PIXEL |
+| `GfxLine` | gfx_x0 gfx_y0 gfx_x1 gfx_y1 gfx_c | LINE |
+| `GfxRect` | gfx_x0 gfx_y0 gfx_x1 (w) gfx_y1 (h) gfx_c | RECT |
+| `GfxFillRect` | as GfxRect | FILLRECT |
+| `GfxCircle` | gfx_x0 gfx_y0 gfx_x1 (r) gfx_c | CIRCLE |
+| `GfxFillCircle` | as GfxCircle | FILLCIRCLE |
+| `GfxTriangle` | gfx_x0 ... gfx_y2 gfx_c | TRIANGLE |
+| `GfxFillTriangle` | as GfxTriangle | FILLTRIANGLE |
+| `GfxText` | HL = text; gfx_x0 gfx_y0 gfx_c gfx_bg gfx_size | TEXT (zero-terminated) |
+| `GfxPut` | A = byte | one byte to gfx_dev (0 = console, 1 = serial A, 2 = serial B) |
+| `gfx_dev` | .DB 0 | output device of the graphics routines |
+
+### 9.15 Keys
+
+| Name | Code | Description |
+|---|---|---|
+| `F1` | manual | open this manual (PDF) |
+| `F2` | help | the help window, on the word at the cursor |
+| `F5` | run | start, or continue after a stop |
+| `Ctrl+F5` | run | start without breakpoints |
+| `Shift+F5` | reset | reset the Z180: SCM restarts |
+| `F6` | pause | pause the simulator |
+| `F7` | build | build the program |
+| `F9` | breakpoint | breakpoint on the cursor line |
+| `F10` | step over | step over (line or instruction) |
+| `Ctrl+F10` | run to cursor | run to the cursor line |
+| `F11` | step into | step into; with no program stopped: start and stop at entry |
+| `Shift+F11` | step out | run until the function returns |
+| `Ctrl+S` | save | save; Ctrl+Shift+S saves all |
+| `Ctrl+O` | open | open a file |
+| `Ctrl+N` | new | new C program |
+| `Ctrl+W` | close | close the tab |
+
+## 10. Troubleshooting
+
+| Problem | What to do |
+|---|---|
+| zmac or z88dk not found | the toolchains must be in I:\Z180-Toolchain (or ToolchainRoot in the settings) |
+| the board does not answer on COM30 | jumper P3 removed? Power on? No other program (terminal) using COM30; Shift+F5 resets |
+| no SCM banner after reset | P3 fitted (RomWBW starts), or the DTR reset wire is missing |
+| over WiFi: "SCM does not answer on serial B" | plug in the USB adapter and press Shift+F5, or type CONSOLE 2 on serial A |
+| z180.local not found | the bridge's USB serial shows its IP (`?`); enter the IP in the port box |
+| a step "did not reach a new line" | an endless loop or waiting for input: use instruction steps or a breakpoint |
+| TRAP | an undefined opcode (undocumented Z80 instruction, or code overwritten): look at the stacked PC |
+| graphics appear as strange characters in a terminal | expected: frames are binary; Z180 Studio's console removes them |
+| the board cannot be paused | no NMI on the SC126: set a breakpoint or reset |

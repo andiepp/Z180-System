@@ -70,6 +70,8 @@ public partial class MainWindow : Window
 
     protected override void OnPreviewKeyDown(KeyEventArgs e)
     {
+        if (e.Key == Key.F1) { OpenManual(); e.Handled = true; return; }
+        if (e.Key == Key.F2) { OpenHelp(); e.Handled = true; return; }
         // F10 arrives as a system key in WPF
         Key key = e.Key == Key.System ? e.SystemKey : e.Key;
         if (key == Key.F10)
@@ -123,7 +125,23 @@ public partial class MainWindow : Window
                     break;
                 case "--shot":
                     await Task.Delay(400);
-                    SaveScreenshot(Next());
+                    SaveScreenshot(this, Next());
+                    break;
+                case "--help":
+                    {
+                        string topic = Next();
+                        if (_helpWindow is null || !_helpWindow.IsLoaded)
+                        {
+                            _helpWindow = new HelpWindow(this, _ => _vm.ActiveDocument != null, InsertFromHelp) { ShowActivated = false };
+                            _helpWindow.Closed += (_, _) => _helpWindow = null;
+                            _helpWindow.Show();
+                        }
+                        _helpWindow.ShowTopic(topic);
+                        break;
+                    }
+                case "--helpshot":
+                    await Task.Delay(400);
+                    if (_helpWindow != null) SaveScreenshot(_helpWindow, Next());
                     break;
                 case "--exit":
                     Close();
@@ -132,17 +150,17 @@ public partial class MainWindow : Window
         }
     }
 
-    private void SaveScreenshot(string path)
+    private static void SaveScreenshot(Window window, string path)
     {
-        UpdateLayout();
-        var content = (FrameworkElement)Content;
-        var dpi = VisualTreeHelper.GetDpi(this);
+        window.UpdateLayout();
+        var content = (FrameworkElement)window.Content;
+        var dpi = VisualTreeHelper.GetDpi(window);
         var bmp = new System.Windows.Media.Imaging.RenderTargetBitmap(
             (int)(content.ActualWidth * dpi.DpiScaleX), (int)(content.ActualHeight * dpi.DpiScaleY), dpi.PixelsPerInchX, dpi.PixelsPerInchY, PixelFormats.Pbgra32);
         var visual = new DrawingVisual();
         using (var dc = visual.RenderOpen())
         {
-            dc.DrawRectangle((Brush)FindResource("AppBackground"), null, new Rect(0, 0, content.ActualWidth, content.ActualHeight));
+            dc.DrawRectangle((Brush)window.FindResource("AppBackground"), null, new Rect(0, 0, content.ActualWidth, content.ActualHeight));
             dc.DrawRectangle(new VisualBrush(content), null, new Rect(0, 0, content.ActualWidth, content.ActualHeight));
         }
         bmp.Render(visual);
@@ -153,6 +171,94 @@ public partial class MainWindow : Window
     }
 
     private void Exit_Click(object sender, RoutedEventArgs e) => Close();
+
+    // ---- help (F2) and manual (F1) -----------------------------------------------------------
+
+    private HelpWindow? _helpWindow;
+
+    private void Help_Click(object sender, RoutedEventArgs e) => OpenHelp();
+    private void Manual_Click(object sender, RoutedEventArgs e) => OpenManual();
+
+    /// <summary>The word at the cursor in the editor (a mnemonic, function, register, ...).</summary>
+    private string? WordAtCaret()
+    {
+        var editor = _vm.ActiveDocument?.Editor;
+        if (editor == null) return null;
+        var doc = editor.Document;
+        int offset = editor.CaretOffset;
+        static bool Part(char c) => char.IsLetterOrDigit(c) || c is '_' or '\'';
+        int start = offset, end = offset;
+        while (start > 0 && Part(doc.GetCharAt(start - 1))) start--;
+        while (end < doc.TextLength && Part(doc.GetCharAt(end))) end++;
+        return end > start ? doc.GetText(start, end - start) : null;
+    }
+
+    /// <summary>Opens the help on the word at the cursor (or keeps the current topic).</summary>
+    public void OpenHelp()
+    {
+        string? topic = WordAtCaret();
+        if (_helpWindow is null || !_helpWindow.IsLoaded)
+        {
+            _helpWindow = new HelpWindow(this, _ => _vm.ActiveDocument != null, InsertFromHelp);
+            _helpWindow.Closed += (_, _) => _helpWindow = null;
+            _helpWindow.Show();
+        }
+        if (!string.IsNullOrWhiteSpace(topic) && HelpWindow.Help.Find(topic) is not null) _helpWindow.ShowTopic(topic);
+        else _helpWindow.Activate();
+    }
+
+    private void InsertFromHelp(Z180.Core.HelpEntry entry)
+    {
+        var editor = _vm.ActiveDocument?.Editor;
+        if (editor == null) return;
+        string word = WordAtCaret() ?? "";
+        if (word.Equals(entry.Name, StringComparison.OrdinalIgnoreCase)) return;
+        editor.Document.Insert(editor.CaretOffset, entry.Name);
+        editor.Focus();
+    }
+
+    /// <summary>Writes the embedded manual to the manual folder (H:\Z180-System\docs by default) and opens it.</summary>
+    public void OpenManual()
+    {
+        try
+        {
+            using Stream manual = typeof(MainWindow).Assembly.GetManifestResourceStream("Z180.Studio.Manual.pdf")
+                ?? throw new FileNotFoundException("This build contains no manual.");
+            var content = new byte[manual.Length];
+            manual.ReadExactly(content);
+            var folder = _settings.ManualFolder;
+            try { Directory.CreateDirectory(folder); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+            {
+                folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Z180 Studio");
+                Directory.CreateDirectory(folder);
+            }
+            var path = Path.Combine(folder, "Z180 Studio Manual.pdf");
+            // a manual already open in a viewer is locked: write a numbered copy then
+            for (int n = 2; File.Exists(path) && !File.ReadAllBytes(path).AsSpan().SequenceEqual(content); n++)
+            {
+                try { File.WriteAllBytes(path, content); }
+                catch (IOException) when (n < 10) { path = Path.Combine(folder, $"Z180 Studio Manual ({n}).pdf"); }
+            }
+            if (!File.Exists(path)) File.WriteAllBytes(path, content);
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true });
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+        {
+            MessageBox.Show(this, $"The manual could not be opened: {ex.Message}", "Z180 Studio", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private void About_Click(object sender, RoutedEventArgs e)
+    {
+        var asm = typeof(MainWindow).Assembly;
+        MessageBox.Show(this,
+            $"Z180 Studio {asm.GetName().Version?.ToString(3)}\n\n" +
+            "Editor, assembler (zmac), C compiler (z88dk/SDCC), simulator and debugger for the\n" +
+            "SC126 Z180 system with SCM S6 1.3.1 - on the simulator and the real board over USB or WiFi.\n\n" +
+            "Dr. Andreas Eppinger",
+            "About Z180 Studio", MessageBoxButton.OK, MessageBoxImage.Information);
+    }
 
     private void Ports_DropDownOpened(object? sender, EventArgs e) => _vm.RefreshPorts();
 

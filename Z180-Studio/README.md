@@ -16,7 +16,7 @@ Successor of ZASMO (History\SC126_Z180_Motherboard\ZASMO). Design and steps: [do
 | S5 | Board link COM30 | open |
 | S6 | Graphics display | done: frame protocol, gfx.h/gfx.c and gfx.inc, Display card fed by the console (simulator and board) and the simulator's serial B; board picture pixel-identical to the simulator; CYD firmware 2.0 written and compiled (flashing with S7) |
 | S7 | WiFi bridge | done: ESP32-C3 bridge 1.0 (home WiFi + AUX fallback, z180.local, TCP 2323 = serial B) flashed; debugging and graphics over WiFi on the real board (line step 68 ms, picture pixel-identical); CYD flashing postponed |
-| S8 | Manual, help, installer | open |
+| S8 | Manual, help, installer | done: Z180 Studio 1.0 installed (desktop shortcut), manual (27 pages, F1), help window (274 entries, F2), icon |
 
 ## Build and test
 
@@ -47,7 +47,12 @@ Toolchains in `I:\Z180-Toolchain` (zmac 18oct2022, z88dk 2.3), set in `Toolchain
 
 ![C program stopped at a breakpoint](docs/images/main-window-c-breakpoint.png)
 
-- Run `src/Z180.Studio/bin/Debug/net10.0-windows/Z180Studio.exe` (installer and shortcut come with S8).
+- Install: `tools/Publish-Z180Studio.ps1` (tests, single-file exe, `%LocalAppData%\Programs\Z180 Studio`,
+  desktop shortcut "Z180 Studio"). Rerun it after changes.
+- Manual: `docs/Manual.md` -> `H:\Z180-System\docs\Z180 Studio Manual.pdf` (`python tools/manual_pdf.py`,
+  needs the `markdown` package and Edge); embedded, F1 opens it. Help (F2): `python tools/make_help.py`
+  turns the manual's chapter 9 into `src/Z180.Studio/Help/help.json`; `HelpTests` check that every
+  mnemonic, library function and SCM API call has an entry. Icon: `python tools/make_icon.py src/Z180.Studio/Z180Studio.ico`.
 - F7 build, F5 start/continue (reset, load, `G 8000` in SCM), F11 start and stop at entry / step into,
   F10 step over, Shift+F11 step out, Ctrl+F10 run to cursor, F9 breakpoint, F6 pause, Shift+F5 reset.
 - Steps follow source lines where the line map knows the PC (C and assembler), machine instructions
