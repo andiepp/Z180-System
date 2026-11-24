@@ -95,6 +95,7 @@ public sealed partial class Z180Cpu
             case 5:   // RETN / RETI (Z80 mirrors: RETN)
                 PC = Pop(); WZ = PC;
                 if (y != 1 || !z180) IFF1 = IFF2;   // Z180 RETI leaves IEF1 alone
+                if (y == 1) Reti?.Invoke();          // Z80 peripherals decode RETI (daisy chain)
                 break;
             case 6:
                 if (z180 && y == 6)

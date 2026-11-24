@@ -23,6 +23,8 @@
 
   <ItemGroup>
     <None Include="zex\*.com" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\roms\*.hex" Link="roms\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\..\History\SC126_Z180_Motherboard\ASM80 Examples\LED_light_show_v1.0\*.hex" Link="samples\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

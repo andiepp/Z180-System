@@ -79,6 +79,9 @@ public sealed partial class Z180Cpu
     /// <summary>Raised when an interrupt is accepted: the vector source (-1 NMI, -2 INT0, -3 TRAP, else the internal vector).</summary>
     public event Action<int>? InterruptAccepted;
 
+    /// <summary>Raised when RETI executes (Z80 peripherals end their interrupt service on it).</summary>
+    public event Action? Reti;
+
     private bool _afterEi;  // interrupts are not sampled at the end of EI/DI
     private int _idx;       // 0 = HL, 1 = IX, 2 = IY for the current instruction
     private ushort _opStart; // address of the first byte of the current instruction
