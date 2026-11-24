@@ -1,5 +1,5 @@
 /* Z180 Studio example: graphics on the 320 x 240 display.
-   GFX_CONSOLE draws in Z180 Studio's Display card (simulator and board),
+   GFX_CONSOLE draws in Z180 Studio's Display card (simulator, board over USB or WiFi),
    GFX_SERIAL_B on the CYD display behind the WiFi bridge. Started from SCM with  g 8000 */
 #include <stdio.h>
 #include "scm.h"

@@ -2,7 +2,8 @@
 ;
 ; Put  include gfx.inc  after your code. Set the parameters in the variables below, then call
 ; a routine. Frames: 08h LEN CMD parameters (16-bit little endian, colours RGB565).
-; Device: 1 = console (serial A, Z180 Studio's Display card), 2 = serial B (WiFi bridge, CYD).
+; Device: 0 = SCM's current console (where Z180 Studio is connected: serial A over USB, serial B
+; over WiFi, the simulator), 1 = serial A, 2 = serial B (WiFi bridge, CYD).
 ; All routines change AF BC DE HL.
 ;
 ;   GfxClear          gfx_c
@@ -28,7 +29,7 @@ GFX_MAGENTA .EQU 0F81Fh
 GFX_ORANGE  .EQU 0FD20h
 GFX_GREY    .EQU 8410h
 
-gfx_dev:    .DB  1              ; output device
+gfx_dev:    .DB  0              ; output device: 0 = console, 1 = serial A, 2 = serial B
 gfx_x0:     .DW  0
 gfx_y0:     .DW  0
 gfx_x1:     .DW  0
@@ -46,12 +47,20 @@ GfxPut:     push bc
             push de
             push hl
             ld   (gfx_ch),a
+            ld   a,(gfx_dev)
+            or   a
+            jr   nz,gfxput1
+            ld   a,(gfx_ch)     ; device 0: SCM API 02h, current console (waits until sent)
+            ld   c,02h
+            rst  30h
+            jr   gfxput2
 gfxput1:    ld   a,(gfx_dev)
             ld   e,a
             ld   a,(gfx_ch)
             ld   c,11h
             rst  30h
             jr   z,gfxput1
+gfxput2:
             pop  hl
             pop  de
             pop  bc

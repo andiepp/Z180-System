@@ -11,7 +11,8 @@ void gfx_device(uint8_t device)
 
 static void put(uint8_t b)
 {
-    scm_putc_dev(gfx_dev, (char)b);
+    if (gfx_dev == GFX_CONSOLE) scm_putc((char)b);   /* SCM API 02h: current console */
+    else scm_putc_dev(gfx_dev, (char)b);             /* SCM API 11h: device 1..6 */
 }
 
 static void word(int16_t w)

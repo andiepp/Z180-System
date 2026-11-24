@@ -11,6 +11,7 @@ namespace Z180.Core.Tests;
 /// Set Z180_BOARD_PORT to use another port.
 /// </summary>
 [Trait("Category", "Board")]
+[Collection("Real board")]
 public sealed class ScmTargetBoardTests : IDisposable
 {
     private readonly ITestOutputHelper _output;

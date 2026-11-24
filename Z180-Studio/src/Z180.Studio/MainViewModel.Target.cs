@@ -29,7 +29,7 @@ public sealed partial class MainViewModel
     public string BoardPort
     {
         get => _boardPort;
-        set => Set(ref _boardPort, value?.Trim().ToUpperInvariant() ?? "");
+        set => Set(ref _boardPort, value == null ? "" : IsWifiAddress(value) ? value.Trim() : value.Trim().ToUpperInvariant());
     }
 
     /// <summary>Connection text in the toolbar ("COM30: SCM answers").</summary>

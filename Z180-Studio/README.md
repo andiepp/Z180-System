@@ -15,7 +15,7 @@ Successor of ZASMO (History\SC126_Z180_Motherboard\ZASMO). Design and steps: [do
 | S4 | WPF window, simulator debugging | done: editor (AvalonEdit), build, run, breakpoints on source lines, line and instruction steps, registers/flags/memory editable, disassembly, LEDs/PIO/CTC with virtual PIO inputs, SCM console; verified with scripted runs |
 | S5 | Board link COM30 | open |
 | S6 | Graphics display | done: frame protocol, gfx.h/gfx.c and gfx.inc, Display card fed by the console (simulator and board) and the simulator's serial B; board picture pixel-identical to the simulator; CYD firmware 2.0 written and compiled (flashing with S7) |
-| S7 | WiFi bridge | open |
+| S7 | WiFi bridge | done: ESP32-C3 bridge 1.0 (home WiFi + AUX fallback, z180.local, TCP 2323 = serial B) flashed; debugging and graphics over WiFi on the real board (line step 68 ms, picture pixel-identical); CYD flashing postponed |
 | S8 | Manual, help, installer | open |
 
 ## Build and test
@@ -104,12 +104,31 @@ Programs draw on a 320 x 240 RGB565 screen by sending frames on a serial device:
 
 - 08h is also Backspace: a frame is only accepted when LEN fits the command (SCM's `08 20 08` stays text);
   an unfinished frame start becomes text after 150 ms of silence.
-- Device 1 = console (serial A): Z180 Studio's Display card, in the simulator and on the board.
-  Device 2 = serial B: the WiFi bridge / CYD; in the simulator also shown in the Display card.
+- Device 0 = SCM's current console (`GFX_CONSOLE`, SCM API 02h): wherever Z180 Studio is connected -
+  serial A over USB, serial B over WiFi, the simulator - so the Display card shows it in every case.
+  Devices 1 / 2 = serial A / B explicitly (API 11h); serial B = the WiFi bridge / CYD.
 - C: `#include "gfx.h"` (Z180 Studio adds gfx.c to the build); assembler: `include gfx.inc` (zmac finds
   it in lib/scm). Examples: examples/c/graphics, examples/asm/graphics.
 - `firmware/Z180Display`: CYD (ESP32-2432S028R) firmware 2.0 with the same frames (TFT_eSPI with the
-  CYD setup in History/.../Display/libraries); input serial 35/22 and USB. Not flashed yet (S7).
+  CYD setup in History/.../Display/libraries); input serial 35/22 and USB. Not flashed yet (postponed).
+
+## WiFi (TcpLink, firmware/Z180WiFiBridge)
+
+![Graphics over WiFi](docs/images/main-window-wifi.png)
+
+- The ESP32-C3 on serial B (GPIO 9/10, 115200) joins the home WiFi - the regular network from
+  `secrets.h`, the AUX network when that does not connect within 12 s - as `z180.local` and passes TCP
+  port 2323 unchanged to and from serial B. USB serial: `?` shows IP, RSSI and byte counts.
+- In Z180 Studio choose "SC126 board" and enter `z180.local` (or an IP) in the port box.
+- SCM starts with its console on serial A after every reset (ROM byte 0040h), so reset (DTR) and
+  `CONSOLE 2` go through the USB adapter (COM30) when it is plugged in; a silent SCM is switched
+  automatically when connecting. Without the USB cable: press reset and type CONSOLE 2 on serial A.
+- Measured on the board: reset + console switch 1.1-2.1 s, 2 KB download + verify 1.6 s,
+  line step 68-81 ms, instruction step 56-64 ms.
+- Graphics on `GFX_CONSOLE` (device 0 = SCM's current console) reach the Display card over WiFi too.
+- `secrets.h` (WiFi credentials) and `firmware/backup` are git-ignored.
+- Tests: `WifiLinkTests` against a simulated bridge (TCP <-> simulator serial B); real board:
+  `dotnet test --filter Category=BoardWifi` (shares the "Real board" collection with Category=Board).
 
 ## Simulator model (Z180.Core.Machine)
 

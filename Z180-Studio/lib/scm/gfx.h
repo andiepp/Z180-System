@@ -2,8 +2,10 @@
  * Z180 Studio - graphics on a 320 x 240 display for programs on the SC126.
  *
  * The functions send graphics frames (08h LEN CMD parameters) to a serial device:
- *   GFX_CONSOLE   serial A: Z180 Studio shows them in its Display card (simulator and board)
- *   GFX_SERIAL_B  serial B: the ESP32-C3 WiFi bridge forwards them to the CYD display
+ *   GFX_CONSOLE   SCM's current console - where Z180 Studio is connected (serial A over USB,
+ *                 serial B over WiFi, the simulator): its Display card shows them
+ *   GFX_SERIAL_A  serial A (device 1)
+ *   GFX_SERIAL_B  serial B (device 2): ESP32-C3 WiFi bridge, CYD display
  * Colours are RGB565 as on the CYD (TFT_eSPI). Text uses the 5x7 font in a 6x8 cell
  * (size 1..), fg == bg draws transparent text.
  *
@@ -14,7 +16,8 @@
 
 #include <stdint.h>
 
-#define GFX_CONSOLE   1
+#define GFX_CONSOLE   0
+#define GFX_SERIAL_A  1
 #define GFX_SERIAL_B  2
 
 #define GFX_WIDTH   320

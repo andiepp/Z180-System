@@ -10,6 +10,7 @@ namespace Z180.Core.Tests;
 /// Z180_WIFI_HOST / Z180_BOARD_PORT override the defaults.
 /// </summary>
 [Trait("Category", "BoardWifi")]
+[Collection("Real board")]   // never in parallel with the USB board tests: both use COM30
 public sealed class WifiBoardTests : IDisposable
 {
     private readonly ITestOutputHelper _output;

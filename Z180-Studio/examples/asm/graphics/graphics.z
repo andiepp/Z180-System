@@ -1,5 +1,5 @@
 ; Z180 Studio example: graphics from assembler with gfx.inc (zmac).
-; Draws on Z180 Studio's Display card (device 1 = console). Started from SCM with  g 8000
+; Draws on Z180 Studio's Display card (device 0 = SCM's console). Started from SCM with  g 8000
 
             .ORG 8000h
 start:      ld   hl,GFX_BLACK
