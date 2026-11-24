@@ -183,12 +183,15 @@ public sealed partial class Builder(ToolchainSettings settings)
         args.Append(CultureInfo.InvariantCulture, $"-pragma-define:CRT_ORG_CODE=0x{project.Origin:X4} ");
         // all-RAM model; main() returning goes back to the caller (SCM prompt) instead of HALT
         args.Append("-pragma-define:CRT_MODEL=0 -pragma-define:CRT_ON_EXIT=0x10002 -m --list --c-code-in-asm ");
-        // z88dk's preprocessor drops backslashes from paths: pass them with forward slashes
-        args.Append(CultureInfo.InvariantCulture, $"-I\"{Slash(Settings.RuntimeDir)}\" ");
-        foreach (string s in sources) args.Append('"').Append(Slash(s)).Append("\" ");
-        args.Append('"').Append(Slash(runtimeCopy)).Append("\" ");
-        foreach (string r in extraRuntime) args.Append('"').Append(Slash(r)).Append("\" ");
-        args.Append("-o \"").Append(Slash(bin)).Append('"');
+        // z88dk's preprocessor drops backslashes from paths: pass them with forward slashes. zcc and its
+        // tools also fail on spaces ("...\Programs\Z180 Studio\examples"): paths are relative to the
+        // build folder (zcc runs there), else the 8.3 short name
+        string Arg(string path) => ZccPath(path, outDir);
+        args.Append(CultureInfo.InvariantCulture, $"-I\"{Arg(Settings.RuntimeDir)}\" ");
+        foreach (string s in sources) args.Append('"').Append(Arg(s)).Append("\" ");
+        args.Append('"').Append(Arg(runtimeCopy)).Append("\" ");
+        foreach (string r in extraRuntime) args.Append('"').Append(Arg(r)).Append("\" ");
+        args.Append("-o \"").Append(Arg(bin)).Append('"');
 
         var env = new Dictionary<string, string>
         {
@@ -434,6 +437,26 @@ public sealed partial class Builder(ToolchainSettings settings)
         File.Exists(source) && System.Text.RegularExpressions.Regex.IsMatch(File.ReadAllText(source), @"#\s*include\s*[<""]gfx\.h[>""]");
 
     private static string Slash(string path) => path.Replace('\\', '/');
+
+    /// <summary>
+    /// A path for zcc's command line, without spaces where possible: relative to <paramref name="workDir"/>
+    /// (zcc runs there), or the Windows 8.3 short name when the relative path still has a space.
+    /// </summary>
+    internal static string ZccPath(string path, string workDir)
+    {
+        string full = Path.GetFullPath(path);
+        string rel = Path.GetRelativePath(workDir, full);
+        if (rel.Contains(' ') && OperatingSystem.IsWindows())
+        {
+            var buffer = new StringBuilder(1024);
+            if (GetShortPathName(full, buffer, buffer.Capacity) > 0 && !buffer.ToString().Contains(' '))
+                rel = buffer.ToString();
+        }
+        return Slash(rel);
+    }
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode, EntryPoint = "GetShortPathNameW")]
+    private static extern int GetShortPathName(string longPath, StringBuilder shortPath, int bufferLength);
 
     private static BuildResult Fail(SourceLanguage language, string text, Stopwatch sw) => new()
     {

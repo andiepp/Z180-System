@@ -196,6 +196,24 @@ public class BuildTests(ITestOutputHelper output)
         Assert.Equal(0, board.Chip.Cpu.Itc & Z180.Core.Cpu.Z180Cpu.ItcTrap);   // no undefined opcode in the library
     }
 
+    /// <summary>
+    /// The installed examples are under "...\Programs\Z180 Studio\": zcc fails on spaces in its
+    /// arguments ("Das System kann die angegebene Datei nicht finden"), so paths go relative.
+    /// </summary>
+    [Fact]
+    public async Task C_graphics_program_builds_in_a_folder_with_spaces()
+    {
+        string dir = Path.Combine(TempDir(), "Z180 Studio", "examples", "c", "graphics");
+        Directory.CreateDirectory(dir);
+        string file = Path.Combine(dir, "graphics.c");
+        File.Copy(Path.Combine(StudioDir, "examples", "c", "graphics", "graphics.c"), file);
+        var r = await _builder.BuildAsync(new BuildProject(file));
+        Report(r);
+        Assert.True(r.Success, r.Log);
+        Assert.Equal(file, r.Map.Locate(r.Map.Symbols["main"])?.File);
+        Assert.Contains("gfx_", string.Join(" ", r.Map.Symbols.Keys));   // the graphics library was linked
+    }
+
     [Fact]
     public async Task C_program_drives_leds_pio_and_reads_z180_registers()
     {
