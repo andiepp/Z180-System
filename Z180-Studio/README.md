@@ -12,7 +12,7 @@ Successor of ZASMO (History\SC126_Z180_Motherboard\ZASMO). Design and steps: [do
 | S1 | Z180 CPU core + tests | done: ZEXDOC/ZEXALL pass (Z80 model), Z180 instructions, TRAP, timing, interrupts unit-tested |
 | S2 | SC126 system model, boots SCM | done: SCM S6 1.3.1 boots, `help`/`devices` identical to the board, hex download + `g 8000` LED demo at 209.9 ms period; runs 4x real time |
 | S3 | Build pipeline zmac + z88dk | done: all 13 ZASMO demos assemble (byte-identical to their old listings), C programs build and run under SCM in the simulator, address <-> line maps for asm and C |
-| S4 | WPF window, simulator debugging | open |
+| S4 | WPF window, simulator debugging | done: editor (AvalonEdit), build, run, breakpoints on source lines, line and instruction steps, registers/flags/memory editable, disassembly, LEDs/PIO/CTC with virtual PIO inputs, SCM console; verified with scripted runs |
 | S5 | Board link COM30 | open |
 | S6 | Graphics display | open |
 | S7 | WiFi bridge | open |
@@ -41,6 +41,21 @@ Toolchains in `I:\Z180-Toolchain` (zmac 18oct2022, z88dk 2.3), set in `Toolchain
   startup is missing in 2.3; Z180 instructions can be used in `.asm` modules or the SCM runtime.
 - z88dk's preprocessor drops backslashes, so paths are passed with `/`; the `.lis` listings are moved
   from the source folder into `build/`.
+
+## The IDE (Z180.Studio)
+
+![C program stopped at a breakpoint](docs/images/main-window-c-breakpoint.png)
+
+- Run `src/Z180.Studio/bin/Debug/net10.0-windows/Z180Studio.exe` (installer and shortcut come with S8).
+- F7 build, F5 start/continue (reset, load, `G 8000` in SCM), F11 start and stop at entry / step into,
+  F10 step over, Shift+F11 step out, Ctrl+F10 run to cursor, F9 breakpoint, F6 pause, Shift+F5 reset.
+- Steps follow source lines where the line map knows the PC (C and assembler), machine instructions
+  elsewhere or with "Instruction steps".
+- Script mode for checks without mouse/keyboard (window opens without focus, settings untouched):
+  `Z180Studio.exe file.c --bp 13 --build --start --wait 2500 --over 1 --shot a.png --exit`
+  (also `--entry`, `--continue`, `--step N`, `--type TEXT`, `--pio A|B HEX`, `--tab N`).
+- Debugging goes through `IDebugTarget` (Core/Debugging); `SimulatorSession` runs the board on its own
+  thread in real time or as fast as possible. The board target follows in S5.
 
 ## Simulator model (Z180.Core.Machine)
 

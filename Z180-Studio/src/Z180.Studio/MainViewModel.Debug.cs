@@ -1,0 +1,495 @@
+using System.Collections.ObjectModel;
+using System.Globalization;
+using System.IO;
+using System.Windows.Input;
+using System.Windows.Threading;
+using Z180.Core.Build;
+using Z180.Core.Cpu;
+using Z180.Core.Debugging;
+using Z180.Studio.Editor;
+
+namespace Z180.Studio;
+
+public sealed partial class MainViewModel
+{
+    private bool _realTime;
+    private bool _instructionSteps;
+    private TargetState _targetState = TargetState.Stopped;
+    private string _stateText = "Stopped";
+    private string _memoryAddressText = "8000";
+    private string _boardTime = "";
+    private string _pcLocation = "";
+    private DispatcherTimer? _timer;
+    private CpuRegisters? _previous;
+
+    public IoViewModel Io { get; } = new();
+    public ObservableCollection<RegisterItem> Registers { get; } = new();
+    public ObservableCollection<RegisterItem> AltRegisters { get; } = new();
+    public ObservableCollection<FlagItem> Flags { get; } = new();
+    public ObservableCollection<MemoryRow> Memory { get; } = new();
+    public ObservableCollection<DisasmLine> Disassembly { get; } = new();
+
+    public bool RealTime
+    {
+        get => _realTime;
+        set
+        {
+            if (!Set(ref _realTime, value)) return;
+            if (Simulator != null) Simulator.RealTime = value;
+        }
+    }
+
+    /// <summary>F10/F11 step machine instructions even where a source line is known.</summary>
+    public bool InstructionSteps { get => _instructionSteps; set => Set(ref _instructionSteps, value); }
+
+    public TargetState TargetState
+    {
+        get => _targetState;
+        private set
+        {
+            if (!Set(ref _targetState, value)) return;
+            OnPropertyChanged(nameof(IsStopped));
+            OnPropertyChanged(nameof(IsRunning));
+            CommandManager.InvalidateRequerySuggested();
+        }
+    }
+
+    public bool IsStopped => TargetState == TargetState.Stopped;
+    public bool IsRunning => TargetState == TargetState.Running;
+
+    public string StateText { get => _stateText; private set => Set(ref _stateText, value); }
+    public string BoardTime { get => _boardTime; private set => Set(ref _boardTime, value); }
+    public string PcLocation { get => _pcLocation; private set => Set(ref _pcLocation, value); }
+
+    public string MemoryAddressText
+    {
+        get => _memoryAddressText;
+        set { if (Set(ref _memoryAddressText, value)) RefreshMemory(); }
+    }
+
+    // ---- commands -----------------------------------------------------------------------------
+
+    public RelayCommand NewCCommand { get; private set; } = null!;
+    public RelayCommand NewAsmCommand { get; private set; } = null!;
+    public RelayCommand OpenCommand { get; private set; } = null!;
+    public RelayCommand OpenRecentCommand { get; private set; } = null!;
+    public RelayCommand SaveCommand { get; private set; } = null!;
+    public RelayCommand SaveAsCommand { get; private set; } = null!;
+    public RelayCommand SaveAllCommand { get; private set; } = null!;
+    public RelayCommand CloseCommand { get; private set; } = null!;
+    public RelayCommand BuildCommand { get; private set; } = null!;
+    public RelayCommand StartCommand { get; private set; } = null!;
+    public RelayCommand StartAtEntryCommand { get; private set; } = null!;
+    public RelayCommand StartWithoutDebuggingCommand { get; private set; } = null!;
+    public RelayCommand LoadCommand { get; private set; } = null!;
+    public RelayCommand PauseCommand { get; private set; } = null!;
+    public RelayCommand ResetCommand { get; private set; } = null!;
+    public RelayCommand StepIntoCommand { get; private set; } = null!;
+    public RelayCommand StepOverCommand { get; private set; } = null!;
+    public RelayCommand StepOutCommand { get; private set; } = null!;
+    public RelayCommand RunToCursorCommand { get; private set; } = null!;
+    public RelayCommand ToggleBreakpointCommand { get; private set; } = null!;
+    public RelayCommand ClearBreakpointsCommand { get; private set; } = null!;
+    public RelayCommand ApplyRegistersCommand { get; private set; } = null!;
+    public RelayCommand ToggleFlagCommand { get; private set; } = null!;
+    public RelayCommand WriteMemoryRowCommand { get; private set; } = null!;
+    public RelayCommand MemoryAtCommand { get; private set; } = null!;
+    public RelayCommand SetPioInputCommand { get; private set; } = null!;
+    public RelayCommand PioStrobeCommand { get; private set; } = null!;
+    public RelayCommand GoToMessageCommand { get; private set; } = null!;
+
+    private void CreateCommands()
+    {
+        bool Idle() => !Busy;
+        bool CanStep() => !Busy && IsStopped;
+        NewCCommand = new RelayCommand(() => NewFile(".c"));
+        NewAsmCommand = new RelayCommand(() => NewFile(".z"));
+        OpenCommand = new RelayCommand(OpenDialog);
+        OpenRecentCommand = new RelayCommand(p => { if (p is string f && File.Exists(f)) Open(f); });
+        SaveCommand = new RelayCommand(() => Save(ActiveDocument), () => ActiveDocument != null);
+        SaveAsCommand = new RelayCommand(SaveAs, () => ActiveDocument != null);
+        SaveAllCommand = new RelayCommand(() => { foreach (var d in Documents.Where(d => d.IsDirty)) d.Save(); });
+        CloseCommand = new RelayCommand(p => Close(p as SourceDocument ?? ActiveDocument));
+        BuildCommand = new RelayCommand(async () => await BuildAsync(), () => Idle() && ActiveDocument != null);
+        StartCommand = new RelayCommand(async () => await StartOrContinueAsync(), () => Idle() && (IsStopped || ActiveDocument != null));
+        StartAtEntryCommand = new RelayCommand(async () => await StartProgramAsync(stopAtEntry: true), () => Idle() && ActiveDocument != null);
+        StartWithoutDebuggingCommand = new RelayCommand(async () => await StartProgramAsync(stopAtEntry: false, ignoreBreakpoints: true), () => Idle() && ActiveDocument != null);
+        LoadCommand = new RelayCommand(async () => await LoadProgramAsync(), () => Idle() && ActiveDocument != null);
+        PauseCommand = new RelayCommand(() => Target.Pause(), () => IsRunning);
+        ResetCommand = new RelayCommand(async () => await ResetAsync(), Idle);
+        StepIntoCommand = new RelayCommand(async () => await StepAsync(over: false), () => Idle() && (IsStopped || ActiveDocument != null));
+        StepOverCommand = new RelayCommand(async () => await StepAsync(over: true), CanStep);
+        StepOutCommand = new RelayCommand(async () => await RunCommandAsync(Target.StepOutAsync()), CanStep);
+        RunToCursorCommand = new RelayCommand(async () => await RunToCursorAsync(), () => CanStep() && ActiveDocument != null);
+        ToggleBreakpointCommand = new RelayCommand(() => ActiveDocument?.ToggleBreakpoint(ActiveDocument.CaretLine), () => ActiveDocument != null);
+        ClearBreakpointsCommand = new RelayCommand(ClearAllBreakpoints);
+        ApplyRegistersCommand = new RelayCommand(ApplyRegisters, () => IsStopped);
+        ToggleFlagCommand = new RelayCommand(p => { if (p is FlagItem f) { f.On = !f.On; ApplyRegisters(); } }, _ => IsStopped);
+        WriteMemoryRowCommand = new RelayCommand(p => { if (p is MemoryRow r) WriteMemoryRow(r); });
+        MemoryAtCommand = new RelayCommand(p => { if (p is string s) MemoryAddressText = s; });
+        SetPioInputCommand = new RelayCommand(p => { if (p is PioPortView port) ApplyPioInputs(port); });
+        PioStrobeCommand = new RelayCommand(p => { if (p is PioPortView port) Simulator.WithBoard(b => b.Pio.Strobe(port == Io.PioA ? 0 : 1)); });
+        GoToMessageCommand = new RelayCommand(p => { if (p is BuildMessage m) GoTo(m); });
+    }
+
+    private void InitDebugViews()
+    {
+        foreach (string r in new[] { "PC", "SP", "AF", "BC", "DE", "HL", "IX", "IY" }) Registers.Add(new RegisterItem(r, 16));
+        foreach (string r in new[] { "AF'", "BC'", "DE'", "HL'" }) AltRegisters.Add(new RegisterItem(r, 16));
+        AltRegisters.Add(new RegisterItem("I", 8));
+        AltRegisters.Add(new RegisterItem("R", 8));
+        string names = "SZYHXPNC";
+        for (int i = 0; i < 8; i++) Flags.Add(new FlagItem(names[i].ToString(), 0x80 >> i));
+        for (int i = 0; i < 8; i++) Memory.Add(new MemoryRow { Address = 0 });
+
+        _timer = new DispatcherTimer(DispatcherPriority.Background, _ui) { Interval = TimeSpan.FromMilliseconds(50) };
+        _timer.Tick += (_, _) => Poll();
+        _timer.Start();
+    }
+
+    // ---- program control ----------------------------------------------------------------------
+
+    private async Task StartOrContinueAsync()
+    {
+        if (IsStopped && Target.LastStop != StopReason.Reset)
+            await RunCommandAsync(Target.ContinueAsync());
+        else
+            await StartProgramAsync(stopAtEntry: false);
+    }
+
+    private async Task StartProgramAsync(bool stopAtEntry, bool ignoreBreakpoints = false)
+    {
+        var build = await EnsureBuiltAsync();
+        if (build == null) return;
+        Busy = true;
+        try
+        {
+            Status = $"Reset, load and G {build.EntryPoint:X4} ...";
+            ShowPane?.Invoke("console");
+            if (ignoreBreakpoints) Target.ClearBreakpoints(); else ApplyBreakpoints();
+            var start = Target.StartAsync(build, stopAtEntry);
+            Busy = false;
+            await start;
+            WriteLog($"Started {Path.GetFileName(_lastBuildMain)} at {build.EntryPoint:X4}h{(stopAtEntry ? ", stopped at entry" : "")}");
+        }
+        finally
+        {
+            Busy = false;
+        }
+    }
+
+    private async Task LoadProgramAsync()
+    {
+        var build = await EnsureBuiltAsync();
+        if (build == null) return;
+        await Target.LoadAsync(build);
+        Status = $"Loaded {build.Size} bytes at {build.EntryPoint:X4}h - start with G {build.EntryPoint:X4} in the console";
+        WriteLog(Status);
+    }
+
+    private async Task ResetAsync()
+    {
+        Busy = true;
+        try
+        {
+            ClearExecutionLines();
+            await Target.ResetAsync();
+            Status = "Reset: SCM running";
+        }
+        finally
+        {
+            Busy = false;
+        }
+    }
+
+    private async Task StepAsync(bool over)
+    {
+        if (!IsStopped || Target.LastStop == StopReason.Reset)
+        {
+            // not stopped in a program: F11 starts it and stops at the first instruction
+            if (!over) await StartProgramAsync(stopAtEntry: true);
+            return;
+        }
+        var map = UsableMap();
+        ushort pc = Target.ReadRegisters().PC;
+        if (!InstructionSteps && map?.Locate(pc) != null)
+            await RunCommandAsync(Target.StepLineAsync(map, over));
+        else
+            await RunCommandAsync(over ? Target.StepOverInstructionAsync() : Target.StepInstructionAsync());
+    }
+
+    private async Task RunToCursorAsync()
+    {
+        var doc = ActiveDocument;
+        var map = UsableMap();
+        if (doc == null || map == null) return;
+        int line = doc.CaretLine;
+        int? withCode = map.NextLineWithCode(doc.FilePath, line);
+        var addresses = withCode == null ? Array.Empty<ushort>() : map.AddressesOf(doc.FilePath, withCode.Value);
+        if (addresses.Count == 0)
+        {
+            Status = $"No code at {doc.FileName}:{line}";
+            return;
+        }
+        await RunCommandAsync(Target.RunToAsync(addresses[0]));
+    }
+
+    private async Task RunCommandAsync(Task<StopReason> command)
+    {
+        StopReason reason = await command;
+        if (reason == StopReason.Timeout) Status = "The step did not reach a new line within 10 s board time - stopped";
+    }
+
+    private SourceMap? UsableMap() => _lastBuild != null && !_buildStale ? _lastBuild.Map : null;
+
+    // ---- breakpoints --------------------------------------------------------------------------
+
+    private void OnBreakpointToggled(SourceDocument doc, int line, bool on)
+    {
+        var map = UsableMap();
+        if (map == null) return;
+        if (on)
+        {
+            int? withCode = map.NextLineWithCode(doc.FilePath, line);
+            if (withCode == null)
+            {
+                Status = $"{doc.FileName}:{line} has no code";
+                return;
+            }
+            if (withCode != line)
+            {
+                doc.SetBreakpoint(line, false);
+                doc.SetBreakpoint(withCode.Value, true);
+                Status = $"Breakpoint moved to line {withCode} (first line with code)";
+            }
+        }
+        ApplyBreakpoints();
+    }
+
+    /// <summary>Breakpoint lines of all open documents -> target addresses (after a build).</summary>
+    private void ApplyBreakpoints()
+    {
+        var map = UsableMap();
+        Target.ClearBreakpoints();
+        if (map == null) return;
+        foreach (var doc in Documents)
+            foreach (int line in doc.BreakpointLines)
+                foreach (ushort a in map.AddressesOf(doc.FilePath, line))
+                    Target.SetBreakpoint(a, true);
+        RefreshDisassembly();
+    }
+
+    private void ClearAllBreakpoints()
+    {
+        foreach (var d in Documents) d.ClearBreakpoints();
+        _settings.Breakpoints.Clear();
+        Target.ClearBreakpoints();
+        RefreshDisassembly();
+    }
+
+    // ---- state --------------------------------------------------------------------------------
+
+    private void OnTargetStateChanged(TargetState state, StopReason reason)
+    {
+        // a stop immediately followed by the next run (e.g. load) is not shown
+        if (state == TargetState.Stopped && Target.State == TargetState.Running) return;
+        TargetState = Target.State;
+        if (TargetState == TargetState.Running)
+        {
+            StateText = "Running";
+            PcLocation = "";
+            if (!Busy) Status = "Running";
+            ClearExecutionLines();
+            return;
+        }
+        var regs = Target.ReadRegisters();
+        StateText = reason switch
+        {
+            StopReason.Breakpoint => "Breakpoint",
+            StopReason.Entry => "Program entry",
+            StopReason.Step => "Stopped",
+            StopReason.Pause => "Paused",
+            StopReason.Trap => "TRAP",
+            StopReason.Timeout => "Stopped",
+            _ => "Stopped",
+        };
+        ShowStop(regs);
+        if (reason == StopReason.Trap)
+        {
+            Status = "TRAP: the CPU fetched an undefined opcode (PC was stacked, restart at 0000h)";
+            WriteLog(Status);
+        }
+        else if (reason != StopReason.Reset)
+        {
+            Status = $"{StateText} at {regs.PC:X4}h {PcLocation}";
+        }
+    }
+
+    private void ShowStop(CpuRegisters regs)
+    {
+        ShowRegisters(regs, markChanges: true);
+        RefreshMemory();
+        RefreshDisassembly();
+        var map = _lastBuild?.Map;
+        var loc = map?.Locate(regs.PC);
+        ClearExecutionLines();
+        string sym = map?.SymbolFor(regs.PC) ?? "";
+        PcLocation = loc != null ? $"{loc}  {sym}" : sym;
+        if (loc != null && File.Exists(loc.File))
+        {
+            var doc = Open(loc.File);
+            doc.ExecutionLine = loc.Line;
+        }
+        else
+        {
+            ShowPane?.Invoke("disassembly");
+        }
+    }
+
+    private void ClearExecutionLines()
+    {
+        foreach (var d in Documents) d.ExecutionLine = null;
+    }
+
+    private void ShowRegisters(CpuRegisters r, bool markChanges)
+    {
+        int[] main = { r.PC, r.SP, r.AF, r.BC, r.DE, r.HL, r.IX, r.IY };
+        for (int i = 0; i < main.Length; i++) Registers[i].Show(main[i], markChanges && _previous != null);
+        int[] alt = { r.AF_, r.BC_, r.DE_, r.HL_, r.I, r.R };
+        for (int i = 0; i < alt.Length; i++) AltRegisters[i].Show(alt[i], markChanges && _previous != null);
+        foreach (var f in Flags) f.On = (r.F & f.Mask) != 0;
+        _previous = r;
+    }
+
+    private void ApplyRegisters()
+    {
+        if (!IsStopped) return;
+        var r = Target.ReadRegisters();
+        int Get(ObservableCollection<RegisterItem> list, string name, int current) =>
+            list.First(x => x.Name == name).TryParse(out int v) ? v : current;
+        byte flags = (byte)Flags.Where(f => f.On).Aggregate(0, (acc, f) => acc | f.Mask);
+        int af = Get(Registers, "AF", r.AF);
+        if ((byte)af != r.F) flags = (byte)af;   // F typed in the AF box wins over the flag chips
+        var updated = r with
+        {
+            PC = (ushort)Get(Registers, "PC", r.PC),
+            SP = (ushort)Get(Registers, "SP", r.SP),
+            AF = (ushort)((af & 0xFF00) | flags),
+            BC = (ushort)Get(Registers, "BC", r.BC),
+            DE = (ushort)Get(Registers, "DE", r.DE),
+            HL = (ushort)Get(Registers, "HL", r.HL),
+            IX = (ushort)Get(Registers, "IX", r.IX),
+            IY = (ushort)Get(Registers, "IY", r.IY),
+            AF_ = (ushort)Get(AltRegisters, "AF'", r.AF_),
+            BC_ = (ushort)Get(AltRegisters, "BC'", r.BC_),
+            DE_ = (ushort)Get(AltRegisters, "DE'", r.DE_),
+            HL_ = (ushort)Get(AltRegisters, "HL'", r.HL_),
+            I = (byte)Get(AltRegisters, "I", r.I),
+            R = (byte)Get(AltRegisters, "R", r.R),
+        };
+        Target.WriteRegisters(updated);
+        ShowStop(updated);
+    }
+
+    // ---- memory -------------------------------------------------------------------------------
+
+    private bool TryAddress(string text, out ushort address)
+    {
+        text = text.Trim();
+        if (_lastBuild?.Map.Symbols.TryGetValue(text, out address) == true) return true;
+        bool ok = int.TryParse(text.TrimEnd('h', 'H'), NumberStyles.HexNumber, null, out int a) && a is >= 0 and <= 0xFFFF;
+        address = (ushort)a;
+        return ok;
+    }
+
+    public void RefreshMemory()
+    {
+        if (!TryAddress(MemoryAddressText, out ushort start)) return;
+        start &= 0xFFF0;
+        byte[] data = Target.ReadMemory(start, Memory.Count * 16);
+        for (int i = 0; i < Memory.Count; i++)
+        {
+            var row = new MemoryRow { Address = (ushort)(start + i * 16) };
+            row.Show(data.AsSpan(i * 16, 16).ToArray());
+            Memory[i] = row;
+        }
+    }
+
+    private void WriteMemoryRow(MemoryRow row)
+    {
+        var bytes = row.Parse();
+        if (bytes == null)
+        {
+            Status = "Memory: enter hex bytes separated by spaces";
+            RefreshMemory();
+            return;
+        }
+        Target.WriteMemory(row.Address, bytes);
+        Status = $"Wrote {bytes.Length} bytes at {row.Address:X4}h";
+        RefreshMemory();
+        RefreshDisassembly();
+    }
+
+    // ---- disassembly --------------------------------------------------------------------------
+
+    public void RefreshDisassembly()
+    {
+        var regs = Target.ReadRegisters();
+        var map = _lastBuild?.Map;
+        ushort pc = regs.PC;
+        // start some instructions before PC: at the nearest symbol within 32 bytes, else at a line start within 12
+        ushort start = pc;
+        if (map != null)
+        {
+            var symbols = map.Symbols.Where(kv => !SourceMap.IsCompilerLabel(kv.Key)).Select(kv => kv.Value).ToHashSet();
+            int? symbolStart = null, lineStart = null;
+            for (int back = 0; back <= 32; back++)
+            {
+                ushort a = (ushort)(pc - back);
+                if (symbolStart == null && symbols.Contains(a)) symbolStart = a;
+                if (back > 0 && back <= 12 && map.IsLineStart(a)) lineStart = a;
+            }
+            start = (ushort)(symbolStart ?? lineStart ?? pc);
+        }
+        var bps = Target.Breakpoints.ToHashSet();
+        var lines = new List<DisasmLine>();
+        byte[] window = Target.ReadMemory(start, 256);
+        byte Read(ushort a) => (ushort)(a - start) < window.Length ? window[(ushort)(a - start)] : (byte)0;
+        string? Symbol(ushort a) => map?.Symbols.Where(kv => kv.Value == a).OrderBy(kv => SourceMap.IsCompilerLabel(kv.Key)).Select(kv => kv.Key).FirstOrDefault();
+        ushort addr = start;
+        for (int i = 0; i < 48 && (ushort)(addr - start) < 240; i++)
+        {
+            var ins = Disassembler.Decode(Read, addr, Symbol);
+            string bytes = string.Join(" ", Enumerable.Range(0, ins.Length).Select(k => Read((ushort)(addr + k)).ToString("X2")));
+            string label = Symbol(addr) ?? "";
+            var loc = map?.Locate(addr);
+            string src = loc != null && map!.IsLineStart(addr) ? loc.ToString() : "";
+            lines.Add(new DisasmLine(addr, label, bytes, ins.Text, src, addr == pc, bps.Contains(addr)));
+            addr = (ushort)(addr + ins.Length);
+        }
+        Disassembly.Clear();
+        foreach (var l in lines) Disassembly.Add(l);
+    }
+
+    // ---- I/O ----------------------------------------------------------------------------------
+
+    private void ApplyPioInputs(PioPortView port)
+    {
+        byte levels = port.InputLevels;
+        int index = port == Io.PioA ? 0 : 1;
+        Simulator.WithBoard(b => b.Pio.SetInputs(index, levels));
+    }
+
+    /// <summary>20 Hz: I/O card, board time, and registers while running.</summary>
+    private void Poll()
+    {
+        double seconds = 0;
+        Simulator.WithBoard(b =>
+        {
+            Io.Show(b);
+            seconds = b.Chip.Seconds;
+        });
+        BoardTime = $"{seconds:F2} s";
+        if (IsRunning) ShowRegisters(Target.ReadRegisters(), markChanges: false);
+    }
+}

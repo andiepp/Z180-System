@@ -52,6 +52,29 @@ public sealed class SourceMap
     }
 
     /// <summary>
+    /// True if <paramref name="address"/> starts the code of a source line (not the middle of a line's
+    /// code, and not code that continues the previous block of the same line).
+    /// </summary>
+    public bool IsLineStart(ushort address)
+    {
+        Sort();
+        int lo = 0, hi = _entries.Count - 1;
+        while (lo <= hi)
+        {
+            int mid = (lo + hi) / 2;
+            var e = _entries[mid];
+            if (e.Address == address)
+            {
+                if (mid == 0) return true;
+                var prev = _entries[mid - 1];
+                return prev.Location != e.Location || prev.Address + prev.Length != address;
+            }
+            if (e.Address < address) lo = mid + 1; else hi = mid - 1;
+        }
+        return false;
+    }
+
+    /// <summary>
     /// Start addresses of the code of a source line (one per separate block - a C <c>for</c> line has
     /// several). Empty if the line generated no code.
     /// </summary>
@@ -79,16 +102,25 @@ public sealed class SourceMap
         return best;
     }
 
-    /// <summary>Symbol with the highest value &lt;= address, e.g. "main+12".</summary>
+    /// <summary>
+    /// Symbol with the highest value &lt;= address, e.g. "main+12". Compiler-generated local labels
+    /// (SDCC l_main_00102, z88dk i_12) are only used when nothing else is near.
+    /// </summary>
     public string? SymbolFor(ushort address)
     {
         string? best = null;
         int bestValue = -1;
         foreach (var (name, value) in _symbols)
-            if (value <= address && value > bestValue) { best = name; bestValue = value; }
+            if (value <= address && value > bestValue && !IsCompilerLabel(name)) { best = name; bestValue = value; }
+        if (best == null)
+            foreach (var (name, value) in _symbols)
+                if (value <= address && value > bestValue) { best = name; bestValue = value; }
         if (best == null) return null;
         return bestValue == address ? best : $"{best}+{address - bestValue}";
     }
+
+    public static bool IsCompilerLabel(string name) =>
+        name.StartsWith("l_", StringComparison.Ordinal) || name.StartsWith("i_", StringComparison.Ordinal) || name.Contains('$');
 
     public IEnumerable<string> Files => _entries.Select(e => e.Location.File).Distinct(StringComparer.OrdinalIgnoreCase);
 
