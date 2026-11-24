@@ -232,9 +232,11 @@
                             <TextBlock Text="Run"/>
                         </StackPanel>
                     </Button>
-                    <Button Style="{StaticResource ToolButton}" Command="{Binding PauseCommand}" ToolTip="Pause (F6)">
+                    <Button Style="{StaticResource ToolButton}" Command="{Binding PauseCommand}" ToolTipService.ShowOnDisabled="True"
+                            ToolTip="Pause (F6) - simulator only: the SC126 has no NMI, a program on the board stops at a breakpoint or with a reset">
                         <TextBlock Style="{StaticResource Glyph}" Text="&#xE769;"/></Button>
-                    <Button Style="{StaticResource ToolButton}" Command="{Binding StepIntoCommand}" ToolTip="Step into (F11)">
+                    <Button Style="{StaticResource ToolButton}" Command="{Binding StepIntoCommand}" ToolTipService.ShowOnDisabled="True"
+                            ToolTip="Step into (F11) - when no program runs: start and stop at the first instruction. Not while a program runs on the board">
                         <TextBlock Style="{StaticResource Glyph}" Text="&#xE896;"/></Button>
                     <Button Style="{StaticResource ToolButton}" Command="{Binding StepOverCommand}" ToolTip="Step over (F10)">
                         <TextBlock Style="{StaticResource Glyph}" Text="&#xE7A6;"/></Button>

@@ -269,6 +269,10 @@ The protocol traffic is not shown in the console. Measured: a step takes about 9
 95 ms, a 2 KB download and verify about 1.8 s. A running program cannot be paused (the SC126 has no NMI
 source): it stops at a breakpoint, or reset it.
 
+Pause (F6) is therefore disabled for the board. Step into (F11) is disabled while a program runs on the
+board (it would reset the board and restart the program); when no program runs, F11 starts the program
+and stops at its first instruction, as in the simulator.
+
 While a program runs on the board, SCM is busy executing it and Z180 Studio cannot write a new
 breakpoint into memory: adding one is refused with a message (set it while the program is stopped, or
 before F5). Removing a breakpoint works at any time - when the program reaches it, Z180 Studio continues

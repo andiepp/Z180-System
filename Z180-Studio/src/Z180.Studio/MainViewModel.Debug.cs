@@ -81,6 +81,9 @@ public sealed partial class MainViewModel
     }
 
     public bool IsStopped => TargetState == TargetState.Stopped;
+
+    /// <summary>A program started with G runs on the real board (SCM is busy executing it).</summary>
+    public bool BoardProgramRunning => UseBoard && Target is ScmTarget { ProgramRunning: true };
     public bool IsRunning => TargetState == TargetState.Running;
 
     public string StateText { get => _stateText; private set => Set(ref _stateText, value); }
@@ -142,9 +145,13 @@ public sealed partial class MainViewModel
         StartAtEntryCommand = new RelayCommand(async () => await Guard(() => StartProgramAsync(stopAtEntry: true)), () => Idle() && ActiveDocument != null);
         StartWithoutDebuggingCommand = new RelayCommand(async () => await Guard(() => StartProgramAsync(stopAtEntry: false, ignoreBreakpoints: true)), () => Idle() && ActiveDocument != null);
         LoadCommand = new RelayCommand(async () => await Guard(LoadProgramAsync), () => Idle() && ActiveDocument != null);
-        PauseCommand = new RelayCommand(PauseTarget, () => IsRunning);
+        // the SC126 has no NMI source: a running program on the board cannot be paused
+        PauseCommand = new RelayCommand(PauseTarget, () => IsRunning && !UseBoard);
         ResetCommand = new RelayCommand(async () => await Guard(ResetAsync), Idle);
-        StepIntoCommand = new RelayCommand(async () => await Guard(() => StepAsync(over: false)), () => Idle() && (IsStopped || ActiveDocument != null));
+        // F11 while not stopped = start and stop at entry; not while a program runs on the board
+        // (that would reset the board and restart the program)
+        StepIntoCommand = new RelayCommand(async () => await Guard(() => StepAsync(over: false)),
+            () => Idle() && (IsStopped || ActiveDocument != null) && !BoardProgramRunning);
         StepOverCommand = new RelayCommand(async () => await Guard(() => StepAsync(over: true)), CanStep);
         StepOutCommand = new RelayCommand(async () => await Guard(() => RunCommandAsync(Target.StepOutAsync())), CanStep);
         RunToCursorCommand = new RelayCommand(async () => await Guard(RunToCursorAsync), () => CanStep() && ActiveDocument != null);
@@ -182,12 +189,7 @@ public sealed partial class MainViewModel
 
     // ---- program control ----------------------------------------------------------------------
 
-    private void PauseTarget()
-    {
-        Target.Pause();
-        if (UseBoard)
-            Status = "The board cannot be paused (no NMI on the SC126): it stops at the next breakpoint - or reset it (Shift+F5)";
-    }
+    private void PauseTarget() => Target.Pause();   // simulator only (the command is disabled on the board)
 
     private async Task StartOrContinueAsync()
     {
@@ -289,7 +291,7 @@ public sealed partial class MainViewModel
     {
         // a program runs on the real board: SCM is busy executing it, so the IDE cannot plant a new
         // breakpoint (RST 28) now
-        if (on && UseBoard && Target is ScmTarget { ProgramRunning: true })
+        if (on && BoardProgramRunning)
         {
             // removing still works (a planted breakpoint that is no longer wanted is skipped);
             // adding would only take effect at the next start, so it is refused
@@ -360,6 +362,8 @@ public sealed partial class MainViewModel
         // a stop immediately followed by the next run (e.g. load) is not shown
         if (state == TargetState.Stopped && Target.State == TargetState.Running) return;
         TargetState = Target.State;
+        // Running -> Running (reset, then G) changes BoardProgramRunning but not TargetState
+        CommandManager.InvalidateRequerySuggested();
         if (TargetState == TargetState.Running)
         {
             StateText = "Running";
