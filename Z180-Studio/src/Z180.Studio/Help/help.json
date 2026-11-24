@@ -2980,6 +2980,58 @@
   "examples": []
  },
  {
+  "name": "LEDS",
+  "code": "00h",
+  "text": "Digital I/O card: 8 LEDs (write); the card decodes 0000xx00, so 04h, 08h and 0Ch work too",
+  "section": "9.4a Ports of the aZ80 system",
+  "area": "9.4a Ports of the aZ80 system",
+  "related": [
+   "BUTTONS",
+   "ACIA control",
+   "ACIA data"
+  ],
+  "examples": []
+ },
+ {
+  "name": "BUTTONS",
+  "code": "00h",
+  "text": "Digital I/O card: buttons and joystick (read, 1 = pressed)",
+  "section": "9.4a Ports of the aZ80 system",
+  "area": "9.4a Ports of the aZ80 system",
+  "related": [
+   "LEDS",
+   "ACIA control",
+   "ACIA data"
+  ],
+  "examples": []
+ },
+ {
+  "name": "ACIA control",
+  "code": "80h",
+  "text": "6850 ACIA: control (write; SCM uses 96h = /64, 8N1, RTS low, receive interrupt) and status (read: bit 0 RDRF, bit 1 TDRE, bit 7 IRQ); decoded 10xxxxx0",
+  "section": "9.4a Ports of the aZ80 system",
+  "area": "9.4a Ports of the aZ80 system",
+  "related": [
+   "LEDS",
+   "BUTTONS",
+   "ACIA data"
+  ],
+  "examples": []
+ },
+ {
+  "name": "ACIA data",
+  "code": "81h",
+  "text": "6850 ACIA: received byte (read), byte to send (write)",
+  "section": "9.4a Ports of the aZ80 system",
+  "area": "9.4a Ports of the aZ80 system",
+  "related": [
+   "LEDS",
+   "BUTTONS",
+   "ACIA control"
+  ],
+  "examples": []
+ },
+ {
   "name": "A",
   "code": "A [addr]",
   "text": "assemble (Z80 mnemonics) into memory",
@@ -4684,7 +4736,9 @@
    "z180_in",
    "z180_out",
    "printf",
-   "__sfr"
+   "__sfr",
+   "SCM_SYSTEM",
+   "BUTTONS"
   ],
   "examples": []
  },
@@ -4703,7 +4757,9 @@
    "z180_in",
    "z180_out",
    "printf",
-   "__sfr"
+   "__sfr",
+   "SCM_SYSTEM",
+   "BUTTONS"
   ],
   "examples": []
  },
@@ -4722,7 +4778,9 @@
    "z180_in",
    "z180_out",
    "printf",
-   "__sfr"
+   "__sfr",
+   "SCM_SYSTEM",
+   "BUTTONS"
   ],
   "examples": []
  },
@@ -4741,7 +4799,9 @@
    "z180_in",
    "z180_out",
    "printf",
-   "__sfr"
+   "__sfr",
+   "SCM_SYSTEM",
+   "BUTTONS"
   ],
   "examples": []
  },
@@ -4760,7 +4820,9 @@
    "z180_in",
    "z180_out",
    "printf",
-   "__sfr"
+   "__sfr",
+   "SCM_SYSTEM",
+   "BUTTONS"
   ],
   "examples": []
  },
@@ -4779,7 +4841,9 @@
    "z180_in",
    "z180_out",
    "printf",
-   "__sfr"
+   "__sfr",
+   "SCM_SYSTEM",
+   "BUTTONS"
   ],
   "examples": []
  },
@@ -4798,7 +4862,9 @@
    "scm_putc_dev",
    "z180_out",
    "printf",
-   "__sfr"
+   "__sfr",
+   "SCM_SYSTEM",
+   "BUTTONS"
   ],
   "examples": []
  },
@@ -4817,7 +4883,9 @@
    "scm_putc_dev",
    "z180_in",
    "printf",
-   "__sfr"
+   "__sfr",
+   "SCM_SYSTEM",
+   "BUTTONS"
   ],
   "examples": []
  },
@@ -4836,7 +4904,9 @@
    "scm_putc_dev",
    "z180_in",
    "z180_out",
-   "__sfr"
+   "__sfr",
+   "SCM_SYSTEM",
+   "BUTTONS"
   ],
   "examples": []
  },
@@ -4855,7 +4925,51 @@
    "scm_putc_dev",
    "z180_in",
    "z180_out",
-   "printf"
+   "printf",
+   "SCM_SYSTEM",
+   "BUTTONS"
+  ],
+  "examples": []
+ },
+ {
+  "name": "SCM_SYSTEM",
+  "code": "\"Z180\" / \"aZ80 (Z80)\"",
+  "text": "name of the selected system (__SC126__ or __AZ80__ is defined by the build)",
+  "section": "9.7 C runtime (scm.h)",
+  "area": "C runtime (scm.h)",
+  "related": [
+   "scm_delay",
+   "scm_putc",
+   "scm_getc",
+   "scm_kbhit",
+   "scm_set_baud",
+   "scm_putc_dev",
+   "z180_in",
+   "z180_out",
+   "printf",
+   "__sfr",
+   "BUTTONS"
+  ],
+  "examples": []
+ },
+ {
+  "name": "BUTTONS",
+  "code": "__sfr __at 0x00 BUTTONS;",
+  "text": "aZ80: buttons and joystick of the Digital I/O card (read, 1 = pressed); LEDS is port 00h there",
+  "section": "9.7 C runtime (scm.h)",
+  "area": "C runtime (scm.h)",
+  "related": [
+   "scm_delay",
+   "scm_putc",
+   "scm_getc",
+   "scm_kbhit",
+   "scm_set_baud",
+   "scm_putc_dev",
+   "z180_in",
+   "z180_out",
+   "printf",
+   "__sfr",
+   "SCM_SYSTEM"
   ],
   "examples": []
  },
@@ -4869,7 +4983,8 @@
    "CRT_ORG_CODE",
    "CRT_MODEL",
    "CRT_ON_EXIT",
-   "zmac"
+   "zmac",
+   "-D"
   ],
   "examples": []
  },
@@ -4883,7 +4998,8 @@
    "zcc",
    "CRT_MODEL",
    "CRT_ON_EXIT",
-   "zmac"
+   "zmac",
+   "-D"
   ],
   "examples": []
  },
@@ -4897,7 +5013,8 @@
    "zcc",
    "CRT_ORG_CODE",
    "CRT_ON_EXIT",
-   "zmac"
+   "zmac",
+   "-D"
   ],
   "examples": []
  },
@@ -4911,21 +5028,38 @@
    "zcc",
    "CRT_ORG_CODE",
    "CRT_MODEL",
-   "zmac"
+   "zmac",
+   "-D"
   ],
   "examples": []
  },
  {
   "name": "zmac",
   "code": "--z180",
-  "text": "assembler with the Z180 instructions; the .bds file gives the line map",
+  "text": "assembler with the Z180 instructions (SC126); -z = Z80 only (aZ80); the .bds file gives the line map",
   "section": "9.8 Build settings (C)",
   "area": "Build settings (C)",
   "related": [
    "zcc",
    "CRT_ORG_CODE",
    "CRT_MODEL",
-   "CRT_ON_EXIT"
+   "CRT_ON_EXIT",
+   "-D"
+  ],
+  "examples": []
+ },
+ {
+  "name": "-D",
+  "code": "__SC126__ / __AZ80__",
+  "text": "the selected system, for #ifdef in C",
+  "section": "9.8 Build settings (C)",
+  "area": "Build settings (C)",
+  "related": [
+   "zcc",
+   "CRT_ORG_CODE",
+   "CRT_MODEL",
+   "CRT_ON_EXIT",
+   "zmac"
   ],
   "examples": []
  },
@@ -4992,7 +5126,7 @@
  {
   "name": "TRAP",
   "code": "Z180",
-  "text": "an undefined opcode: the Z180 stacks PC and restarts at 0000h (simulator: stops there; board: SCM restarts)",
+  "text": "(SC126 only) an undefined opcode: the Z180 stacks PC and restarts at 0000h (simulator: stops there; board: SCM restarts)",
   "section": "9.9 Debugger stops",
   "area": "Debugger stops",
   "related": [
@@ -5026,7 +5160,25 @@
   "section": "9.10 Settings",
   "area": "Settings",
   "related": [
+   "System",
    "BoardPort",
+   "Az80Port",
+   "WifiHost",
+   "ResetPort",
+   "ManualFolder"
+  ],
+  "examples": []
+ },
+ {
+  "name": "System",
+  "code": "SC126",
+  "text": "the selected system: SC126 or aZ80",
+  "section": "9.10 Settings",
+  "area": "Settings",
+  "related": [
+   "ToolchainRoot",
+   "BoardPort",
+   "Az80Port",
    "WifiHost",
    "ResetPort",
    "ManualFolder"
@@ -5036,11 +5188,29 @@
  {
   "name": "BoardPort",
   "code": "COM30",
-  "text": "port box: COM port (USB) or host (WiFi)",
+  "text": "SC126 port box: COM port (USB) or host (WiFi)",
   "section": "9.10 Settings",
   "area": "Settings",
   "related": [
    "ToolchainRoot",
+   "System",
+   "Az80Port",
+   "WifiHost",
+   "ResetPort",
+   "ManualFolder"
+  ],
+  "examples": []
+ },
+ {
+  "name": "Az80Port",
+  "code": "COM33",
+  "text": "aZ80 port box: COM port of its USB adapter",
+  "section": "9.10 Settings",
+  "area": "Settings",
+  "related": [
+   "ToolchainRoot",
+   "System",
+   "BoardPort",
    "WifiHost",
    "ResetPort",
    "ManualFolder"
@@ -5055,7 +5225,9 @@
   "area": "Settings",
   "related": [
    "ToolchainRoot",
+   "System",
    "BoardPort",
+   "Az80Port",
    "ResetPort",
    "ManualFolder"
   ],
@@ -5069,7 +5241,9 @@
   "area": "Settings",
   "related": [
    "ToolchainRoot",
+   "System",
    "BoardPort",
+   "Az80Port",
    "WifiHost",
    "ManualFolder"
   ],
@@ -5083,7 +5257,9 @@
   "area": "Settings",
   "related": [
    "ToolchainRoot",
+   "System",
    "BoardPort",
+   "Az80Port",
    "WifiHost",
    "ResetPort"
   ],

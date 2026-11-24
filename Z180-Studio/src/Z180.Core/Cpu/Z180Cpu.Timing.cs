@@ -22,7 +22,99 @@ public sealed partial class Z180Cpu
     private const int DjnzTakenExtra = 2;   // DJNZ 7 -> 9
     private const int RepeatExtra = 2;      // LDIR etc. 12 -> 14, OTIMR 14 -> 16
 
+    /// <summary>Clock states of one CPU model; conditional and repeating instructions add the "taken" values.</summary>
+    private sealed class Timing
+    {
+        public required byte[] Main, Idx, Cb, Ed;
+        public required int CbIdxBit, CbIdxOther, JrTaken, JpTaken, CallTaken, RetTaken, DjnzTaken, Repeat, HaltIdle;
+    }
+
+    private static Timing Z180Timing = null!, Z80Timing = null!;
+
     private static void BuildTimingTables()
+    {
+        BuildZ180Tables();
+        Z180Timing = new Timing
+        {
+            Main = MainT, Idx = IdxT, Cb = CbT, Ed = EdT,
+            CbIdxBit = 15, CbIdxOther = 19,
+            JrTaken = JrTakenExtra, JpTaken = JpTakenExtra, CallTaken = CallTakenExtra, RetTaken = RetTakenExtra,
+            DjnzTaken = DjnzTakenExtra, Repeat = RepeatExtra, HaltIdle = 3,
+        };
+        Z80Timing = BuildZ80Timing();
+    }
+
+    /// <summary>
+    /// Zilog Z80 T-states (UM0080, instruction summary). Not-taken values in the tables: JR cc 7/12,
+    /// DJNZ 8/13, JP cc 10/10, CALL cc 10/17, RET cc 5/11, block repeats 16/21.
+    /// </summary>
+    private static Timing BuildZ80Timing()
+    {
+        byte[] main =
+        [
+            //0  1  2  3  4  5  6  7  8  9  A  B  C  D  E  F
+             4,10, 7, 6, 4, 4, 7, 4, 4,11, 7, 6, 4, 4, 7, 4,   // 0x
+             8,10, 7, 6, 4, 4, 7, 4,12,11, 7, 6, 4, 4, 7, 4,   // 1x
+             7,10,16, 6, 4, 4, 7, 4, 7,11,16, 6, 4, 4, 7, 4,   // 2x
+             7,10,13, 6,11,11,10, 4, 7,11,13, 6, 4, 4, 7, 4,   // 3x
+             4, 4, 4, 4, 4, 4, 7, 4, 4, 4, 4, 4, 4, 4, 7, 4,   // 4x
+             4, 4, 4, 4, 4, 4, 7, 4, 4, 4, 4, 4, 4, 4, 7, 4,   // 5x
+             4, 4, 4, 4, 4, 4, 7, 4, 4, 4, 4, 4, 4, 4, 7, 4,   // 6x
+             7, 7, 7, 7, 7, 7, 4, 7, 4, 4, 4, 4, 4, 4, 7, 4,   // 7x
+             4, 4, 4, 4, 4, 4, 7, 4, 4, 4, 4, 4, 4, 4, 7, 4,   // 8x
+             4, 4, 4, 4, 4, 4, 7, 4, 4, 4, 4, 4, 4, 4, 7, 4,   // 9x
+             4, 4, 4, 4, 4, 4, 7, 4, 4, 4, 4, 4, 4, 4, 7, 4,   // Ax
+             4, 4, 4, 4, 4, 4, 7, 4, 4, 4, 4, 4, 4, 4, 7, 4,   // Bx
+             5,10,10,10,10,11, 7,11, 5,10,10, 0,10,17, 7,11,   // Cx
+             5,10,10,11,10,11, 7,11, 5, 4,10,11,10, 0, 7,11,   // Dx
+             5,10,10,19,10,11, 7,11, 5, 4,10, 4,10, 0, 7,11,   // Ex
+             5,10,10, 4,10,11, 7,11, 5, 6,10, 4,10, 0, 7,11,   // Fx
+        ];
+        var idx = new byte[256];
+        for (int op = 0; op < 256; op++) idx[op] = (byte)(main[op] + 4);   // prefix + base (also IXH/IXL forms)
+        foreach (int op in new[] { 0x09, 0x19, 0x29, 0x39 }) idx[op] = 15;
+        idx[0x21] = 14; idx[0x22] = 20; idx[0x23] = 10; idx[0x2A] = 20; idx[0x2B] = 10;
+        idx[0x34] = 23; idx[0x35] = 23; idx[0x36] = 19;
+        foreach (int op in new[] { 0x46, 0x4E, 0x56, 0x5E, 0x66, 0x6E, 0x7E }) idx[op] = 19;
+        foreach (int op in new[] { 0x70, 0x71, 0x72, 0x73, 0x74, 0x75, 0x77 }) idx[op] = 19;
+        for (int op = 0x86; op <= 0xBE; op += 8) idx[op] = 19;
+        idx[0xCB] = 0;
+        idx[0xE1] = 14; idx[0xE3] = 23; idx[0xE5] = 15; idx[0xE9] = 8; idx[0xF9] = 10;
+
+        var cb = new byte[256];
+        for (int op = 0; op < 256; op++)
+        {
+            bool mem = (op & 7) == 6;
+            bool bit = (op & 0xC0) == 0x40;
+            cb[op] = (byte)(bit ? (mem ? 12 : 8) : (mem ? 15 : 8));
+        }
+
+        var ed = new byte[256];
+        for (int op = 0; op < 256; op++) ed[op] = 8;   // undefined: two NOPs
+        for (int y = 0; y < 8; y++)
+        {
+            ed[0x40 | y << 3] = 12;   // IN r,(C)
+            ed[0x41 | y << 3] = 12;   // OUT (C),r
+            ed[0x42 | y << 3] = 15;   // SBC/ADC HL,rr
+            ed[0x43 | y << 3] = 20;   // LD (nn),rr / rr,(nn)
+            ed[0x44 | y << 3] = 8;    // NEG
+            ed[0x45 | y << 3] = 14;   // RETN/RETI
+            ed[0x46 | y << 3] = 8;    // IM
+        }
+        ed[0x47] = 9; ed[0x4F] = 9; ed[0x57] = 9; ed[0x5F] = 9;   // LD I,A / R,A / A,I / A,R
+        ed[0x67] = 18; ed[0x6F] = 18;                             // RRD, RLD
+        foreach (int op in new[] { 0xA0, 0xA1, 0xA2, 0xA3, 0xA8, 0xA9, 0xAA, 0xAB,
+                                   0xB0, 0xB1, 0xB2, 0xB3, 0xB8, 0xB9, 0xBA, 0xBB }) ed[op] = 16;
+
+        return new Timing
+        {
+            Main = main, Idx = idx, Cb = cb, Ed = ed,
+            CbIdxBit = 20, CbIdxOther = 23,
+            JrTaken = 5, JpTaken = 0, CallTaken = 7, RetTaken = 6, DjnzTaken = 5, Repeat = 5, HaltIdle = 4,
+        };
+    }
+
+    private static void BuildZ180Tables()
     {
         // ---- main page --------------------------------------------------------------------
         for (int op = 0; op < 256; op++)

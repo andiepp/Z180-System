@@ -40,6 +40,12 @@ public sealed record BuildProject(string MainFile)
 {
     public IReadOnlyList<string> ExtraSources { get; init; } = Array.Empty<string>();
 
+    /// <summary>
+    /// The computer the program is for: Z180 instructions only for the SC126; C programs see
+    /// __SC126__ or __AZ80__ (scm.h picks the LED and I/O ports).
+    /// </summary>
+    public Machine.SystemKind System { get; init; } = Machine.SystemKind.Sc126;
+
     /// <summary>Load and start address for C programs (assembler programs set it with ORG).</summary>
     public ushort Origin { get; init; } = 0x8000;
 

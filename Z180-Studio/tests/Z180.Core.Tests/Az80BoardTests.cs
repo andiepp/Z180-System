@@ -1,0 +1,145 @@
+using System.Text;
+using Xunit.Abstractions;
+using Z180.Core.Build;
+using Z180.Core.Cpu;
+using Z180.Core.Debugging;
+using Z180.Core.Machine;
+
+namespace Z180.Core.Tests;
+
+/// <summary>
+/// The board target on the real aZ80 (COM33, 57600, SCM 1.0.0 R1, no reset line: SCM's RESET
+/// command). Runs programs in the board's RAM: run only on purpose with --filter Category=Az80Board.
+/// Set Z180_AZ80_PORT to use another port. SCM must be at its prompt (press RESET otherwise).
+/// </summary>
+[Trait("Category", "Az80Board")]
+[Collection("Real board")]
+public sealed class Az80BoardTests : IDisposable
+{
+    private readonly ITestOutputHelper _output;
+    private readonly ScmTarget _target;
+    private readonly StringBuilder _console = new();
+
+    public Az80BoardTests(ITestOutputHelper output)
+    {
+        _output = output;
+        string port = Environment.GetEnvironmentVariable("Z180_AZ80_PORT") ?? "COM33";
+        var p = SystemProfile.Az80;
+        _target = new ScmTarget(new SerialPortLink(port, p.Baud, p.ResetLine), "aZ80")
+        {
+            Baud = p.Baud, Cpu = CpuModel.Z80, BoardName = p.ShortName, ResetButtonSeconds = 5,
+        };
+        _target.ConsoleOutput += b => { lock (_console) _console.Append(Encoding.Latin1.GetString(b)); };
+        _target.Log += s => _output.WriteLine("log: " + s);
+    }
+
+    public void Dispose()
+    {
+        _output.WriteLine("---- console ----\n" + Console);
+        _target.Dispose();
+    }
+
+    private string Console { get { lock (_console) return _console.ToString(); } }
+
+    private static async Task<BuildResult> Build(string example)
+    {
+        string studio = AppContext.BaseDirectory;
+        while (!File.Exists(Path.Combine(studio, "Z180Studio.slnx"))) studio = Path.GetDirectoryName(studio)!;
+        string src = Path.Combine(studio, "examples", example);
+        string dir = Path.Combine(Path.GetTempPath(), "z180studio-tests", "b-" + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(dir);
+        string file = Path.Combine(dir, Path.GetFileName(src));
+        File.Copy(src, file);
+        var r = await new Builder(new ToolchainSettings()).BuildAsync(new BuildProject(file) { System = SystemKind.Az80 });
+        Assert.True(r.Success, string.Join("\n", r.Messages));
+        return r;
+    }
+
+    private static async Task<T> Within<T>(Task<T> task, int seconds = 30)
+    {
+        var done = await Task.WhenAny(task, Task.Delay(TimeSpan.FromSeconds(seconds)));
+        Assert.True(done == task, "command did not finish");
+        return await task;
+    }
+
+    [Fact]
+    public async Task Soft_reset_download_and_verify()
+    {
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        await _target.ResetAsync();
+        _output.WriteLine($"reset {sw.Elapsed.TotalSeconds:F2} s");
+        Assert.Contains("Small Computer Monitor - RC2014", Console);
+        var build = await Build(Path.Combine("c", "hello", "hello.c"));
+        sw.Restart();
+        await _target.LoadAsync(build);   // throws if the read-back differs
+        _output.WriteLine($"download + verify of {build.Size} bytes: {sw.Elapsed.TotalSeconds:F2} s");
+    }
+
+    [Fact]
+    public async Task Assembler_entry_steps_breakpoints_registers()
+    {
+        var build = await Build(Path.Combine("aZ80", "asm", "counter", "counter.z"));
+        await _target.StartAsync(build, stopAtEntry: true);
+        Assert.Equal(StopReason.Entry, _target.LastStop);
+        Assert.Equal(0x8000, _target.ReadRegisters().PC);
+        Assert.Equal(new byte[] { 0xDB, 0x00 }, _target.ReadMemory(0x8000, 2));
+
+        Assert.Equal(StopReason.Step, await Within(_target.StepInstructionAsync()));
+        Assert.Equal(0x8002, _target.ReadRegisters().PC);
+        for (int i = 0; i < 8; i++) await Within(_target.StepInstructionAsync());   // or jr ld inc ld out ld ld
+        var r = _target.ReadRegisters();
+        Assert.Equal(0x0A, (byte)r.BC);
+        Assert.Equal(50, r.DE);
+        ushort atRst = r.PC;
+        Assert.Equal(StopReason.Step, await Within(_target.StepOverInstructionAsync()));   // RST 30h runs in SCM
+        Assert.Equal(atRst + 1, _target.ReadRegisters().PC);
+
+        _target.SetBreakpoint(0x8000, true);
+        Assert.Equal(StopReason.Breakpoint, await Within(_target.ContinueAsync()));
+        Assert.Equal(0x8000, _target.ReadRegisters().PC);
+        Assert.Equal(StopReason.Breakpoint, await Within(_target.ContinueAsync()));
+        ushort count = build.Map.Symbols["count"];
+        Assert.Equal(2, _target.ReadMemory(count, 1)[0]);
+        Assert.Equal(0xDB, _target.ReadMemory(0x8000, 1)[0]);   // planted RST not visible
+
+        _target.WriteRegisters(_target.ReadRegisters() with { HL = 0x1234, BC = 0xBEEF });
+        Assert.Equal(0x1234, _target.ReadRegisters().HL);
+        Assert.Equal(0xBEEF, _target.ReadRegisters().BC);
+
+        // stopped at a breakpoint: SCM answers, so the reset is SCM's RESET command
+        _target.ClearBreakpoints();
+        await _target.ResetAsync();
+        Assert.False(_target.ProgramRunning);
+        Assert.EndsWith("*", Console.TrimEnd());
+    }
+
+    [Fact]
+    public async Task C_program_line_breakpoint_line_steps_memory_and_exit()
+    {
+        var build = await Build(Path.Combine("c", "hello", "hello.c"));
+        string file = build.Map.Files.Single();
+        ushort bp = build.Map.AddressesOf(file, 13)[0];
+        _target.SetBreakpoint(bp, true);
+        var start = _target.StartAsync(build, stopAtEntry: false);
+        await Within(Task.WhenAny(start, Task.Delay(30000)).ContinueWith(_ => 0));
+        for (int i = 0; i < 300 && _target.State != TargetState.Stopped; i++) await Task.Delay(50);
+        Assert.Equal(TargetState.Stopped, _target.State);
+        Assert.Equal(new SourceLocation(file, 13), build.Map.Locate(_target.ReadRegisters().PC));
+        Assert.Contains("Hello from C on the aZ80 (Z80)", Console);
+        _target.ClearBreakpoints();
+
+        Assert.Equal(StopReason.Step, await Within(_target.StepLineAsync(build.Map, over: true)));
+        Assert.Equal(14, build.Map.Locate(_target.ReadRegisters().PC)?.Line);
+        Assert.Equal(StopReason.Step, await Within(_target.StepLineAsync(build.Map, over: true)));
+        Assert.Equal(12, build.Map.Locate(_target.ReadRegisters().PC)?.Line);
+        Assert.Contains("counter = 0", Console);
+
+        ushort counter = build.Map.Symbols["counter"];
+        Assert.Equal(StopReason.Breakpoint, await Within(_target.RunToAsync(build.Map.AddressesOf(file, 16)[0])));
+        Assert.Equal(new byte[] { 3, 0 }, _target.ReadMemory(counter, 2));
+
+        Assert.Equal(StopReason.Exited, await Within(_target.ContinueAsync()));
+        Assert.Contains("counter = 3\r\n*", Console);
+        Assert.DoesNotContain("Trap", Console);
+    }
+}

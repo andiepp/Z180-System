@@ -6,7 +6,7 @@ using System.Text.RegularExpressions;
 namespace Z180.Core.Build;
 
 /// <summary>
-/// Builds a program for the SC126 under SCM: zmac for assembler files, z88dk (classic library,
+/// Builds a program for the SC126 or the aZ80 under SCM: zmac for assembler files, z88dk (classic library,
 /// SDCC, plain Z80 code, all-RAM model) for C. Produces the memory image, an Intel HEX file and the
 /// address &lt;-&gt; source line map.
 /// </summary>
@@ -34,7 +34,7 @@ public sealed partial class Builder(ToolchainSettings settings)
             return Fail(SourceLanguage.Assembler, $"zmac not found: {Settings.ZmacExe}", sw);
 
         var run = await RunAsync(Settings.ZmacExe,
-            $"--z180 --oo bds,hex,lst -I \"{Settings.RuntimeDir}\" --od \"{outDir}\" \"{main}\"", dir, null, cancel);
+            $"{(project.System == Machine.SystemKind.Az80 ? "-z" : "--z180")} --oo bds,hex,lst -I \"{Settings.RuntimeDir}\" --od \"{outDir}\" \"{main}\"", dir, null, cancel);
 
         var messages = ParseZmacMessages(run.Output, dir);
         if (run.ExitCode != 0 && !messages.Any(m => m.Kind == MessageKind.Error))
@@ -183,6 +183,7 @@ public sealed partial class Builder(ToolchainSettings settings)
         args.Append(CultureInfo.InvariantCulture, $"-pragma-define:CRT_ORG_CODE=0x{project.Origin:X4} ");
         // all-RAM model; main() returning goes back to the caller (SCM prompt) instead of HALT
         args.Append("-pragma-define:CRT_MODEL=0 -pragma-define:CRT_ON_EXIT=0x10002 -m --list --c-code-in-asm ");
+        args.Append(project.System == Machine.SystemKind.Az80 ? "-D__AZ80__ " : "-D__SC126__ ");
         // z88dk's preprocessor drops backslashes from paths: pass them with forward slashes. zcc and its
         // tools also fail on spaces ("...\Programs\Z180 Studio\examples"): paths are relative to the
         // build folder (zcc runs there), else the 8.3 short name

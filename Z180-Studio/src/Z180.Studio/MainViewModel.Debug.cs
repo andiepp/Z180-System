@@ -6,6 +6,7 @@ using System.Windows.Threading;
 using Z180.Core.Build;
 using Z180.Core.Cpu;
 using Z180.Core.Debugging;
+using Z180.Core.Machine;
 using Z180.Studio.Editor;
 
 namespace Z180.Studio;
@@ -126,6 +127,7 @@ public sealed partial class MainViewModel
     public RelayCommand DisassemblyAtCommand { get; private set; } = null!;
     public RelayCommand SetPioInputCommand { get; private set; } = null!;
     public RelayCommand PioStrobeCommand { get; private set; } = null!;
+    public RelayCommand SetButtonsCommand { get; private set; } = null!;
     public RelayCommand GoToMessageCommand { get; private set; } = null!;
 
     private void CreateCommands()
@@ -168,7 +170,8 @@ public sealed partial class MainViewModel
             else DisassemblyAddressText = s;
         });
         SetPioInputCommand = new RelayCommand(p => { if (p is PioPortView port) ApplyPioInputs(port); });
-        PioStrobeCommand = new RelayCommand(p => { if (p is PioPortView port) Simulator.WithBoard(b => b.Pio.Strobe(port == Io.PioA ? 0 : 1)); });
+        PioStrobeCommand = new RelayCommand(p => { if (p is PioPortView port) Simulator.WithMachine(m => (m as Sc126Board)?.Pio.Strobe(port == Io.PioA ? 0 : 1)); });
+        SetButtonsCommand = new RelayCommand(ApplyButtons);
         GoToMessageCommand = new RelayCommand(p => { if (p is BuildMessage m) GoTo(m); });
     }
 
@@ -566,7 +569,7 @@ public sealed partial class MainViewModel
     {
         byte levels = port.InputLevels;
         int index = port == Io.PioA ? 0 : 1;
-        Simulator.WithBoard(b => b.Pio.SetInputs(index, levels));
+        Simulator.WithMachine(m => (m as Sc126Board)?.Pio.SetInputs(index, levels));
     }
 
     /// <summary>20 Hz: I/O card, board time, and registers while running.</summary>
@@ -574,10 +577,10 @@ public sealed partial class MainViewModel
     {
         double seconds = 0;
         Io.LedsKnown = !UseBoard;
-        Simulator.WithBoard(b =>
+        Simulator.WithMachine(m =>
         {
-            Io.Show(b);
-            seconds = b.Chip.Seconds;
+            Io.Show(m);
+            seconds = m.Seconds;
         });
         BoardTime = $"{seconds:F2} s";
         PollDisplay();

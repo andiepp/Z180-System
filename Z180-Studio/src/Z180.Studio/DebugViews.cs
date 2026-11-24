@@ -171,10 +171,12 @@ public sealed class CtcChannelView : ObservableObject
 public sealed class IoViewModel : ObservableObject
 {
     private string _boardInfo = "";
+    private SystemProfile _profile = SystemProfile.Sc126;
 
     public IoViewModel()
     {
         for (int i = 7; i >= 0; i--) Leds.Add(new BitItem { Index = i, IsOutput = true });
+        for (int i = 7; i >= 0; i--) Buttons.Add(new BitItem { Index = i, Input = false });
         for (int i = 0; i < 4; i++) Ctc.Add(new CtcChannelView { Index = i });
     }
 
@@ -183,12 +185,41 @@ public sealed class IoViewModel : ObservableObject
     public PioPortView PioB { get; } = new("PIO B  69h");
     public ObservableCollection<CtcChannelView> Ctc { get; } = new();
 
+    /// <summary>aZ80 Digital I/O card: buttons/joystick on port 00h (read, 1 = pressed).</summary>
+    public ObservableCollection<BitItem> Buttons { get; } = new();
+
+    public byte ButtonLevels => (byte)Buttons.Where(b => b.Input).Aggregate(0, (acc, b) => acc | 1 << b.Index);
+
     public string BoardInfo { get => _boardInfo; set => Set(ref _boardInfo, value); }
+
+    /// <summary>The system shown: SC126 (LEDs 0Dh, PIO, CTC) or aZ80 (DIO card at 00h).</summary>
+    public SystemProfile Profile
+    {
+        get => _profile;
+        set
+        {
+            if (!Set(ref _profile, value)) return;
+            foreach (var l in Leds) l.On = false;
+            foreach (string name in new[] { nameof(IsSc126), nameof(IsAz80), nameof(Title), nameof(LedLabel), nameof(LedsToolTip), nameof(BoardText) })
+                OnPropertyChanged(name);
+        }
+    }
+
+    public bool IsSc126 => _profile.Kind == SystemKind.Sc126;
+    public bool IsAz80 => _profile.Kind == SystemKind.Az80;
+
+    public string Title => IsAz80 ? "I/O  -  aZ80 Digital I/O card (port 00h)" : "I/O  -  SC126 LEDs, SC717 PIO, SC718 CTC";
+    public string LedLabel => IsAz80 ? "LEDs  00h" : "LEDs  0Dh";
+
+    /// <summary>Text of the I/O card while the real board is connected.</summary>
+    public string BoardText => IsAz80
+        ? "The LEDs and buttons of the Digital I/O card are on the board itself. While stopped, I 0 in the console reads the buttons, O 0 55 sets the LEDs. The simulator shows them here."
+        : "The LEDs, PIO and CTC of the real board are on the board itself. While stopped, ports can be read with SCM's I command in the console (I 68 = PIO A data, I 88 = CTC 0), outputs set with O. The simulator shows them here.";
 
     private bool _ledsKnown = true;
 
     /// <summary>
-    /// False on the real board: port 0Dh is a write-only latch, so the IDE cannot read the LEDs;
+    /// False on the real board: the LED port is a write-only latch, so the IDE cannot read the LEDs;
     /// the toolbar strip is then dimmed and dark.
     /// </summary>
     public bool LedsKnown
@@ -205,18 +236,33 @@ public sealed class IoViewModel : ObservableObject
 
     public double LedsOpacity => _ledsKnown ? 1.0 : 0.4;
 
-    public string LedsToolTip => _ledsKnown
-        ? "SC126 LEDs, port 0Dh (bit 7 left) - simulator"
-        : "SC126 LEDs, port 0Dh: not readable on the real board (write-only latch) - see the LEDs on the board";
-
-    public void Show(Sc126Board board)
+    public string LedsToolTip
     {
-        byte leds = board.Leds;
+        get
+        {
+            string what = IsAz80 ? "aZ80 LEDs (Digital I/O card), port 00h" : "SC126 LEDs, port 0Dh";
+            return _ledsKnown
+                ? $"{what} (bit 7 left) - simulator"
+                : $"{what}: not readable on the real board (write-only latch) - see the LEDs on the board";
+        }
+    }
+
+    public void Show(ISimMachine machine)
+    {
+        byte leds = machine.Leds;
         if (_ledsKnown) foreach (var l in Leds) l.On = (leds & 1 << l.Index) != 0;
-        PioA.Show(board.Pio.A);
-        PioB.Show(board.Pio.B);
-        foreach (var c in Ctc) c.Show(board.Ctc.Channels[c.Index], board.Chip.PhiHz);
-        var chip = board.Chip;
-        BoardInfo = $"phi {chip.PhiHz / 1e6:F3} MHz   CBAR {chip.Cbar:X2}  CBR {chip.Cbr:X2}  BBR {chip.Bbr:X2}   ITC {chip.Cpu.Itc:X2}   LEDs {leds:X2}";
+        switch (machine)
+        {
+            case Sc126Board board:
+                PioA.Show(board.Pio.A);
+                PioB.Show(board.Pio.B);
+                foreach (var c in Ctc) c.Show(board.Ctc.Channels[c.Index], board.Chip.PhiHz);
+                var chip = board.Chip;
+                BoardInfo = $"phi {chip.PhiHz / 1e6:F3} MHz   CBAR {chip.Cbar:X2}  CBR {chip.Cbr:X2}  BBR {chip.Bbr:X2}   ITC {chip.Cpu.Itc:X2}   LEDs {leds:X2}";
+                break;
+            case Az80Board az80:
+                BoardInfo = $"Z80 {Az80Board.ClockHz / 1e6:F4} MHz   IM {az80.Cpu.IM}  IFF {(az80.Cpu.IFF1 ? 1 : 0)}   ACIA {az80.Acia.Control:X2}/{az80.Acia.Status:X2}   LEDs {leds:X2}   buttons {az80.Buttons:X2}";
+                break;
+        }
     }
 }

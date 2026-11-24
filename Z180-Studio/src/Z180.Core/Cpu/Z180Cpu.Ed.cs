@@ -11,7 +11,7 @@ public sealed partial class Z180Cpu
             Trap(false);
             return;
         }
-        States += EdT[op];
+        States += _t.Ed[op];
         int y = (op >> 3) & 7, z = op & 7;
 
         if (op < 0x40)
@@ -172,7 +172,7 @@ public sealed partial class Z180Cpu
                     int b = B - 1;
                     B = (byte)b;
                     F = (byte)(Sz53P[B] | ((B & 0x0F) == 0x0F ? FlagH : 0) | ((v & 0x80) != 0 ? FlagN : 0) | (b < 0 ? FlagC : 0));
-                    if ((op & 0x10) != 0 && B != 0) { PC -= 2; States += RepeatExtra; }
+                    if ((op & 0x10) != 0 && B != 0) { PC -= 2; States += _t.Repeat; }
                     return;
                 }
         }
@@ -191,7 +191,7 @@ public sealed partial class Z180Cpu
                     BC--;
                     int n = v + A;
                     F = (byte)((F & (FlagS | FlagZ | FlagC)) | (BC != 0 ? FlagP : 0) | (n & FlagX) | ((n & 0x02) << 4));
-                    if (repeat && BC != 0) { PC -= 2; WZ = (ushort)(PC + 1); States += RepeatExtra; }
+                    if (repeat && BC != 0) { PC -= 2; WZ = (ushort)(PC + 1); States += _t.Repeat; }
                     break;
                 }
             case 1:   // CPI / CPD / CPIR / CPDR
@@ -205,7 +205,7 @@ public sealed partial class Z180Cpu
                     WZ = (ushort)(WZ + (inc ? 1 : -1));
                     F = (byte)((F & FlagC) | FlagN | h | (r & FlagS) | ((r & 0xFF) == 0 ? FlagZ : 0) | (BC != 0 ? FlagP : 0)
                                | (n & FlagX) | ((n & 0x02) << 4));
-                    if (repeat && BC != 0 && (r & 0xFF) != 0) { PC -= 2; WZ = (ushort)(PC + 1); States += RepeatExtra; }
+                    if (repeat && BC != 0 && (r & 0xFF) != 0) { PC -= 2; WZ = (ushort)(PC + 1); States += _t.Repeat; }
                     break;
                 }
             case 2:   // INI / IND / INIR / INDR
@@ -217,7 +217,7 @@ public sealed partial class Z180Cpu
                     B--;
                     int k = v + ((C + (inc ? 1 : -1)) & 0xFF);
                     BlockIoFlags(v, k);
-                    if (repeat && B != 0) { PC -= 2; States += RepeatExtra; }
+                    if (repeat && B != 0) { PC -= 2; States += _t.Repeat; }
                     break;
                 }
             case 3:   // OUTI / OUTD / OTIR / OTDR
@@ -229,7 +229,7 @@ public sealed partial class Z180Cpu
                     HL = (ushort)(HL + (inc ? 1 : -1));
                     int k = v + L;
                     BlockIoFlags(v, k);
-                    if (repeat && B != 0) { PC -= 2; States += RepeatExtra; }
+                    if (repeat && B != 0) { PC -= 2; States += _t.Repeat; }
                     break;
                 }
         }

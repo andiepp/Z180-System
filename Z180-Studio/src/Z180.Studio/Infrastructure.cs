@@ -51,7 +51,15 @@ public sealed class AppSettings
     public bool WindowMaximized { get; set; }
     public string ToolchainRoot { get; set; } = Core.Build.ToolchainSettings.DefaultRoot;
     public bool UseBoard { get; set; }
+
+    /// <summary>The selected system: "SC126" or "aZ80".</summary>
+    public string System { get; set; } = "SC126";
+
+    /// <summary>Board connection of the SC126 (COM port or WiFi bridge).</summary>
     public string BoardPort { get; set; } = "COM30";
+
+    /// <summary>COM port of the aZ80's USB adapter.</summary>
+    public string Az80Port { get; set; } = "COM33";
 
     /// <summary>The WiFi bridge (ESP32-C3 on serial B), host[:port].</summary>
     public string WifiHost { get; set; } = "z180.local";

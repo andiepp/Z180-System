@@ -169,7 +169,7 @@ public sealed partial class Z180Cpu
             return;
         }
 
-        States += _idx == 0 ? MainT[op] : IdxT[op];
+        States += _idx == 0 ? _t.Main[op] : _t.Idx[op];
         int x = op >> 6, y = (op >> 3) & 7, z = op & 7;
 
         switch (x)
@@ -211,7 +211,7 @@ public sealed partial class Z180Cpu
                 }
             case 0x10:
                 B--;
-                if (B != 0) { sbyte d = (sbyte)FetchByte(); PC = (ushort)(PC + d); WZ = PC; States += DjnzTakenExtra; }
+                if (B != 0) { sbyte d = (sbyte)FetchByte(); PC = (ushort)(PC + d); WZ = PC; States += _t.DjnzTaken; }
                 else PC++;
                 break;
             case 0x18:
@@ -220,7 +220,7 @@ public sealed partial class Z180Cpu
                     break;
                 }
             case 0x20: case 0x28: case 0x30: case 0x38:
-                if (Cond(y - 4)) { sbyte d = (sbyte)FetchByte(); PC = (ushort)(PC + d); WZ = PC; States += JrTakenExtra; }
+                if (Cond(y - 4)) { sbyte d = (sbyte)FetchByte(); PC = (ushort)(PC + d); WZ = PC; States += _t.JrTaken; }
                 else PC++;
                 break;
 
@@ -299,7 +299,7 @@ public sealed partial class Z180Cpu
 
             // ---- x = 3 ------------------------------------------------------------------------
             case 0xC0: case 0xC8: case 0xD0: case 0xD8: case 0xE0: case 0xE8: case 0xF0: case 0xF8:
-                if (Cond(y)) { PC = Pop(); WZ = PC; States += RetTakenExtra; }
+                if (Cond(y)) { PC = Pop(); WZ = PC; States += _t.RetTaken; }
                 break;
             case 0xC1: case 0xD1: case 0xE1: case 0xF1:
                 SetRp2(y >> 1, Pop());
@@ -322,7 +322,7 @@ public sealed partial class Z180Cpu
             case 0xC2: case 0xCA: case 0xD2: case 0xDA: case 0xE2: case 0xEA: case 0xF2: case 0xFA:
                 {
                     ushort a = FetchWord(); WZ = a;
-                    if (Cond(y)) { PC = a; States += JpTakenExtra; }
+                    if (Cond(y)) { PC = a; States += _t.JpTaken; }
                     break;
                 }
             case 0xC3: PC = FetchWord(); WZ = PC; break;
@@ -359,7 +359,7 @@ public sealed partial class Z180Cpu
             case 0xC4: case 0xCC: case 0xD4: case 0xDC: case 0xE4: case 0xEC: case 0xF4: case 0xFC:
                 {
                     ushort a = FetchWord(); WZ = a;
-                    if (Cond(y)) { Push(PC); PC = a; States += CallTakenExtra; }
+                    if (Cond(y)) { Push(PC); PC = a; States += _t.CallTaken; }
                     break;
                 }
             case 0xCD:
@@ -388,7 +388,7 @@ public sealed partial class Z180Cpu
             Trap(false);   // SLL is undefined on the Z180
             return;
         }
-        States += CbT[op];
+        States += _t.Cb[op];
         if (z == 6)
         {
             ushort a = HL;
@@ -422,7 +422,7 @@ public sealed partial class Z180Cpu
             Trap(true);
             return;
         }
-        States += CbIdxT(op);
+        States += ((op & 0xC0) == 0x40 ? _t.CbIdxBit : _t.CbIdxOther);
         ushort a = (ushort)(HLx + d);
         WZ = a;
         byte v = Read(a);

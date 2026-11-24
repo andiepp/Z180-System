@@ -23,7 +23,19 @@ public sealed partial class Z180Cpu
         Reset();
     }
 
-    public CpuModel Model { get; set; }
+    /// <summary>Instruction set and clock states: Z180 (UM005004) or Z80 (Zilog UM0080).</summary>
+    public CpuModel Model
+    {
+        get => _model;
+        set
+        {
+            _model = value;
+            _t = value == CpuModel.Z180 ? Z180Timing : Z80Timing;
+        }
+    }
+
+    private CpuModel _model;
+    private Timing _t = Z180Timing;
 
     // ---- registers --------------------------------------------------------------------------
     public byte A, F, B, C, D, E, H, L;
@@ -105,7 +117,7 @@ public sealed partial class Z180Cpu
             if (Halted || Sleeping)
             {
                 IncR();
-                States += 3;
+                States += _t.HaltIdle;
             }
             else
             {

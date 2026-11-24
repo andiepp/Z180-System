@@ -5,6 +5,7 @@ using System.Windows.Threading;
 using Microsoft.Win32;
 using Z180.Core.Build;
 using Z180.Core.Debugging;
+using Z180.Core.Machine;
 using Z180.Studio.Editor;
 
 namespace Z180.Studio;
@@ -29,11 +30,14 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         RealTime = settings.RealTime;
         InstructionSteps = settings.InstructionSteps;
         MemoryAddressText = settings.MemoryAddress;
-        string rom = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "roms", "SCM-S6-2022-10-16-Monitor-v131-BIOS-v131-SC126.hex"));
-        Simulator = new SimulatorSession(rom) { RealTime = RealTime };
+        _system = settings.System.Equals(SystemProfile.Az80.ShortName, StringComparison.OrdinalIgnoreCase) ? SystemProfile.Az80 : SystemProfile.Sc126;
+        _sc126.LoadRom(ReadRom(SystemProfile.Sc126));
+        _az80.LoadRom(ReadRom(SystemProfile.Az80));
+        Simulator = new SimulatorSession(MachineOf(_system)) { RealTime = RealTime };
         Target = Simulator;
         AttachTarget(Simulator);
-        _boardPort = settings.BoardPort;
+        Io.Profile = _system;
+        _boardPort = PortSettingOf(_system);
         RefreshPorts();
         InitDebugViews();
         InitDisplay();
@@ -89,7 +93,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     public async Task StartupAsync(string[] args)
     {
-        WriteLog("Z180 Studio - SC126 Z180 system: simulator with SCM S6 1.3.1, zmac and z88dk builds.");
+        WriteLog($"Z180 Studio - {_system.Name}: simulator with {SimulatorRomText}, zmac and z88dk builds.");
         foreach (string f in args.Length > 0 ? args : _settings.OpenFiles.ToArray())
             if (File.Exists(f)) Open(f);
         if (Documents.Count == 0)
@@ -101,7 +105,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         ActiveDocument = active ?? Documents.FirstOrDefault();
         Status = "Starting the simulator...";
         await Simulator.ResetAsync();
-        Status = "SCM running in the simulator";
+        Status = $"SCM running in the {_system.ShortName} simulator";
         // a scripted check connects only with --board: it must not reset or switch the board on its own
         if (_settings.UseBoard && !App.Scripted) await SwitchTargetAsync(true);
     }
@@ -287,7 +291,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 ZmacExe = Path.Combine(_settings.ToolchainRoot, "zmac", "zmac.exe"),
                 Z88dkRoot = Path.Combine(_settings.ToolchainRoot, "z88dk"),
             };
-            var result = await new Builder(settings).BuildAsync(new BuildProject(main));
+            var result = await new Builder(settings).BuildAsync(new BuildProject(main) { System = _system.Kind });
             _lastBuild = result.Success ? result : _lastBuild;
             _lastBuildMain = main;
             foreach (var m in result.Messages) Messages.Add(m);

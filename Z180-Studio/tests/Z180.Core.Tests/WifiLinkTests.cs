@@ -24,7 +24,7 @@ internal sealed class SimulatedBridge : IDisposable
         _session = session;
         _listener.Start();
         Port = ((IPEndPoint)_listener.LocalEndpoint).Port;
-        session.Board.Chip.Asci1.Transmitted += _toClient.Add;
+        session.Board!.Chip.Asci1.Transmitted += _toClient.Add;
         new Thread(Serve) { IsBackground = true }.Start();
     }
 
@@ -57,7 +57,7 @@ internal sealed class SimulatedBridge : IDisposable
             while ((n = stream.Read(buffer, 0, buffer.Length)) > 0)
             {
                 byte[] data = buffer[..n];
-                _session.WithBoard(b => b.Chip.Asci1.Receive(data));
+                _session.WithMachine(b => ((Z180.Core.Machine.Sc126Board)b).Chip.Asci1.Receive(data));
             }
         }
         catch (Exception) { }

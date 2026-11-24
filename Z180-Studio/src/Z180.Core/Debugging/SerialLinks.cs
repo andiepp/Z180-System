@@ -23,12 +23,19 @@ public sealed class SerialPortLink : ISerialLink
 {
     private readonly SerialPort _port;
 
-    public SerialPortLink(string portName, int baud = 115200)
+    private readonly bool _resetLine;
+
+    /// <param name="resetLine">
+    /// true (SC126): DTR is the reset line. false (aZ80): no reset line; RTS stays asserted, as the
+    /// aZ80's serial card may use it as CTS (RTS/CTS jumpers), and <see cref="SetReset"/> returns false.
+    /// </param>
+    public SerialPortLink(string portName, int baud = 115200, bool resetLine = true)
     {
+        _resetLine = resetLine;
         _port = new SerialPort(portName, baud, Parity.None, 8, StopBits.One)
         {
             DtrEnable = false,
-            RtsEnable = false,
+            RtsEnable = !resetLine,
             Handshake = Handshake.None,
             ReadTimeout = 500,
             WriteTimeout = 5000,
@@ -56,6 +63,7 @@ public sealed class SerialPortLink : ISerialLink
 
     public bool SetReset(bool asserted)
     {
+        if (!_resetLine) return false;
         _port.DtrEnable = asserted;
         return true;
     }
@@ -87,8 +95,12 @@ public sealed class SimulatorLink : ISerialLink
 
     public void Write(ReadOnlySpan<byte> data) => _session.SendConsole(data);
 
+    /// <summary>false: behaves like the aZ80's USB cable (no reset line).</summary>
+    public bool ResetLine { get; init; } = true;
+
     public bool SetReset(bool asserted)
     {
+        if (!ResetLine) return false;
         if (!asserted) _ = _session.ResetAsync();
         return true;
     }

@@ -15,7 +15,7 @@ public enum BootRom
 /// flash (physical 00000h-7FFFFh), 512 KB RAM (80000h-FFFFFh), diagnostic LEDs at port 0Dh,
 /// RTC/SPI latch at 0Ch (stub), SC717 PIO at 68h, SC718 CTC at 88h. Ports are decoded on A7..A0.
 /// </summary>
-public sealed class Sc126Board : IPhysicalBus
+public sealed class Sc126Board : IPhysicalBus, ISimMachine
 {
     public const int RomSize = 0x80000, RamSize = 0x80000;
     public const byte LedPort = 0x0D, RtcPort = 0x0C, PioBase = 0x68, CtcBase = 0x88;
@@ -59,6 +59,16 @@ public sealed class Sc126Board : IPhysicalBus
         add => Chip.Asci0.Transmitted += value;
         remove => Chip.Asci0.Transmitted -= value;
     }
+
+    // ---- ISimMachine ------------------------------------------------------------------------
+
+    public SystemProfile Profile => SystemProfile.Sc126;
+    public global::Z180.Core.Cpu.Z180Cpu Cpu => Chip.Cpu;
+    public double Seconds => Chip.Seconds;
+    public byte Peek(ushort address) => Chip.Peek(address);
+    public void Poke(ushort address, byte value) => Chip.Poke(address, value);
+    public void ConsoleReceive(ReadOnlySpan<byte> data) => Chip.Asci0.Receive(data);
+    public void LoadRom(string hexText) => LoadFlash(BootRom.Scm, hexText);
 
     /// <summary>Loads an Intel HEX image into a flash chip (addresses are physical).</summary>
     public void LoadFlash(BootRom rom, string hexText)

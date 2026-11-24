@@ -35,6 +35,7 @@ public partial class MainWindow : Window
             _ => BottomTabs.SelectedItem,
         };
         BuildExamplesMenu();
+        _vm.SystemChanged += BuildExamplesMenu;
         // files come before the first --option (later plain arguments belong to options)
         var files = args.TakeWhile(a => !a.StartsWith("--", StringComparison.Ordinal)).Where(File.Exists).ToArray();
         _scripted = args.Any(a => a.StartsWith("--", StringComparison.Ordinal));
@@ -54,12 +55,24 @@ public partial class MainWindow : Window
         };
     }
 
+    /// <summary>
+    /// Examples of the selected system: aZ80\... for the aZ80, the others for the SC126; examples whose
+    /// first line says "(SC126 and aZ80)" for both.
+    /// </summary>
     private void BuildExamplesMenu()
     {
+        ExamplesMenu.Items.Clear();
         string root = Path.Combine(AppContext.BaseDirectory, "examples");
         if (!Directory.Exists(root)) return;
+        bool az80 = _vm.IsAz80;
+        static bool Shared(string file)
+        {
+            try { return File.ReadLines(file).FirstOrDefault()?.Contains("(SC126 and aZ80)", StringComparison.Ordinal) == true; }
+            catch (IOException) { return false; }
+        }
         foreach (string file in Directory.GetFiles(root, "*.*", SearchOption.AllDirectories)
                      .Where(f => f.EndsWith(".c", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".z", StringComparison.OrdinalIgnoreCase))
+                     .Where(f => Path.GetRelativePath(root, f).StartsWith("aZ80", StringComparison.OrdinalIgnoreCase) == az80 || Shared(f))
                      .OrderBy(f => f))
         {
             var item = new MenuItem { Header = Path.GetRelativePath(root, file) };
@@ -87,7 +100,8 @@ public partial class MainWindow : Window
     /// <summary>
     /// Command-line script for checks without mouse or keyboard:
     /// --bp N (breakpoint at line N of the active file), --build, --start, --entry, --continue,
-    /// --step N, --over N, --wait MS, --type TEXT (console), --pio A|B HEX, --shot FILE.png, --exit.
+    /// --step N, --over N, --wait MS, --type TEXT (console), --pio A|B HEX, --shot FILE.png, --exit,
+    /// --system sc126|az80, --buttons HEX (aZ80 DIO buttons).
     /// </summary>
     private async Task RunScriptAsync(string[] args)
     {
@@ -99,7 +113,21 @@ public partial class MainWindow : Window
             {
                 case "--bp": _vm.ActiveDocument?.ToggleBreakpoint(int.Parse(Next(), CultureInfo.InvariantCulture)); break;
                 case "--build": await _vm.BuildAsync(); break;
-                case "--port": _vm.BoardPort = Next(); break;   // COM30 or z180.local
+                case "--system":   // sc126 | az80
+                    {
+                        string name = Next();
+                        var system = Z180.Core.Machine.SystemProfile.All.FirstOrDefault(x => x.ShortName.Equals(name, StringComparison.OrdinalIgnoreCase));
+                        if (system != null) await _vm.SwitchSystemAsync(system);
+                        break;
+                    }
+                case "--buttons":   // aZ80 DIO buttons, hex
+                    {
+                        byte v = byte.Parse(Next(), NumberStyles.HexNumber);
+                        foreach (var b in _vm.Io.Buttons) b.Input = (v & 1 << b.Index) != 0;
+                        _vm.SetButtonsCommand.Execute(null);
+                        break;
+                    }
+                case "--port": _vm.BoardPort = Next(); break;   // COM30, COM33 or z180.local
                 case "--board": await _vm.ConnectBoardAsync(); break;
                 case "--dis": _vm.DisassemblyAddressText = Next(); break;   // disassembly from an address or symbol
                 case "--start": _vm.StartCommand.Execute(null); break;

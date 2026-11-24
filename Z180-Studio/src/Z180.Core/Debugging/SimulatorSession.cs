@@ -7,7 +7,7 @@ using Z180.Core.Machine;
 namespace Z180.Core.Debugging;
 
 /// <summary>
-/// The SC126 simulator as a debug target. One background thread runs the board (in real time or
+/// The simulator (SC126 or aZ80) as a debug target. One background thread runs the board (in real time or
 /// as fast as possible); with no program stopped, SCM keeps running so the console works.
 /// All board access from other threads goes through <see cref="Sync"/>.
 /// </summary>
@@ -30,17 +30,48 @@ public sealed class SimulatorSession : IDebugTarget
     private volatile bool _disposed;
     private Job? _current;
 
-    public SimulatorSession(string scmRomHex)
+    /// <summary>The SC126 with the given SCM ROM image.</summary>
+    public SimulatorSession(string scmRomHex) : this(WithRom(new Sc126Board(), scmRomHex))
     {
-        Board.LoadFlash(BootRom.Scm, scmRomHex);
-        Board.ConsoleOutput += b => _consoleBuffer.Add(b);
+    }
+
+    public SimulatorSession(ISimMachine machine)
+    {
+        Machine = machine;
+        machine.ConsoleOutput += OnMachineOutput;
         _thread = new Thread(Loop) { IsBackground = true, Name = "Z180 simulator" };
         _thread.Start();
     }
 
-    public string Name => "Simulator";
+    private static ISimMachine WithRom(ISimMachine machine, string romHex)
+    {
+        machine.LoadRom(romHex);
+        return machine;
+    }
+
+    private void OnMachineOutput(byte b) => _consoleBuffer.Add(b);
+
+    /// <summary>Replaces the simulated computer (SC126 / aZ80) and resets it to the monitor prompt.</summary>
+    public async Task SwitchMachineAsync(ISimMachine machine)
+    {
+        await StopCurrentAsync();
+        lock (Sync)
+        {
+            Machine.ConsoleOutput -= OnMachineOutput;
+            Machine = machine;
+            machine.ConsoleOutput += OnMachineOutput;
+            _consoleBuffer.Clear();
+        }
+        await ResetAsync();
+    }
+
+    public string Name => $"Simulator ({Machine.Profile.ShortName})";
     public SourceMap? Map { get; set; }
-    public Sc126Board Board { get; } = new();
+    /// <summary>The simulated computer; change it only with <see cref="SwitchMachineAsync"/>.</summary>
+    public ISimMachine Machine { get; private set; }
+
+    /// <summary>The SC126 when that is the simulated system.</summary>
+    public Sc126Board? Board => Machine as Sc126Board;
     public object Sync { get; } = new();
 
     /// <summary>Run at the board's speed (true) or as fast as possible.</summary>
@@ -91,7 +122,7 @@ public sealed class SimulatorSession : IDebugTarget
         await StopCurrentAsync();
         lock (Sync)
         {
-            Board.Reset();
+            Machine.Reset();
             _recentOutput = "";
         }
         await RunAsync(new Job
@@ -114,7 +145,7 @@ public sealed class SimulatorSession : IDebugTarget
         lock (Sync)
             foreach (var seg in build.Image)
                 for (int i = 0; i < seg.Data.Length; i++)
-                    Board.Chip.Poke((ushort)(seg.Address + i), seg.Data[i]);
+                    Machine.Poke((ushort)(seg.Address + i), seg.Data[i]);
         FreeRun();
     }
 
@@ -124,10 +155,10 @@ public sealed class SimulatorSession : IDebugTarget
         await LoadAsync(build);
         await StopCurrentAsync();
         ushort entry = build.EntryPoint;
-        lock (Sync) Board.Chip.Asci0.Receive(System.Text.Encoding.ASCII.GetBytes($"G {entry:X4}\r"));
+        lock (Sync) Machine.ConsoleReceive(System.Text.Encoding.ASCII.GetBytes($"G {entry:X4}\r"));
         if (stopAtEntry)
         {
-            var cpu = Board.Chip.Cpu;
+            var cpu = Machine.Cpu;
             await RunAsync(new Job { Until = () => cpu.PC == entry, UntilReason = StopReason.Entry });
         }
         else
@@ -154,23 +185,23 @@ public sealed class SimulatorSession : IDebugTarget
         ushort sp;
         lock (Sync)
         {
-            ins = Disassembler.Decode(Board.Chip.Peek, Board.Chip.Cpu.PC);
-            sp = Board.Chip.Cpu.SP;
+            ins = Disassembler.Decode(Machine.Peek, Machine.Cpu.PC);
+            sp = Machine.Cpu.SP;
         }
         if (!ins.IsCall) return StepInstructionAsync();
         ushort next = (ushort)(ins.Address + ins.Length);
-        var cpu = Board.Chip.Cpu;
+        var cpu = Machine.Cpu;
         return RunAsync(new Job { Until = () => cpu.PC == next && cpu.SP >= sp });
     }
 
     public Task<StopReason> StepOutAsync()
     {
-        var cpu = Board.Chip.Cpu;
+        var cpu = Machine.Cpu;
         ushort sp0 = cpu.SP;
         bool isReturn = false;
         return RunAsync(new Job
         {
-            Before = () => isReturn = IsReturn(Board.Chip.Peek(cpu.PC), Board.Chip.Peek((ushort)(cpu.PC + 1))),
+            Before = () => isReturn = IsReturn(Machine.Peek(cpu.PC), Machine.Peek((ushort)(cpu.PC + 1))),
             Until = () => isReturn && cpu.SP > sp0,
         });
     }
@@ -184,7 +215,7 @@ public sealed class SimulatorSession : IDebugTarget
     /// </summary>
     public Task<StopReason> StepLineAsync(SourceMap map, bool over)
     {
-        var cpu = Board.Chip.Cpu;
+        var cpu = Machine.Cpu;
         SourceLocation? start;
         ushort sp0;
         lock (Sync)
@@ -209,7 +240,7 @@ public sealed class SimulatorSession : IDebugTarget
 
     public Task<StopReason> RunToAsync(ushort address)
     {
-        var cpu = Board.Chip.Cpu;
+        var cpu = Machine.Cpu;
         return RunAsync(new Job { Until = () => cpu.PC == address, UntilReason = StopReason.Breakpoint });
     }
 
@@ -217,42 +248,42 @@ public sealed class SimulatorSession : IDebugTarget
 
     public CpuRegisters ReadRegisters()
     {
-        lock (Sync) return CpuRegisters.From(Board.Chip.Cpu);
+        lock (Sync) return CpuRegisters.From(Machine.Cpu);
     }
 
     public void WriteRegisters(CpuRegisters registers)
     {
-        lock (Sync) registers.ApplyTo(Board.Chip.Cpu);
+        lock (Sync) registers.ApplyTo(Machine.Cpu);
     }
 
     public byte[] ReadMemory(ushort address, int count)
     {
         var data = new byte[count];
         lock (Sync)
-            for (int i = 0; i < count; i++) data[i] = Board.Chip.Peek((ushort)(address + i));
+            for (int i = 0; i < count; i++) data[i] = Machine.Peek((ushort)(address + i));
         return data;
     }
 
     public void WriteMemory(ushort address, ReadOnlySpan<byte> data)
     {
         lock (Sync)
-            for (int i = 0; i < data.Length; i++) Board.Chip.Poke((ushort)(address + i), data[i]);
+            for (int i = 0; i < data.Length; i++) Machine.Poke((ushort)(address + i), data[i]);
     }
 
     public void SendConsole(ReadOnlySpan<byte> data)
     {
-        lock (Sync) Board.Chip.Asci0.Receive(data);
+        lock (Sync) Machine.ConsoleReceive(data);
     }
 
     /// <summary>Runs <paramref name="action"/> with the board locked (for the I/O pane and tests).</summary>
-    public T WithBoard<T>(Func<Sc126Board, T> action)
+    public T WithMachine<T>(Func<ISimMachine, T> action)
     {
-        lock (Sync) return action(Board);
+        lock (Sync) return action(Machine);
     }
 
-    public void WithBoard(Action<Sc126Board> action)
+    public void WithMachine(Action<ISimMachine> action)
     {
-        lock (Sync) action(Board);
+        lock (Sync) action(Machine);
     }
 
     // ---- run loop -------------------------------------------------------------------------
@@ -315,7 +346,7 @@ public sealed class SimulatorSession : IDebugTarget
 
     private StopReason Execute(Job job)
     {
-        var cpu = Board.Chip.Cpu;
+        var cpu = Machine.Cpu;
         State = TargetState.Running;
         LastStop = StopReason.None;
         StateChanged?.Invoke(State, StopReason.None);
@@ -324,7 +355,7 @@ public sealed class SimulatorSession : IDebugTarget
         double boardStart, endTime;
         lock (Sync)
         {
-            boardStart = Board.Chip.Seconds;
+            boardStart = Machine.Seconds;
             endTime = job.MaxSeconds == double.MaxValue ? double.MaxValue : boardStart + job.MaxSeconds;
         }
         bool first = true;
@@ -334,20 +365,20 @@ public sealed class SimulatorSession : IDebugTarget
         {
             lock (Sync)
             {
-                double sliceEnd = Board.Chip.Seconds + 0.002;
-                while (Board.Chip.Seconds < sliceEnd)
+                double sliceEnd = Machine.Seconds + 0.002;
+                while (Machine.Seconds < sliceEnd)
                 {
                     if (!first && IsBreakpoint(cpu.PC) && !cpu.Halted)   // the instruction at a breakpoint we stopped on runs
                         return StopReason.Breakpoint;
                     first = false;
                     job.Before?.Invoke();
-                    Board.Step();
+                    Machine.Step();
                     byte trap = (byte)(cpu.Itc & Z180Cpu.ItcTrap);
                     if (trap != 0 && lastTrap == 0 && StopOnTrap) return StopReason.Trap;
                     lastTrap = trap;
                     if (job.Until != null && job.Until()) return job.UntilReason;
                     if (_pause) return StopReason.Pause;
-                    if (Board.Chip.Seconds > endTime) return StopReason.Timeout;
+                    if (Machine.Seconds > endTime) return StopReason.Timeout;
                 }
             }
             FlushConsole();
@@ -355,13 +386,13 @@ public sealed class SimulatorSession : IDebugTarget
             if (job.Throttle && RealTime)
             {
                 double ahead;
-                lock (Sync) ahead = Board.Chip.Seconds - boardStart - wall.Elapsed.TotalSeconds;
+                lock (Sync) ahead = Machine.Seconds - boardStart - wall.Elapsed.TotalSeconds;
                 if (ahead > 0.002) Thread.Sleep(TimeSpan.FromSeconds(ahead));
                 else if (ahead < -0.2)
                 {
                     // cannot keep up (debugger, slow PC): don't try to catch up
                     wall.Restart();
-                    lock (Sync) boardStart = Board.Chip.Seconds;
+                    lock (Sync) boardStart = Machine.Seconds;
                 }
             }
         }

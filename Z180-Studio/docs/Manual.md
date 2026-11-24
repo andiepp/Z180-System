@@ -7,7 +7,11 @@ programs (zmac for assembler, z88dk with SDCC for C), runs them in a simulator o
 the CPU, the SC126 and the real SCM ROM - and debugs them on the simulator and on the real board, over
 USB or over WiFi. Programs can draw on a 320 x 240 display that Z180 Studio shows next to the source.
 
-This manual describes Z180 Studio 1.0 and the WiFi bridge firmware 1.0. Chapters 1 to 8 explain the
+Since version 1.1 Z180 Studio also works with the **aZ80**, a Z80 system (Attraktor e.V.) at 3.6864 MHz
+with SCM 1.0.0 on COM33: the system box in the toolbar switches the simulator, the board link, the builds,
+the I/O card and the examples between the two computers (section 1.5).
+
+This manual describes Z180 Studio 1.1 and the WiFi bridge firmware 1.0. Chapters 1 to 8 explain the
 system and the program; chapter 9 is the reference: every instruction, monitor command, API function,
 register, port and library function. The help window of the program (F2) shows the same reference,
 entry by entry.
@@ -76,6 +80,35 @@ SCM sets the MMU so (CBAR = 80h, CBR = 80h, BBR = 00h) and moves the Z180's inte
 Programs are loaded at 8000h and started with `G 8000`; a program that ends with `RET` returns to the
 monitor prompt.
 
+### 1.5 The aZ80 (Z80) system
+
+The aZ80 is a Z80 computer on a 40-pin backplane (Attraktor e.V., Grant Searle / RC2014 lineage). Choose
+"aZ80 (Z80)" in the system box of the toolbar to work with it.
+
+| Card | What Z180 Studio uses |
+|---|---|
+| CPU | Z80 at 3.6864 MHz (clock card, full speed jumper) |
+| ROM | 16 KB at 0000h-3FFFh: SCM 1.0.0 configuration R1 "for Attraktor aZ80 system" in 0000h-1FFFh, EfexMon 1.1 in 2000h-3FFFh |
+| RAM | 32 KB at 8000h-FFFFh: programs from 8000h, SCM's variables and stack at the top (SP near FCBEh) |
+| Serial | 6850 ACIA at 80h/81h, 57600 baud 8N1 (CPU clock / 64), on the backplane's FTDI header = COM33 |
+| Digital I/O | port 00h: 8 LEDs (write), buttons and joystick (read, 1 = pressed) |
+
+4000h-7FFFh is empty (reads return whatever the bus held last). The ROM image the simulator boots
+(`roms\SCM-100-R1-aZ80-EfexMon11.hex`) was read from the board with SCM's `M` command on 2026-11-24.
+
+Differences from the SC126 that matter for programs and debugging:
+
+- **Z80 only.** Assembler programs are built with `zmac -z` (Z180 instructions such as `MLT` or `IN0`
+  are errors), C programs with `-D__AZ80__`; `scm.h` then declares `LEDS` and `BUTTONS` at port 00h and
+  `SCM_SYSTEM` = "aZ80 (Z80)". Undocumented Z80 instructions (IXH, SLL ...) work - the Z80 has no TRAP.
+- **SCM delays count double.** SCM 1.0 R1 is built for the RC2014's 7.3728 MHz; at 3.6864 MHz the delay
+  API 0Ah waits twice as long (measured on the board: 500 -> 998 ms). Pass half the time. The simulator
+  shows the same.
+- **No reset line.** The USB adapter cannot reset the aZ80. Reset (Shift+F5, and the reset before every
+  F5) sends SCM's `RESET` command when SCM answers; while a program runs, Z180 Studio asks for the RESET
+  button on the backplane and continues as soon as the banner arrives (60 s).
+- **Banner** "Small Computer Monitor - RC2014"; a planted breakpoint stops with "Trap" as on the SC126.
+
 ## 2. Installing and starting
 
 **Toolchains.** Z180 Studio uses zmac and z88dk from `I:\Z180-Toolchain` (`zmac\zmac.exe`,
@@ -99,11 +132,11 @@ it to `%LocalAppData%\Programs\Z180 Studio` and puts the shortcut "Z180 Studio" 
 
 | Area | Content |
 |---|---|
-| Toolbar | new, open, save; target Simulator / SC126 board with the port (COM30 or z180.local); build; run, pause, step into, step over, step out, run to cursor, breakpoint, reset; real time; instruction steps; the 8 SC126 LEDs (port 0Dh, bit 7 left as on the board); state |
+| Toolbar | new, open, save; system SC126 (Z180) / aZ80 (Z80); target Simulator / board with the port (COM30 or z180.local; COM33 for the aZ80); build; run, pause, step into, step over, step out, run to cursor, breakpoint, reset; real time; instruction steps; the 8 LEDs of the board (SC126 port 0Dh, aZ80 DIO port 00h; bit 7 left as on the board); state |
 | Editor | one tab per file; colours for Z180 assembler and C; breakpoint margin (click), the line where the CPU stopped (amber arrow), lines with build errors (red) |
-| Z8S180 CPU | PC SP AF BC DE HL IX IY, flags, alternate registers, I and R; values that changed since the last stop in amber; editable while stopped (Enter); the source line and symbol of PC; clock and MMU |
+| Z8S180 CPU / Z80 CPU | PC SP AF BC DE HL IX IY, flags, alternate registers, I and R; values that changed since the last stop in amber; editable while stopped (Enter); the source line and symbol of PC; clock and MMU |
 | Display 320 x 240 | the graphics of the program (chapter 8); save as PNG, clear, larger window |
-| I/O | simulator: LEDs, PIO A and B (outputs as LEDs, inputs as switches), CTC channels |
+| I/O | simulator: SC126 - LEDs, PIO A and B (outputs as LEDs, inputs as switches), CTC channels; aZ80 - LEDs and the 8 buttons of the Digital I/O card (click to press) |
 | Memory | 128 bytes from an address or symbol; edit the hex and press Enter to write |
 | Console | SCM's console (serial A, or serial B over WiFi): type commands, paste HEX files |
 | Output, Problems | build output and messages; double-click a problem to go to its line |
@@ -187,10 +220,15 @@ File > Examples opens the examples (installed with the program):
 | c/hello/hello.c | printf, a loop, a global variable (for breakpoints and steps) |
 | c/leds/leds.c | LEDs, PIO port A, a Z180 register from C |
 | c/graphics/graphics.c | a graphics scene, a bitmap and a bouncing ball |
+| aZ80/asm/counter/counter.z | aZ80: binary counter on the DIO LEDs; a pressed button is shown instead |
+| aZ80/c/leds/leds.c | aZ80: running light on the DIO LEDs, buttons stop it |
+
+The menu lists the examples of the selected system; hello.c and the two graphics examples (first line
+"(SC126 and aZ80)") are listed for both.
 
 ## 5. The simulator
 
-The simulator runs the whole SC126 with the real SCM ROM:
+The simulator runs the whole SC126 with the real SCM ROM (the aZ80: section 5.1):
 
 - **CPU**: the Z8S180 instruction set with exact flags and Z180 clock states, TRAP on undefined opcodes,
   interrupts NMI, INT0 (modes 0, 1, 2) and the vectored Z180 interrupts. Measured on the board: the
@@ -214,6 +252,14 @@ switches 0/1 that set the input pins (and can trigger PIO interrupts in mode 3).
 time constant, period and the number of zero counts.
 
 **Serial B.** In the simulator, what a program sends on serial B (device 2) also reaches the Display card.
+
+### 5.1 The aZ80 in the simulator
+
+With "aZ80 (Z80)" selected the simulator runs the aZ80 with the ROM read from the board: a Z80 core
+(documented and undocumented instructions and flags, checked with ZEXALL) with the Zilog clock states at
+3.6864 MHz, the 6850 ACIA with its character timing and interrupt, 16 KB ROM, 32 KB RAM and the Digital
+I/O card. The SC126 and the aZ80 are two separate simulated computers: switching the system keeps the
+other one as it was (RAM, registers); it is reset when it becomes active.
 
 ## 6. Debugging
 
@@ -244,12 +290,20 @@ memory can be changed. A TRAP (undefined opcode) stops the simulator with a mess
 ### 7.1 USB
 
 Choose "SC126 board" in the toolbar with COM30 in the port box. Z180 Studio checks that SCM answers; the
-text next to the port box shows the result ("COM30: SCM answers" or "COM30: no SCM prompt") and is updated
+text next to the port box shows the result ("SCM answers" or "no SCM prompt") and is updated
 by every reset, download, start and stop. "No SCM prompt" usually means that the console is still on
 serial B after WiFi work, that a program is running, or that jumper P3 is fitted: Shift+F5 resets the
 board. F5
 resets the board (DTR), downloads the program as Intel HEX, reads it back to verify, and starts it with
 `G 8000`; the console shows what the program prints. Jumper P3 must be removed (SCM).
+
+### 7.1a The aZ80 over USB
+
+Select "aZ80 (Z80)" and "aZ80 board"; the port box shows COM33 (57600 baud). The same F5, F9, F10, F11
+work as on the SC126 (table in 7.2) - verified on the board 2026-11-24: download and verify, entry stop,
+SCM single steps, step over the SCM API, breakpoints, register changes, C line steps, run to cursor and
+the return to SCM. The reset is SCM's `RESET` command, or the RESET button while a program runs (the
+status bar asks for it). Measured: a download of 256 bytes takes about 0.15 s.
 
 ### 7.2 How debugging works on the board
 
@@ -518,6 +572,15 @@ Under SCM at C0h-FFh (ICR = C0h); read and write them with IN0/OUT0, or `z180_in
 | `CTC_2` | 8Ah | CTC channel 2 |
 | `CTC_3` | 8Bh | CTC channel 3 |
 
+### 9.4a Ports of the aZ80 system
+
+| Name | Code | Description |
+|---|---|---|
+| `LEDS` | 00h | Digital I/O card: 8 LEDs (write); the card decodes 0000xx00, so 04h, 08h and 0Ch work too |
+| `BUTTONS` | 00h | Digital I/O card: buttons and joystick (read, 1 = pressed) |
+| `ACIA control` | 80h | 6850 ACIA: control (write; SCM uses 96h = /64, 8N1, RTS low, receive interrupt) and status (read: bit 0 RDRF, bit 1 TDRE, bit 7 IRQ); decoded 10xxxxx0 |
+| `ACIA data` | 81h | 6850 ACIA: received byte (read), byte to send (write) |
+
 ### 9.5 SCM commands
 
 | Name | Code | Description |
@@ -610,6 +673,8 @@ kept.
 | `z180_out` | void z180_out(uint8_t reg, uint8_t value) | write Z180 register C0h + reg |
 | `printf` | printf, puts, putchar, getchar, getk | z88dk's classic library on SCM's console ('\n' sent as CR LF) |
 | `__sfr` | __sfr __at 0x0D LEDS; | declares an external port: `LEDS = 5;` writes, `x = LEDS;` reads (OUT/IN) |
+| `SCM_SYSTEM` | "Z180" / "aZ80 (Z80)" | name of the selected system (`__SC126__` or `__AZ80__` is defined by the build) |
+| `BUTTONS` | __sfr __at 0x00 BUTTONS; | aZ80: buttons and joystick of the Digital I/O card (read, 1 = pressed); `LEDS` is port 00h there |
 
 ### 9.8 Build settings (C)
 
@@ -619,7 +684,8 @@ kept.
 | `CRT_ORG_CODE` | 0x8000 | load and start address |
 | `CRT_MODEL` | 0 | code, data and variables in one RAM image |
 | `CRT_ON_EXIT` | 0x10002 | main() returning goes back to SCM |
-| `zmac` | --z180 | assembler with the Z180 instructions; the .bds file gives the line map |
+| `zmac` | --z180 | assembler with the Z180 instructions (SC126); `-z` = Z80 only (aZ80); the .bds file gives the line map |
+| `-D` | __SC126__ / __AZ80__ | the selected system, for `#ifdef` in C |
 
 ### 9.9 Debugger stops
 
@@ -629,7 +695,7 @@ kept.
 | `Program entry` | F11 | stopped at the first instruction of the program |
 | `Stopped` | F10, F11 | a step ended |
 | `Paused` | F6 | paused (simulator) |
-| `TRAP` | Z180 | an undefined opcode: the Z180 stacks PC and restarts at 0000h (simulator: stops there; board: SCM restarts) |
+| `TRAP` | Z180 | (SC126 only) an undefined opcode: the Z180 stacks PC and restarts at 0000h (simulator: stops there; board: SCM restarts) |
 | `Exited` | board | the program returned to the SCM prompt |
 
 ### 9.10 Settings
@@ -637,7 +703,9 @@ kept.
 | Name | Code | Description |
 |---|---|---|
 | `ToolchainRoot` | I:\Z180-Toolchain | folder with zmac and z88dk |
-| `BoardPort` | COM30 | port box: COM port (USB) or host (WiFi) |
+| `System` | SC126 | the selected system: SC126 or aZ80 |
+| `BoardPort` | COM30 | SC126 port box: COM port (USB) or host (WiFi) |
+| `Az80Port` | COM33 | aZ80 port box: COM port of its USB adapter |
 | `WifiHost` | z180.local | the WiFi bridge, offered in the port list |
 | `ResetPort` | COM30 | USB adapter used for reset and CONSOLE 2 over WiFi |
 | `ManualFolder` | H:\Z180-System\docs | where F1 writes and opens the manual |
@@ -747,3 +815,7 @@ RGB565).
 | graphics appear as strange characters in a terminal | expected: frames are binary; Z180 Studio's console removes them |
 | the board cannot be paused | no NMI on the SC126: set breakpoints before F5 (or while stopped), or reset |
 | "The program runs on the board: breakpoints can be added while it is stopped" | see 7.2: reset (Shift+F5) or wait for a stop, then set it |
+| aZ80: "press the RESET button" | a program runs and SCM does not answer; the USB adapter has no reset line - press RESET on the backplane |
+| aZ80: no answer on COM33 | 57600 baud; the clock card on full speed (not 4-20 Hz); VDP switch on "PC"; press RESET |
+| aZ80: delays twice as long | SCM 1.0 R1 counts for 7.3728 MHz (1.5): pass half the time to scm_delay / API 0Ah |
+| aZ80: "Invalid Z-80 instruction" | a Z180 instruction (MLT, IN0, OUT0, TST, SLP ...): the aZ80 has a Z80 |

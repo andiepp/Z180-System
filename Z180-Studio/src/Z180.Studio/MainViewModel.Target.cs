@@ -1,9 +1,10 @@
 using System.Collections.ObjectModel;
 using Z180.Core.Debugging;
+using Z180.Core.Machine;
 
 namespace Z180.Studio;
 
-/// <summary>Choosing the debug target: the simulator or the real SC126 on a serial port.</summary>
+/// <summary>Choosing the debug target: the simulator or the real board (SC126 or aZ80) on a serial port.</summary>
 public sealed partial class MainViewModel
 {
     private bool _useBoard;
@@ -32,7 +33,7 @@ public sealed partial class MainViewModel
         set => Set(ref _boardPort, value == null ? "" : IsWifiAddress(value) ? value.Trim() : value.Trim().ToUpperInvariant());
     }
 
-    /// <summary>Connection text in the toolbar ("COM30: SCM answers").</summary>
+    /// <summary>Connection text in the toolbar beside the port box ("SCM answers").</summary>
     public string Connection { get => _connection; private set => Set(ref _connection, value); }
 
     public Task ConnectBoardAsync() => _useBoard ? Task.CompletedTask : SwitchTargetAsync(true);
@@ -52,7 +53,8 @@ public sealed partial class MainViewModel
     {
         Ports.Clear();
         foreach (string p in SerialPortLink.PortNames()) Ports.Add(p);
-        Ports.Add(_settings.WifiHost);   // the ESP32-C3 bridge on serial B
+        if (!IsAz80) Ports.Add(_settings.WifiHost);   // the ESP32-C3 bridge on serial B of the SC126
+        OnPropertyChanged(nameof(BoardPort));   // the editable box loses its text when the list is rebuilt
     }
 
     private void AttachTarget(IDebugTarget target)
@@ -91,7 +93,7 @@ public sealed partial class MainViewModel
     private void SetConnection(bool answers)
     {
         if (!_useBoard || _board == null) return;
-        Connection = answers ? $"{_connectedPort}: SCM answers" : $"{_connectedPort}: no SCM prompt";
+        Connection = answers ? "SCM answers" : "no SCM prompt";   // the port is in the box beside it
     }
 
     private string _connectedPort = "";
@@ -105,11 +107,14 @@ public sealed partial class MainViewModel
             if (board)
             {
                 ScmTarget target;
+                var system = _system;
                 bool wifi = IsWifiAddress(BoardPort);
                 TcpLink? tcp = null;
                 try
                 {
                     ISerialLink link;
+                    if (wifi && system.Kind == SystemKind.Az80)
+                        throw new InvalidOperationException("the aZ80 is connected with its USB adapter (COM port); there is no WiFi bridge");
                     if (wifi)
                     {
                         Status = $"Connecting to {BoardPort} ...";
@@ -122,9 +127,19 @@ public sealed partial class MainViewModel
                     }
                     else
                     {
-                        link = new SerialPortLink(BoardPort);
+                        link = new SerialPortLink(BoardPort, system.Baud, system.ResetLine);
                     }
-                    target = new ScmTarget(link, $"SC126 on {BoardPort}");
+                    target = new ScmTarget(link, $"{system.ShortName} on {BoardPort}")
+                    {
+                        Baud = system.Baud,
+                        Cpu = system.Cpu,
+                        BoardName = system.ShortName,
+                    };
+                    target.ResetButtonNeeded += () => _ui.BeginInvoke(() =>
+                    {
+                        Status = $"Press the RESET button of the {system.ShortName} - a running program cannot be stopped otherwise";
+                        ShowPane?.Invoke("output");
+                    });
                 }
                 catch (Exception ex)
                 {
@@ -139,7 +154,7 @@ public sealed partial class MainViewModel
                 _connectedPort = BoardPort;
                 _useBoard = true;
                 AttachTarget(target);
-                ConsoleOutput?.Invoke(System.Text.Encoding.ASCII.GetBytes($"\n--- SC126 board on {BoardPort} ---\n"));
+                ConsoleOutput?.Invoke(System.Text.Encoding.ASCII.GetBytes($"\n--- {system.ShortName} board on {BoardPort} ---\n"));
                 bool answers = await target.ProbeAsync();
                 if (!answers && tcp is { HasUsb: true })
                 {
@@ -149,12 +164,14 @@ public sealed partial class MainViewModel
                 }
                 SetConnection(answers);
                 Status = answers
-                    ? $"Connected to the SC126 on {BoardPort} (SCM prompt) - F5 resets the board, loads and starts the program"
+                    ? $"Connected to the {system.ShortName} on {BoardPort} (SCM prompt) - F5 resets the board, loads and starts the program"
                     : wifi
                         ? $"{BoardPort} is connected but SCM does not answer on serial B - plug in the USB cable ({_settings.ResetPort}) and press Shift+F5, or type CONSOLE 2 on serial A"
-                        : $"{BoardPort} is open but SCM does not answer - Shift+F5 resets the board (DTR)";
+                        : system.ResetLine
+                            ? $"{BoardPort} is open but SCM does not answer - Shift+F5 resets the board (DTR)"
+                            : $"{BoardPort} is open but SCM does not answer - press the RESET button of the {system.ShortName}";
                 WriteLog(Status);
-                _settings.BoardPort = BoardPort;
+                SavePortSetting(system, BoardPort);
             }
             else
             {

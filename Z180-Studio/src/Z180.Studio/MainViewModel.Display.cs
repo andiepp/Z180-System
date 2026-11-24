@@ -34,7 +34,7 @@ public sealed partial class MainViewModel
         _consoleDecoder.Frame += f => Display.Execute(f);
         _serialBDecoder.Frame += f => Display.Execute(f);
         // serial B of the simulated board (the bridge to the CYD on the real one)
-        Simulator.Board.Chip.Asci1.Transmitted += b =>
+        _sc126.Chip.Asci1.Transmitted += b =>
         {
             lock (_decoderLock) _serialBDecoder.Feed(new[] { b });
         };

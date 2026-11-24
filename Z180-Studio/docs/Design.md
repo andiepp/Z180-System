@@ -1,6 +1,6 @@
 # Z180 Studio - design draft
 
-Status: APPROVED 2026-11-24 with decisions D1-D8 as recommended (D2: CONSOLE 2 via USB; D3: no reset wire). Steps S1-S8 done 2026-11-24 (Z180 Studio 1.0); the CYD firmware is written but not flashed.
+Status: APPROVED 2026-11-24 with decisions D1-D8 as recommended (D2: CONSOLE 2 via USB; D3: no reset wire). Steps S1-S8 done 2026-11-24 (Z180 Studio 1.0); the CYD firmware is written but not flashed. Section 6: the aZ80 (Z80) system, Z180 Studio 1.1.
 
 Z180 Studio replaces ZASMO (2024, .NET 8, Prism + Syncfusion) as the development environment for the
 SC126 Z180 system. It follows IM6100 Studio: one .NET 10 WPF window (Fluent dark), a core library with
@@ -114,3 +114,33 @@ ZASMO stays untouched in History as the reference.
 | D6 | Editor control | AvalonEdit NuGet package (MIT) - first external UI package; needed for C/asm colouring and the gutter |
 | D7 | Test programs | ZEXDOC/ZEXALL (public, GPL) downloaded into tests/ - needs your OK for the download |
 | D8 | Toolchain location | z88dk and zmac copied to I:\Z180-Toolchain (like the other toolchains on I:), path in settings |
+
+## 6. Extension: the aZ80 (Z80) system (Z180 Studio 1.1, 2026-11-24)
+
+Request: the IDE should also work with the user's second computer, the aZ80 (Attraktor e.V., hardware in
+`X:\Projects\Applications\Z80_Attraktor\aZ80_Computer\Hardware`), on COM33.
+
+Facts checked on the board (2026-11-24):
+- Z80 at 3.6864 MHz; 6850 ACIA at 80h/81h, 57600 8N1; DIO card at port 00h (LEDs out, buttons in);
+  RAM 8000h-FFFFh; 4000h-7FFFh empty (floating bus).
+- The ROM is not the documented BIOS/EfexMon set: it runs **SCM 1.0.0 configuration R1 "for Attraktor
+  aZ80 system"** (0000h-1FFFh) plus EfexMon 1.1 (2000h-3FFFh). Read out with `M` into
+  `roms/SCM-100-R1-aZ80-EfexMon11.hex`. Banner "Small Computer Monitor - RC2014".
+- SCM 1.0 has the same commands and the same register/memory formats as 1.3.1; a planted RST 28 stops
+  with "Trap" and PC = the RST; `RESET` restarts the monitor; HEX download at full 57600 is reliable
+  (256 bytes in 0.15 s, verified).
+- SCM's delay API is calibrated for 7.3728 MHz: 500 ms take 998 ms on the board (and in the simulator).
+- No reset line from the USB adapter.
+
+Design: one `SystemProfile` (SC126 / aZ80) selects the simulated machine (`ISimMachine`: `Sc126Board` or
+the new `Az80Board` with `Acia6850`; the CPU core's Z80 model now has Zilog clock states), the board
+link (`SerialPortLink` with baud and without reset line; `ScmTarget` with baud, CPU and a reset that uses
+SCM's `RESET` or asks for the reset button), the build (`zmac -z` vs `--z180`, `-D__AZ80__` vs
+`-D__SC126__`, `scm.h` ports), the I/O card (DIO LEDs and buttons) and the examples menu (`examples/aZ80`,
+shared examples marked "(SC126 and aZ80)"). Both simulated machines stay alive; switching resets the
+one that becomes active.
+
+Verified: simulator tests (boot banner, Z80 timing, ACIA, delay factor, builds and runs of the examples,
+the SCM board protocol against the simulated SCM 1.0) and `Category=Az80Board` tests on the real aZ80
+(reset, download/verify, entry, steps, breakpoints, registers, C line steps, exit), plus the IDE in
+script mode on the real board.

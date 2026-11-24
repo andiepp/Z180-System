@@ -3,6 +3,8 @@
 Development environment for the SC126 Z180 system (Z8S180, SCM / RomWBW, SC717 PIO, SC718 CTC):
 assembler and C programs, a simulator of the whole computer, debugging on the simulator and the real
 board (USB or WiFi), virtual I/O, an emulated graphics display, console, help and manual.
+Since 1.1 also for the aZ80 Z80 system (Attraktor e.V.; SCM 1.0.0 R1, 6850 ACIA, COM33 57600): the
+system box in the toolbar switches simulator, board link, builds, I/O card and examples (Design.md section 6).
 Successor of ZASMO (History\SC126_Z180_Motherboard\ZASMO). Design and steps: [docs/Design.md](docs/Design.md).
 
 ## Status
@@ -17,6 +19,7 @@ Successor of ZASMO (History\SC126_Z180_Motherboard\ZASMO). Design and steps: [do
 | S6 | Graphics display | done: frame protocol, gfx.h/gfx.c and gfx.inc, Display card fed by the console (simulator and board) and the simulator's serial B; board picture pixel-identical to the simulator; CYD firmware 2.0 written and compiled (flashing with S7) |
 | S7 | WiFi bridge | done: ESP32-C3 bridge 1.0 (home WiFi + AUX fallback, z180.local, TCP 2323 = serial B) flashed; debugging and graphics over WiFi on the real board (line step 68 ms, picture pixel-identical); CYD flashing postponed |
 | S8 | Manual, help, installer | done: Z180 Studio 1.0 installed (desktop shortcut), manual (27 pages, F1), help window (274 entries, F2), icon |
+| 1.1 | aZ80 (Z80) system | done: Az80Board (Z80 timing, 6850 ACIA, DIO) boots the ROM read from the board; Z80-only builds; SCM link at 57600 without reset line; verified on the real aZ80 |
 
 ## Build and test
 

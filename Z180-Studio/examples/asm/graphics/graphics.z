@@ -1,4 +1,4 @@
-; Z180 Studio example: graphics from assembler with gfx.inc (zmac).
+; Z180 Studio example (SC126 and aZ80): graphics from assembler with gfx.inc (zmac).
 ; Draws on Z180 Studio's Display card (device 0 = SCM's console). Started from SCM with  g 8000
 
             .ORG 8000h

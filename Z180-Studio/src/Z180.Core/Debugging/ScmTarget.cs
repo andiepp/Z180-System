@@ -7,7 +7,7 @@ using Z180.Core.Cpu;
 namespace Z180.Core.Debugging;
 
 /// <summary>
-/// The real SC126 as a debug target, driven through the Small Computer Monitor's console:
+/// The real SC126 or aZ80 as a debug target, driven through the Small Computer Monitor's console:
 /// Intel HEX download, G, R, S (single step with SCM's next-address prediction), M, and RST 28
 /// bytes planted by the IDE as breakpoints (SCM stops on a foreign RST 28 with "Trap" and the
 /// registers). Planted bytes are removed at every stop, so memory, disassembly and SCM's own step
@@ -54,6 +54,18 @@ public sealed partial class ScmTarget : IDebugTarget
 
     /// <summary>Read the program back after a download and compare.</summary>
     public bool VerifyDownload { get; set; } = true;
+
+    /// <summary>Line speed (download timeouts): 115200 on the SC126, 57600 on the aZ80.</summary>
+    public int Baud { get; set; } = 115200;
+
+    /// <summary>Z180: an SCM restart may be a TRAP (ITC register at F4h); the Z80 has no TRAP.</summary>
+    public CpuModel Cpu { get; set; } = CpuModel.Z180;
+
+    /// <summary>Name of the board in messages ("SC126", "aZ80").</summary>
+    public string BoardName { get; set; } = "SC126";
+
+    /// <summary>Seconds to wait for the reset button when the link has no reset line and SCM does not answer.</summary>
+    public double ResetButtonSeconds { get; set; } = 60;
 
     public event Action<byte[]>? ConsoleOutput;
     public event Action<TargetState, StopReason>? StateChanged;
@@ -269,18 +281,39 @@ public sealed partial class ScmTarget : IDebugTarget
         lock (_rxLock) _capture = new StringBuilder();
         try
         {
-            if (!_link.SetReset(true))
-                throw new InvalidOperationException($"{_link.Description} cannot reset the board: press the reset button (or connect the USB cable), then connect again");
-            Thread.Sleep(200);
-            _link.SetReset(false);
-            var end = DateTime.UtcNow + TimeSpan.FromSeconds(4);
+            double wait = 4;
+            bool button = false;
+            if (_link.SetReset(true))
+            {
+                Thread.Sleep(200);
+                _link.SetReset(false);
+            }
+            else if (CaptureAnswers("\r", EndsWithPrompt, 1))
+            {
+                // no reset line (aZ80, WiFi without USB): SCM's RESET command restarts the monitor
+                lock (_rxLock) _capture.Clear();
+                _link.Write(Encoding.Latin1.GetBytes("RESET\r"));
+            }
+            else
+            {
+                // a program runs and SCM does not answer: only the reset button helps
+                button = true;
+                wait = ResetButtonSeconds;
+                Log?.Invoke($"The {BoardName} does not answer - press its RESET button");
+                ResetButtonNeeded?.Invoke();
+            }
+            var end = DateTime.UtcNow + TimeSpan.FromSeconds(wait);
             lock (_rxLock)
             {
                 while (!(_capture!.ToString().Contains("Small Computer Monitor", StringComparison.Ordinal) && EndsWithPrompt(_capture.ToString().TrimEnd(' '))))
                 {
                     var left = end - DateTime.UtcNow;
                     if (left <= TimeSpan.Zero)
-                        throw new TimeoutException("No SCM banner after reset - is jumper P3 removed (SCM) and the board powered?");
+                        throw new TimeoutException(button
+                            ? $"No SCM banner within {wait:F0} s - press the RESET button of the {BoardName}, then try again"
+                            : Cpu == CpuModel.Z180
+                                ? "No SCM banner after reset - is jumper P3 removed (SCM) and the board powered?"
+                                : $"No SCM banner after reset - is the {BoardName} powered?");
                     Monitor.Wait(_rxLock, left);
                 }
                 reply = _capture.ToString();
@@ -294,6 +327,26 @@ public sealed partial class ScmTarget : IDebugTarget
         RestorePlanted(force: true);   // RAM survives the reset: put the program bytes back
         SetState(TargetState.Running, StopReason.Reset);
         LastStop = StopReason.Reset;
+    }
+
+    /// <summary>Raised when the IDE must ask for the reset button (no reset line, SCM busy).</summary>
+    public event Action? ResetButtonNeeded;
+
+    /// <summary>With the capture already open: sends <paramref name="text"/> and waits for <paramref name="done"/>.</summary>
+    private bool CaptureAnswers(string text, Func<string, bool> done, double seconds)
+    {
+        _link.Write(Encoding.Latin1.GetBytes(text));
+        var end = DateTime.UtcNow + TimeSpan.FromSeconds(seconds);
+        lock (_rxLock)
+        {
+            while (!done(_capture!.ToString()))
+            {
+                var left = end - DateTime.UtcNow;
+                if (left <= TimeSpan.Zero) return false;
+                Monitor.Wait(_rxLock, left);
+            }
+            return true;
+        }
     }
 
     // ---- memory -------------------------------------------------------------------------------
@@ -322,7 +375,7 @@ public sealed partial class ScmTarget : IDebugTarget
         string hex = IntelHex.Write(segments, HexRecordSize).Replace("\r\n", "\r").TrimEnd('\r');
         int bytesTotal = segments.Sum(s => s.Data.Length);
         string reply = Exchange(hex, s => s.Contains("Ready", StringComparison.Ordinal) && EndsWithPrompt(s.TrimEnd()) || s.Contains("rror", StringComparison.Ordinal),
-            TimeSpan.FromSeconds(2 + hex.Length * 10.0 / 115200 * 2));
+            TimeSpan.FromSeconds(2 + hex.Length * 10.0 / Baud * 2));
         if (!reply.Contains("Ready", StringComparison.Ordinal))
             throw new InvalidOperationException($"SCM rejected the download: {Visible(reply)}");
         _ = bytesTotal;
@@ -493,7 +546,7 @@ public sealed partial class ScmTarget : IDebugTarget
                 bool trap = await Op(() =>
                 {
                     RestorePlanted(force: true);
-                    if (stopText == "exit") return false;
+                    if (stopText == "exit" || Cpu != CpuModel.Z180) return false;
                     // ITC bit 7: the restart came from an undefined opcode
                     string itc = Command("I F4");
                     var m = Regex.Match(itc, @"\r\n([0-9A-F]{2})\r\n");

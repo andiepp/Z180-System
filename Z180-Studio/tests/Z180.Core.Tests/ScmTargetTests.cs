@@ -71,7 +71,7 @@ public sealed class ScmTargetTests : IDisposable
         for (int i = 0; i < 5; i++) await Within(_target.StepInstructionAsync());
         var r = _target.ReadRegisters();
         Assert.Equal(0x0A, (byte)r.BC);
-        Assert.Equal(1, _session.WithBoard(b => b.Leds));
+        Assert.Equal(1, _session.WithMachine(b => b.Leds));
         ushort atRst = r.PC;
         Assert.Equal(StopReason.Step, await Within(_target.StepOverInstructionAsync()));   // RST 30h: SCM steps over
         Assert.Equal(atRst + 1, _target.ReadRegisters().PC);
@@ -80,7 +80,7 @@ public sealed class ScmTargetTests : IDisposable
         Assert.Equal(StopReason.Breakpoint, await Within(_target.ContinueAsync()));
         Assert.Equal(0x8000, _target.ReadRegisters().PC);
         Assert.Equal(StopReason.Breakpoint, await Within(_target.ContinueAsync()));
-        Assert.Equal(2, _session.WithBoard(b => b.Leds));
+        Assert.Equal(2, _session.WithMachine(b => b.Leds));
         Assert.Equal(0x3A, _target.ReadMemory(0x8000, 1)[0]);
 
         _target.WriteRegisters(_target.ReadRegisters() with { HL = 0x1234, BC = 0xBEEF });

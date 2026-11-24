@@ -1,0 +1,27 @@
+; Z180 Studio example for the aZ80: binary counter on the LEDs of the Digital I/O card
+; (port 00h). While a button of the DIO card is pressed, the LEDs show the buttons instead.
+; Plain Z80 instructions (zmac -z). Started from SCM with  g 8000 ; any key returns to the monitor.
+
+DIO_PORT    .EQU 00h                ; DIO card: LEDs (OUT), buttons (IN, 1 = pressed)
+
+            .ORG 8000h
+start:      in   a,(DIO_PORT)       ; a button pressed?
+            or   a
+            jr   nz,show
+            ld   a,(count)
+            inc  a
+            ld   (count),a
+show:       out  (DIO_PORT),a
+            ld   de,50              ; 100 ms: SCM 1.0 R1 counts for 7.3728 MHz, the aZ80 runs at 3.6864
+            ld   c,0Ah              ; SCM API 0Ah: delay DE ms
+            rst  30h
+            ld   c,03h              ; SCM API 03h: key waiting?
+            rst  30h
+            jr   z,start
+            ld   c,01h              ; read the key
+            rst  30h
+            xor  a
+            out  (DIO_PORT),a
+            ret                     ; back to SCM
+
+count:      .DB  0

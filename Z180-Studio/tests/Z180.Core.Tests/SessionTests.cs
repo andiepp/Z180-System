@@ -77,7 +77,7 @@ public sealed class SessionTests : IDisposable
         for (int i = 0; i < 5; i++) await Within(_session.StepInstructionAsync());       // INC, LD, OUT, LD DE, LD C
         var regs = _session.ReadRegisters();
         Assert.Equal(0x0A, (byte)regs.BC);
-        Assert.Equal(1, _session.WithBoard(b => b.Leds));
+        Assert.Equal(1, _session.WithMachine(b => b.Leds));
         ushort atRst = regs.PC;
         Assert.Equal(StopReason.Step, await Within(_session.StepOverInstructionAsync())); // RST 30h: delay 100 ms
         Assert.Equal(atRst + 1, _session.ReadRegisters().PC);
@@ -88,7 +88,7 @@ public sealed class SessionTests : IDisposable
         Assert.Equal(StopReason.Breakpoint, await Within(_session.ContinueAsync()));
         Assert.Equal(0x8000, _session.ReadRegisters().PC);
         Assert.Equal(StopReason.Breakpoint, await Within(_session.ContinueAsync()));
-        Assert.Equal(2, _session.WithBoard(b => b.Leds));
+        Assert.Equal(2, _session.WithMachine(b => b.Leds));
         _session.ClearBreakpoints();
 
         // registers can be changed while stopped
@@ -103,11 +103,13 @@ public sealed class SessionTests : IDisposable
         var build = await Build(Path.Combine("asm", "counter", "counter.z"));
         await _session.StartAsync(build, stopAtEntry: true);
         var run = _session.ContinueAsync();
-        await Task.Delay(300);
+        // the counter steps every 100 ms board time; under the parallel load of the whole suite the
+        // simulator may run slower than real time, so wait for the second count instead of a fixed time
+        for (int i = 0; i < 100 && _session.WithMachine(b => b.Leds) <= 1; i++) await Task.Delay(50);
         Assert.Equal(TargetState.Running, _session.State);
         _session.Pause();
         Assert.Equal(StopReason.Pause, await Within(run));
-        Assert.True(_session.WithBoard(b => b.Leds) > 1);
+        Assert.True(_session.WithMachine(b => b.Leds) > 1);
     }
 
     [Fact]
