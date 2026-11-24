@@ -122,8 +122,9 @@ public class BuildTests(ITestOutputHelper output)
         Assert.True(r.Success);
         Assert.Equal(0, r.Map.DataLengthAt(0x8000));          // LD A,(nn)
         Assert.Equal(0, r.Map.DataLengthAt(0x8003));          // RET
-        Assert.Equal(1, r.Map.DataLengthAt(r.Map.Symbols["count"]));
-        Assert.Equal(5, r.Map.DataLengthAt(r.Map.Symbols["msg"]));
+        // count, msg and word follow each other: one run of data (labels still start new lines)
+        Assert.Equal(8, r.Map.DataLengthAt(r.Map.Symbols["count"]));
+        Assert.Equal(7, r.Map.DataLengthAt(r.Map.Symbols["msg"]));
         Assert.Equal(2, r.Map.DataLengthAt(r.Map.Symbols["word"]));
         Assert.False(r.Map.IsLineStart(r.Map.Symbols["count"]));   // never a step target
     }
@@ -185,6 +186,8 @@ public class BuildTests(ITestOutputHelper output)
         var seg = r.Image.First(s => s.Data.AsSpan().IndexOf(text) >= 0);
         ushort str = (ushort)(seg.Address + seg.Data.AsSpan().IndexOf(text));
         Assert.True(r.Map.DataLengthAt(str) >= text.Length);
+        Assert.Equal(str, r.Map.Symbols["hello.str_1"]);   // ___str_1 of hello.c
+        Assert.True(r.Map.DataLengthAt(r.Map.Symbols["i_1"]) > 0);   // a library string (puts), from the section bounds
 
         string console = RunUnderScm(r, out var board);
         output.WriteLine(console);

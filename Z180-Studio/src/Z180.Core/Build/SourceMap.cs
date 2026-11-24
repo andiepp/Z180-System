@@ -38,16 +38,25 @@ public sealed class SourceMap
         if (length > 0) _data.Add((address, length));
     }
 
-    /// <summary>Number of data bytes from <paramref name="address"/> to the end of its data block, 0 for code.</summary>
+    /// <summary>
+    /// Number of data bytes from <paramref name="address"/> to the end of its data, 0 for code.
+    /// Adjacent data blocks count as one (a string and its terminator on separate source lines).
+    /// </summary>
     public int DataLengthAt(ushort address)
     {
-        int best = 0;
-        foreach (var (a, len) in _data)
+        int end = address;
+        bool extended = true;
+        while (extended)
         {
-            int offset = (ushort)(address - a);
-            if (offset < len) best = Math.Max(best, len - offset);
+            extended = false;
+            foreach (var (a, len) in _data)
+            {
+                // a block that contains the current end (or starts right at it, once we are in data)
+                bool inside = end >= a && end < a + len;
+                if (inside && a + len > end) { end = a + len; extended = true; }
+            }
         }
-        return best;
+        return Math.Min(end - address, 0x10000 - address);
     }
 
     public void AddSymbol(string name, ushort value) => _symbols[name] = value;

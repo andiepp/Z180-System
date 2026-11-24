@@ -29,6 +29,32 @@ public sealed partial class MainViewModel
     public ObservableCollection<MemoryRow> Memory { get; } = new();
     public ObservableCollection<DisasmLine> Disassembly { get; } = new();
 
+    private string _disassemblyAddressText = "";
+
+    /// <summary>Disassembly from this address or symbol; empty = around PC.</summary>
+    public string DisassemblyAddressText
+    {
+        get => _disassemblyAddressText;
+        set
+        {
+            if (!Set(ref _disassemblyAddressText, value?.Trim() ?? "")) return;
+            if (_disassemblyAddressText.Length > 0 && !TryAddress(_disassemblyAddressText, out _))
+                Status = $"Disassembly: '{_disassemblyAddressText}' is no address or symbol";
+            else
+                Guarded(RefreshDisassembly);
+        }
+    }
+
+    /// <summary>A view refresh that may talk to the board: failures go to the status line.</summary>
+    private void Guarded(Action action)
+    {
+        try { action(); }
+        catch (Exception ex) when (ex is TimeoutException or InvalidOperationException or System.IO.IOException)
+        {
+            Status = ex.Message;
+        }
+    }
+
     public bool RealTime
     {
         get => _realTime;
@@ -94,6 +120,7 @@ public sealed partial class MainViewModel
     public RelayCommand ToggleFlagCommand { get; private set; } = null!;
     public RelayCommand WriteMemoryRowCommand { get; private set; } = null!;
     public RelayCommand MemoryAtCommand { get; private set; } = null!;
+    public RelayCommand DisassemblyAtCommand { get; private set; } = null!;
     public RelayCommand SetPioInputCommand { get; private set; } = null!;
     public RelayCommand PioStrobeCommand { get; private set; } = null!;
     public RelayCommand GoToMessageCommand { get; private set; } = null!;
@@ -127,6 +154,12 @@ public sealed partial class MainViewModel
         ToggleFlagCommand = new RelayCommand(p => { if (p is FlagItem f) { f.On = !f.On; ApplyRegisters(); } }, _ => IsStopped);
         WriteMemoryRowCommand = new RelayCommand(p => { if (p is MemoryRow r) WriteMemoryRow(r); });
         MemoryAtCommand = new RelayCommand(p => { if (p is string s) MemoryAddressText = s; });
+        DisassemblyAtCommand = new RelayCommand(p =>
+        {
+            string s = p as string ?? "";
+            if (s.Trim() == DisassemblyAddressText) Guarded(RefreshDisassembly);   // Enter again: refresh
+            else DisassemblyAddressText = s;
+        });
         SetPioInputCommand = new RelayCommand(p => { if (p is PioPortView port) ApplyPioInputs(port); });
         PioStrobeCommand = new RelayCommand(p => { if (p is PioPortView port) Simulator.WithBoard(b => b.Pio.Strobe(port == Io.PioA ? 0 : 1)); });
         GoToMessageCommand = new RelayCommand(p => { if (p is BuildMessage m) GoTo(m); });
@@ -254,6 +287,17 @@ public sealed partial class MainViewModel
 
     private void OnBreakpointToggled(SourceDocument doc, int line, bool on)
     {
+        // a program runs on the real board: SCM is busy executing it, so the IDE cannot plant a new
+        // breakpoint (RST 28) now
+        if (on && UseBoard && Target is ScmTarget { ProgramRunning: true })
+        {
+            // removing still works (a planted breakpoint that is no longer wanted is skipped);
+            // adding would only take effect at the next start, so it is refused
+            doc.SetBreakpoint(line, false);
+            Status = "The program runs on the board: breakpoints can be added while it is stopped or before F5 (Shift+F5 resets the board)";
+            WriteLog(Status);
+            return;
+        }
         var map = UsableMap();
         if (map == null) return;
         if (on)
@@ -306,7 +350,7 @@ public sealed partial class MainViewModel
         foreach (var d in Documents) d.ClearBreakpoints();
         _settings.Breakpoints.Clear();
         Target.ClearBreakpoints();
-        RefreshDisassembly();
+        if (IsStopped) RefreshDisassembly();
     }
 
     // ---- state --------------------------------------------------------------------------------
@@ -463,7 +507,9 @@ public sealed partial class MainViewModel
         ushort pc = regs.PC;
         // start some instructions before PC: at the nearest symbol within 32 bytes, else at a line start within 12
         ushort start = pc;
-        if (map != null)
+        if (DisassemblyAddressText.Length > 0 && TryAddress(DisassemblyAddressText, out ushort chosen))
+            start = chosen;
+        else if (map != null)
         {
             var symbols = map.Symbols.Where(kv => !SourceMap.IsCompilerLabel(kv.Key)).Select(kv => kv.Value).ToHashSet();
             int? symbolStart = null, lineStart = null;

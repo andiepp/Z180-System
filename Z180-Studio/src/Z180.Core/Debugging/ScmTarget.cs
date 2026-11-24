@@ -38,6 +38,12 @@ public sealed partial class ScmTarget : IDebugTarget
 
     public string Name { get; }
     public TargetState State { get; private set; } = TargetState.Running;
+
+    /// <summary>
+    /// A program started with G is executing (until a breakpoint, its return or a reset): SCM is
+    /// busy, so memory cannot be read or patched now.
+    /// </summary>
+    public bool ProgramRunning => State == TargetState.Running && _stopWaiter != null;
     public StopReason LastStop { get; private set; } = StopReason.Reset;
 
     /// <summary>Line map of the loaded program (for step out).</summary>

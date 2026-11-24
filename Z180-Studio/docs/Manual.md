@@ -107,7 +107,7 @@ it to `%LocalAppData%\Programs\Z180 Studio` and puts the shortcut "Z180 Studio" 
 | Memory | 128 bytes from an address or symbol; edit the hex and press Enter to write |
 | Console | SCM's console (serial A, or serial B over WiFi): type commands, paste HEX files |
 | Output, Problems | build output and messages; double-click a problem to go to its line |
-| Disassembly | the code around PC with symbols, bytes, instructions, source lines and breakpoints; data of the program (`.DB`, `.DW`, C strings and variables) as `DB` lines, strings in quotes |
+| Disassembly | the code around PC with symbols, bytes, instructions, source lines and breakpoints; data of the program (`.DB`, `.DW`, C strings and variables) as `DB` lines, strings in quotes; "From" shows any address or symbol (C strings are `file.str_N`, e.g. `hello.str_1`), the PC button returns to PC |
 | Status bar | messages, board time of the simulator, keys |
 
 ## 4. Writing programs
@@ -268,6 +268,11 @@ Z180 Studio drives SCM through its console:
 The protocol traffic is not shown in the console. Measured: a step takes about 90 ms, a line step about
 95 ms, a 2 KB download and verify about 1.8 s. A running program cannot be paused (the SC126 has no NMI
 source): it stops at a breakpoint, or reset it.
+
+While a program runs on the board, SCM is busy executing it and Z180 Studio cannot write a new
+breakpoint into memory: adding one is refused with a message (set it while the program is stopped, or
+before F5). Removing a breakpoint works at any time - when the program reaches it, Z180 Studio continues
+silently. In the simulator, breakpoints can be added while the program runs.
 
 ### 7.3 WiFi
 
@@ -736,4 +741,5 @@ RGB565).
 | a step "did not reach a new line" | an endless loop or waiting for input: use instruction steps or a breakpoint |
 | TRAP | an undefined opcode (undocumented Z80 instruction, or code overwritten): look at the stacked PC |
 | graphics appear as strange characters in a terminal | expected: frames are binary; Z180 Studio's console removes them |
-| the board cannot be paused | no NMI on the SC126: set a breakpoint or reset |
+| the board cannot be paused | no NMI on the SC126: set breakpoints before F5 (or while stopped), or reset |
+| "The program runs on the board: breakpoints can be added while it is stopped" | see 7.2: reset (Shift+F5) or wait for a stop, then set it |

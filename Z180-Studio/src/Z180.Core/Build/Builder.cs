@@ -226,6 +226,26 @@ public sealed partial class Builder(ToolchainSettings settings)
         var map = new SourceMap();
         foreach (var s in symbols.Where(s => s.IsAddress && !s.Name.StartsWith("__", StringComparison.Ordinal)))
             map.AddSymbol(s.Name.StartsWith('_') && s.Scope == "public" ? s.Name[1..] : s.Name, s.Value);
+        // every section that is not code (rodata_*, data_*, bss_*, also of the libraries) is data for the
+        // disassembly: the map gives __<section>_head/_tail
+        static bool Bound(MapSymbol s, string suffix) =>
+            s.Name.Length > 2 + suffix.Length && s.Name.StartsWith("__", StringComparison.Ordinal) && s.Name.EndsWith(suffix, StringComparison.Ordinal);
+        var heads = new Dictionary<string, ushort>();
+        foreach (var s in symbols.Where(s => Bound(s, "_head"))) heads.TryAdd(s.Name[2..^5], s.Value);
+        foreach (var s in symbols.Where(s => Bound(s, "_tail")))
+        {
+            string section = s.Name[2..^5];
+            if (section.StartsWith("code", StringComparison.Ordinal) || section.StartsWith("smc", StringComparison.Ordinal)) continue;
+            if (section.Any(char.IsUpper)) continue;   // aggregates such as __BSS_head span other sections
+            if (heads.TryGetValue(section, out ushort head) && s.Value > head && head >= 0x8000)
+                map.AddData((ushort)head, s.Value - head);
+        }
+        // string constants: ___str_1 is local to each C file -> "hello.str_1" (disassembly label, Go to)
+        foreach (var s in symbols.Where(s => s.IsAddress && s.Module.EndsWith("_c", StringComparison.Ordinal)))
+        {
+            var m = System.Text.RegularExpressions.Regex.Match(s.Name, @"^___str_(\d+)$");
+            if (m.Success) map.AddSymbol($"{s.Module[..^2]}.str_{m.Groups[1].Value}", s.Value);
+        }
         foreach (var (src, lis) in listings)
         {
             if (SourceMap.SameFile(src, runtimeCopy) || extraRuntime.Any(r => SourceMap.SameFile(src, r))) continue;

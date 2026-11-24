@@ -72,12 +72,20 @@ public sealed partial class MainViewModel
         if (target is ScmTarget scm) scm.Log -= OnTargetLog;
     }
 
-    private void OnTargetState(TargetState state, StopReason reason) => _ui.BeginInvoke(() =>
+    private void OnTargetState(TargetState state, StopReason reason)
+    {
+        // decided when the event is raised: a simulator event still queued after switching to the
+        // board must not count as an answer of the board
+        bool fromBoard = _board != null && ReferenceEquals(Target, _board);
+        _ui.BeginInvoke(() => OnTargetStateOnUi(state, reason, fromBoard));
+    }
+
+    private void OnTargetStateOnUi(TargetState state, StopReason reason, bool fromBoard)
     {
         // every state change of the board target comes from an SCM answer (banner, prompt, Trap, step)
-        if (_useBoard && reason != StopReason.Timeout) SetConnection(true);
+        if (fromBoard && reason != StopReason.Timeout) SetConnection(true);
         OnTargetStateChanged(state, reason);
-    });
+    }
 
     /// <summary>Toolbar text: refreshed by every board operation, not only the probe when connecting.</summary>
     private void SetConnection(bool answers)

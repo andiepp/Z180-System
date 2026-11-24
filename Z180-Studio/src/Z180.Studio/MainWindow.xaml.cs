@@ -100,7 +100,9 @@ public partial class MainWindow : Window
                 case "--bp": _vm.ActiveDocument?.ToggleBreakpoint(int.Parse(Next(), CultureInfo.InvariantCulture)); break;
                 case "--build": await _vm.BuildAsync(); break;
                 case "--port": _vm.BoardPort = Next(); break;   // COM30 or z180.local
-                case "--board": await _vm.ConnectBoardAsync(); break;                case "--start": _vm.StartCommand.Execute(null); break;
+                case "--board": await _vm.ConnectBoardAsync(); break;
+                case "--dis": _vm.DisassemblyAddressText = Next(); break;   // disassembly from an address or symbol
+                case "--start": _vm.StartCommand.Execute(null); break;
                 case "--entry": _vm.StartAtEntryCommand.Execute(null); break;
                 case "--continue": _vm.StartCommand.Execute(null); break;
                 case "--step":

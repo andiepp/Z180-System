@@ -86,6 +86,17 @@ public sealed class ScmTargetTests : IDisposable
         _target.WriteRegisters(_target.ReadRegisters() with { HL = 0x1234, BC = 0xBEEF });
         Assert.Equal(0x1234, _target.ReadRegisters().HL);
         Assert.Equal(0xBEEF, _target.ReadRegisters().BC);
+
+        // ProgramRunning: false while stopped, true while the program runs (the IDE then refuses new
+        // breakpoints), false again after a reset
+        Assert.False(_target.ProgramRunning);
+        _target.ClearBreakpoints();
+        var run = _target.ContinueAsync();
+        for (int i = 0; i < 100 && !_target.ProgramRunning; i++) await Task.Delay(20);
+        Assert.True(_target.ProgramRunning);
+        await _target.ResetAsync();
+        Assert.False(_target.ProgramRunning);
+        Assert.Equal(StopReason.Reset, await Within(run));
         _output.WriteLine(Console);
     }
 

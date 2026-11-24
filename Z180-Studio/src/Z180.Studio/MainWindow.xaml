@@ -483,6 +483,19 @@
                              MouseDoubleClick="Problems_DoubleClick" FontFamily="{StaticResource Mono}" FontSize="12"/>
                 </TabItem>
                 <TabItem Header="Disassembly" x:Name="DisassemblyTab">
+                    <DockPanel>
+                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="6,4,6,4">
+                        <TextBlock Text="From" Style="{StaticResource FieldLabel}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <TextBox x:Name="DisasmAddress" Text="{Binding DisassemblyAddressText, UpdateSourceTrigger=LostFocus}" Width="160"
+                                 FontFamily="{StaticResource Mono}" ToolTip="Address (hex) or symbol, e.g. 87AB or ___str_1 - Enter shows it; empty = around PC">
+                            <TextBox.InputBindings>
+                                <KeyBinding Key="Enter" Command="{Binding DisassemblyAtCommand}"
+                                            CommandParameter="{Binding Text, RelativeSource={RelativeSource AncestorType=TextBox}}"/>
+                            </TextBox.InputBindings>
+                        </TextBox>
+                        <Button Style="{StaticResource ToolButton}" Content="PC" Margin="6,0,0,0" Padding="10,2"
+                                Command="{Binding DisassemblyAtCommand}" CommandParameter="" ToolTip="Back to the code around PC"/>
+                    </StackPanel>
                     <ListBox ItemsSource="{Binding Disassembly}" Background="{StaticResource PanelBackground}" BorderThickness="0"
                              FontFamily="{StaticResource Mono}" FontSize="12" HorizontalContentAlignment="Stretch">
                         <ListBox.ItemContainerStyle>
@@ -526,6 +539,7 @@
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>
+                    </DockPanel>
                 </TabItem>
             </TabControl>
         </Border>
