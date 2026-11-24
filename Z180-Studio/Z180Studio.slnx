@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Z180.Core/Z180.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Z180.Core.Tests/Z180.Core.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,15 @@
+# build output
+bin/
+obj/
+.vs/
+.pio/
+*.user
+dist/
+build/
+TestResults/
+
+# third-party toolchains and installers (copied to I:\Z180-Toolchain)
+History/Z88DK/
+History/C_Compiler_SDCC/*.exe
+History/SC126_Z180_Motherboard/ZASMO/ZASMO_Application/SDCC/SDCC/
+History/SC126_Z180_Motherboard/ZASMO/ZASMO_Application/SDCC/*.exe
