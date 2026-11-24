@@ -5,7 +5,8 @@ obj/
 .pio/
 *.user
 dist/
-build/
+/Z180-Studio/build/
+/Z180-Studio/examples/**/build/
 TestResults/
 
 # third-party toolchains and installers (copied to I:\Z180-Toolchain)

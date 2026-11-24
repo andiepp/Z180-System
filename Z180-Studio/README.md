@@ -11,7 +11,7 @@ Successor of ZASMO (History\SC126_Z180_Motherboard\ZASMO). Design and steps: [do
 |---|---|---|
 | S1 | Z180 CPU core + tests | done: ZEXDOC/ZEXALL pass (Z80 model), Z180 instructions, TRAP, timing, interrupts unit-tested |
 | S2 | SC126 system model, boots SCM | done: SCM S6 1.3.1 boots, `help`/`devices` identical to the board, hex download + `g 8000` LED demo at 209.9 ms period; runs 4x real time |
-| S3 | Build pipeline zmac + z88dk | open |
+| S3 | Build pipeline zmac + z88dk | done: all 13 ZASMO demos assemble (byte-identical to their old listings), C programs build and run under SCM in the simulator, address <-> line maps for asm and C |
 | S4 | WPF window, simulator debugging | open |
 | S5 | Board link COM30 | open |
 | S6 | Graphics display | open |
@@ -22,9 +22,25 @@ Successor of ZASMO (History\SC126_Z180_Motherboard\ZASMO). Design and steps: [do
 
 ```
 dotnet build Z180Studio.slnx
-dotnet test tests/Z180.Core.Tests --filter "Category!=Long"          # unit tests, < 1 s
+dotnet test tests/Z180.Core.Tests --filter "Category!=Long"          # unit + toolchain tests, ~10 s
 dotnet test tests/Z180.Core.Tests -c Release --filter "Category=Long" # ZEXDOC + ZEXALL, ~4 min
 ```
+
+## Build pipeline (Z180.Core.Build)
+
+Toolchains in `I:\Z180-Toolchain` (zmac 18oct2022, z88dk 2.3), set in `ToolchainSettings`.
+
+- **Assembler** (`.z`, `.asm`, ...): `zmac --z180`; the line map comes from zmac's `.bds` debug file
+  (follows `include`), errors from `file(line) : message`.
+- **C** (`.c`): `zcc +z80 -clib=classic -compiler=sdcc`, `CRT_ORG_CODE` = 8000h, `CRT_MODEL=0` (code,
+  data and BSS in one RAM image), `CRT_ON_EXIT=0x10002` (main returns to the SCM prompt), plus the
+  runtime `lib/scm` (`scm.h`, `scm_runtime.asm`: printf/getchar on the SCM console, `scm_delay`,
+  `LEDS`/`PIO_*`/`CTC_*` ports, `z180_in/out` for the internal registers). The line map comes from
+  the SDCC listing (`;file.c:N:` markers) relocated with the linker map.
+  C code is plain Z80: z88dk's classic library is only built for the Z80 and its Z180 classic
+  startup is missing in 2.3; Z180 instructions can be used in `.asm` modules or the SCM runtime.
+- z88dk's preprocessor drops backslashes, so paths are passed with `/`; the `.lis` listings are moved
+  from the source folder into `build/`.
 
 ## Simulator model (Z180.Core.Machine)
 
@@ -35,6 +51,7 @@ dotnet test tests/Z180.Core.Tests -c Release --filter "Category=Long" # ZEXDOC +
 - `Sc126Board`: two 512 KB flash images (U1 SCM / U2 RomWBW, jumper P3), 512 KB RAM, LEDs 0Dh, RTC/SPI
   latch 0Ch (stub), SC717 PIO 68h, SC718 CTC 88h (clocked at phi), Z80 daisy chain on INT0 (CTC before PIO).
   Empty ports return the last data-bus byte (SCM's floating-bus test depends on it). Flash writes ignored.
+- Register read-back after SCM boot is identical to the board (snapshot read with `I` on 2026-11-24).
 - `roms/`: the SCM ROM image of the board (Stephen C Cousins, free for non-commercial use, see SCM-Copyright.txt).
 
 ## Third-party test programs

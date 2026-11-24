@@ -1,0 +1,23 @@
+; Z180 Studio example: binary counter on the SC126 LEDs (zmac, Z180 instructions allowed)
+; Started from SCM with  g 8000 ; any key returns to the monitor.
+
+LED_PORT    .EQU 0x0D
+
+            .ORG 8000h
+start:      ld   a,(count)
+            inc  a
+            ld   (count),a
+            out  (LED_PORT),a
+            ld   de,100             ; 100 ms
+            ld   c,0Ah              ; SCM API 0Ah: delay DE ms
+            rst  30h
+            ld   c,03h              ; SCM API 03h: key waiting?
+            rst  30h
+            jr   z,start
+            ld   c,01h              ; read the key
+            rst  30h
+            xor  a
+            out  (LED_PORT),a
+            ret                     ; back to SCM
+
+count:      .DB  0

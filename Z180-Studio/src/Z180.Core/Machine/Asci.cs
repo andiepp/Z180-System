@@ -25,6 +25,9 @@ public sealed class Asci
     public int Channel { get; }
 
     public byte Cntla, Cntlb, Asext, StatEnables;
+
+    /// <summary>CNTLB as read: on channel 0 bit 5 is the /CTS0 pin (high on the SC126) instead of PS.</summary>
+    public byte CntlbRead => Channel == 0 ? (byte)((Cntlb & ~0x20) | 0x20) : Cntlb;
     public ushort Astc;
     public bool Overrun;
 
@@ -42,7 +45,7 @@ public sealed class Asci
         Cntla = (byte)(Channel == 0 ? 0x10 : 0x00);
         Cntlb = 0x07;
         Asext = 0;
-        Astc = 0;
+        Astc = 0xFFFF;
         StatEnables = 0;
         Overrun = false;
         _tdrFull = false;
@@ -107,7 +110,7 @@ public sealed class Asci
     {
         // writing 0 to EFR (bit 3) clears the error flags
         if ((v & 0x08) == 0) Overrun = false;
-        Cntla = (byte)(v | 0x08);
+        Cntla = (byte)(v & ~0x08);   // bit 3 reads MPBR (last multiprocessor bit received) = 0
     }
 
     public void WriteTdr(byte v)

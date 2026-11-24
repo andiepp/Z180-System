@@ -74,6 +74,28 @@ public class ScmBootTests(ITestOutputHelper output)
         Assert.Contains("Configuration S6 20221016, Monitor 1.3.1, SCZ180 BIOS 1.3.1", help);
     }
 
+    /// <summary>
+    /// Z180 registers read with SCM's I command on the real board after power-up (2026-11-24);
+    /// registers with read side effects (RDR, TCR, TMDR) are left out.
+    /// </summary>
+    [Fact]
+    public void Z180_registers_read_back_like_the_board()
+    {
+        const string board = "c0=64 c1=64 c2=A0 c3=80 c4=02 c5=02 d2=60 d3=60 da=FF db=FF dc=FF dd=FF de=3F df=80 " +
+                             "f2=30 f3=00 f4=39 f6=3C f8=80 f9=00 fa=80 fe=5F ff=DF";
+        var m = new Machine();
+        m.Boot();
+        var sim = new List<string>();
+        foreach (string pair in board.Split(' '))
+        {
+            string reg = pair[..2];
+            string reply = m.Command("i " + reg);
+            sim.Add($"{reg}={reply.Split("\r\n")[1]}");
+        }
+        output.WriteLine(string.Join(' ', sim));
+        Assert.Equal(board, string.Join(' ', sim));
+    }
+
     [Fact]
     public void Devices_detects_asci_ctc_and_leds_like_the_board()
     {

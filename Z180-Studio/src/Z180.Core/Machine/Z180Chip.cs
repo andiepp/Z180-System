@@ -73,7 +73,7 @@ public sealed class Z180Chip : IZ180Bus
         Icr = 0x00;
         Cbar = 0xF0; Cbr = 0; Bbr = 0;
         Dcntl = 0xF0;
-        Ccr = 0x00; Cmr = 0x7F;
+        Ccr = 0x00; Cmr = 0x00;
         Omcr = 0xFF;
         Rcr = 0xC0;
         Cntr = 0x07; Trdr = 0;
@@ -171,8 +171,8 @@ public sealed class Z180Chip : IZ180Bus
         {
             case 0x00: return Asci0.Cntla;
             case 0x01: return Asci1.Cntla;
-            case 0x02: return Asci0.Cntlb;
-            case 0x03: return Asci1.Cntlb;
+            case 0x02: return Asci0.CntlbRead;
+            case 0x03: return Asci1.CntlbRead;
             case 0x04: return Asci0.Stat;
             case 0x05: return Asci1.Stat;
             case 0x06: case 0x07: return 0xFF;   // TDR write only
@@ -196,17 +196,17 @@ public sealed class Z180Chip : IZ180Bus
             case 0x1B: return (byte)(Asci0.Astc >> 8);
             case 0x1C: return (byte)Asci1.Astc;
             case 0x1D: return (byte)(Asci1.Astc >> 8);
-            case 0x1E: return Cmr;
+            case 0x1E: return (byte)((Cmr & 0xC0) | 0x3F);
             case 0x1F: return Ccr;
             case >= 0x20 and <= 0x31: return _dma[reg - 0x20];
             case 0x32: return Dcntl;
             case 0x33: return Cpu.IL;
             case 0x34: return (byte)(Cpu.Itc | 0x38);
-            case 0x36: return Rcr;
+            case 0x36: return (byte)(Rcr | 0x3C);
             case 0x38: return Cbr;
             case 0x39: return Bbr;
             case 0x3A: return Cbar;
-            case 0x3E: return Omcr;
+            case 0x3E: return (byte)((Omcr & 0xA0) | 0x5F);
             case 0x3F: return (byte)(Icr | 0x1F);
             default: return 0xFF;
         }
@@ -241,7 +241,7 @@ public sealed class Z180Chip : IZ180Bus
             case 0x1B: Asci0.Astc = (ushort)(v << 8 | (Asci0.Astc & 0xFF)); break;
             case 0x1C: Asci1.Astc = (ushort)((Asci1.Astc & 0xFF00) | v); break;
             case 0x1D: Asci1.Astc = (ushort)(v << 8 | (Asci1.Astc & 0xFF)); break;
-            case 0x1E: Cmr = (byte)(v | 0x7F); break;
+            case 0x1E: Cmr = (byte)(v & 0xC0); break;
             case 0x1F: Ccr = v; break;
             case >= 0x20 and <= 0x31: _dma[reg - 0x20] = v; break;
             case 0x32: Dcntl = v; break;
