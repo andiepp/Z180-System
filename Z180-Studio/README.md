@@ -14,7 +14,7 @@ Successor of ZASMO (History\SC126_Z180_Motherboard\ZASMO). Design and steps: [do
 | S3 | Build pipeline zmac + z88dk | done: all 13 ZASMO demos assemble (byte-identical to their old listings), C programs build and run under SCM in the simulator, address <-> line maps for asm and C |
 | S4 | WPF window, simulator debugging | done: editor (AvalonEdit), build, run, breakpoints on source lines, line and instruction steps, registers/flags/memory editable, disassembly, LEDs/PIO/CTC with virtual PIO inputs, SCM console; verified with scripted runs |
 | S5 | Board link COM30 | open |
-| S6 | Graphics display | open |
+| S6 | Graphics display | done: frame protocol, gfx.h/gfx.c and gfx.inc, Display card fed by the console (simulator and board) and the simulator's serial B; board picture pixel-identical to the simulator; CYD firmware 2.0 written and compiled (flashing with S7) |
 | S7 | WiFi bridge | open |
 | S8 | Manual, help, installer | open |
 
@@ -81,6 +81,35 @@ The board target talks to SCM S6 1.3.1 on serial A (COM30, 115200):
 **Measured on the board:** the Z8S180 never changes F bits 5 and 3 in instructions (only POP AF and
 EX AF,AF' load them), unlike the Z80. The Z180 model does the same; a 150-instruction trace through the
 C startup and printf is now identical on board and simulator.
+
+## Graphics (Z180.Core.Graphics, lib/scm/gfx.*)
+
+![Graphics example on the board](docs/images/main-window-graphics.png)
+
+Programs draw on a 320 x 240 RGB565 screen by sending frames on a serial device:
+
+    08h  LEN  CMD  parameters...       LEN = 1 + parameter bytes, 16-bit values little endian
+
+| CMD | Name | Parameters |
+|---|---|---|
+| 01h | SHIP | x (1 byte) - 2024 demo: ship at x, y = 200 |
+| 10h | CLEAR | colour |
+| 11h | PIXEL | x y colour |
+| 12h | LINE | x0 y0 x1 y1 colour |
+| 13h / 14h | RECT / FILLRECT | x y w h colour |
+| 15h / 16h | CIRCLE / FILLCIRCLE | x y r colour |
+| 17h / 18h | TRIANGLE / FILLTRIANGLE | x0 y0 x1 y1 x2 y2 colour |
+| 19h | TEXT | x y fg bg size(1) chars... (5x7 font in a 6x8 cell; fg = bg: transparent) |
+| 1Ah | BITMAP | x y w(1) h(1) fg bg rows... (1 bit per pixel, MSB left, rows padded) |
+
+- 08h is also Backspace: a frame is only accepted when LEN fits the command (SCM's `08 20 08` stays text);
+  an unfinished frame start becomes text after 150 ms of silence.
+- Device 1 = console (serial A): Z180 Studio's Display card, in the simulator and on the board.
+  Device 2 = serial B: the WiFi bridge / CYD; in the simulator also shown in the Display card.
+- C: `#include "gfx.h"` (Z180 Studio adds gfx.c to the build); assembler: `include gfx.inc` (zmac finds
+  it in lib/scm). Examples: examples/c/graphics, examples/asm/graphics.
+- `firmware/Z180Display`: CYD (ESP32-2432S028R) firmware 2.0 with the same frames (TFT_eSPI with the
+  CYD setup in History/.../Display/libraries); input serial 35/22 and USB. Not flashed yet (S7).
 
 ## Simulator model (Z180.Core.Machine)
 

@@ -39,6 +39,7 @@ public partial class MainWindow : Window
         var files = args.TakeWhile(a => !a.StartsWith("--", StringComparison.Ordinal)).Where(File.Exists).ToArray();
         _scripted = args.Any(a => a.StartsWith("--", StringComparison.Ordinal));
         if (_scripted) ShowActivated = false;   // a scripted check must not take the keyboard focus
+        App.Scripted = _scripted;
         Loaded += async (_, _) =>
         {
             await _vm.StartupAsync(files);
@@ -153,6 +154,23 @@ public partial class MainWindow : Window
     private void Exit_Click(object sender, RoutedEventArgs e) => Close();
 
     private void Ports_DropDownOpened(object? sender, EventArgs e) => _vm.RefreshPorts();
+
+    private void EnlargeDisplay_Click(object sender, RoutedEventArgs e)
+    {
+        var image = new Image { Source = _vm.DisplayBitmap, Stretch = Stretch.Uniform };
+        RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.NearestNeighbor);
+        var w = new Window
+        {
+            Title = "Z180 Studio - Display",
+            Content = new Border { Background = Brushes.Black, Child = image },
+            Width = 2 * 320 + 16,
+            Height = 2 * 240 + 39,
+            Owner = this,
+            ShowInTaskbar = false,
+            ThemeMode = ThemeMode.Dark,
+        };
+        w.Show();
+    }
 
     private void OutputBox_TextChanged(object sender, TextChangedEventArgs e) => OutputBox.ScrollToEnd();
 

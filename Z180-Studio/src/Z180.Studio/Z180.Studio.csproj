@@ -25,7 +25,7 @@
 
   <ItemGroup>
     <None Include="..\..\roms\*.*" Link="roms\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="..\..\lib\scm\scm.h;..\..\lib\scm\scm_runtime.asm" Link="lib\scm\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\lib\scm\*.h;..\..\lib\scm\*.c;..\..\lib\scm\*.asm;..\..\lib\scm\*.inc" Link="lib\scm\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\examples\**\*.c;..\..\examples\**\*.z;..\..\examples\**\*.h" Link="examples\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

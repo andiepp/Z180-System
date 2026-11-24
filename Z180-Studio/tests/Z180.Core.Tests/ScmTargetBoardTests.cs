@@ -219,6 +219,30 @@ public sealed class ScmTargetBoardTests : IDisposable
         await _target.ResetAsync();
     }
 
+    /// <summary>The graphics example on the board: the picture from its console equals the simulator's.</summary>
+    [Fact]
+    public async Task Graphics_from_the_board_equal_the_simulator()
+    {
+        var build = await ScmTargetTests.Build(Path.Combine("c", "graphics", "graphics.c"));
+        var (simDisplay, _) = GraphicsTests.RunOnSimulator(build);
+
+        var display = new Graphics.GfxDisplay();
+        var decoder = new Graphics.GfxDecoder();
+        decoder.Frame += f => display.Execute(f);
+        var text = new StringBuilder();
+        _target.ConsoleOutput += b => { lock (decoder) text.Append(Encoding.Latin1.GetString(decoder.Feed(b))); };
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        await _target.StartAsync(build, stopAtEntry: false);
+        _output.WriteLine($"ran in {sw.Elapsed.TotalSeconds:F1} s: {display.FramesExecuted} frames (simulator {simDisplay.FramesExecuted})");
+        Assert.Equal(StopReason.Exited, _target.LastStop);
+        Assert.Contains("Drawing on the display...\r\nDone.", text.ToString());
+        Assert.Equal(simDisplay.FramesExecuted, display.FramesExecuted);
+        int diffs = 0;
+        for (int i = 0; i < display.Pixels.Length; i++) if (display.Pixels[i] != simDisplay.Pixels[i]) diffs++;
+        GraphicsTests.SaveScreenshot(display, "graphics-board.ppm");
+        Assert.Equal(0, diffs);
+    }
+
     [Fact]
     public async Task Undefined_opcode_is_reported_as_trap()
     {

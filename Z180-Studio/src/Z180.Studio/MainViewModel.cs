@@ -36,6 +36,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _boardPort = settings.BoardPort;
         RefreshPorts();
         InitDebugViews();
+        InitDisplay();
         CreateCommands();
     }
 

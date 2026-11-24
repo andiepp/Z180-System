@@ -311,6 +311,28 @@
                         </StackPanel>
                     </Border>
 
+                    <!-- graphics display -->
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <DockPanel>
+                                <TextBlock Text="Display 320 x 240" Style="{StaticResource CardTitle}"/>
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                    <TextBlock Text="{Binding DisplayInfo}" Foreground="{StaticResource TextDim}" FontSize="11" VerticalAlignment="Center" Margin="0,0,6,6"/>
+                                    <Button Style="{StaticResource ToolButton}" MinHeight="22" MinWidth="24" Padding="3" Command="{Binding SaveDisplayCommand}" ToolTip="Save as PNG">
+                                        <TextBlock Style="{StaticResource Glyph}" FontSize="12" Text="&#xE74E;"/></Button>
+                                    <Button Style="{StaticResource ToolButton}" MinHeight="22" MinWidth="24" Padding="3" Command="{Binding ClearDisplayCommand}" ToolTip="Clear">
+                                        <TextBlock Style="{StaticResource Glyph}" FontSize="12" Text="&#xE894;"/></Button>
+                                    <Button Style="{StaticResource ToolButton}" MinHeight="22" MinWidth="24" Padding="3" Click="EnlargeDisplay_Click" ToolTip="Open in a larger window">
+                                        <TextBlock Style="{StaticResource Glyph}" FontSize="12" Text="&#xE740;"/></Button>
+                                </StackPanel>
+                            </DockPanel>
+                            <Border BorderBrush="{StaticResource CardBorder}" BorderThickness="1" Background="Black">
+                                <Image Source="{Binding DisplayBitmap}" Stretch="Uniform" RenderOptions.BitmapScalingMode="NearestNeighbor"
+                                       ToolTip="Graphics frames (08h LEN CMD ...) from the console and the simulator's serial B"/>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+
                     <!-- I/O -->
                     <Border Style="{StaticResource Card}" Visibility="{Binding UseBoard, Converter={StaticResource Visible}}">
                         <StackPanel>

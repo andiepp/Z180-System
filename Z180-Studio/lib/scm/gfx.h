@@ -1,0 +1,54 @@
+/*
+ * Z180 Studio - graphics on a 320 x 240 display for programs on the SC126.
+ *
+ * The functions send graphics frames (08h LEN CMD parameters) to a serial device:
+ *   GFX_CONSOLE   serial A: Z180 Studio shows them in its Display card (simulator and board)
+ *   GFX_SERIAL_B  serial B: the ESP32-C3 WiFi bridge forwards them to the CYD display
+ * Colours are RGB565 as on the CYD (TFT_eSPI). Text uses the 5x7 font in a 6x8 cell
+ * (size 1..), fg == bg draws transparent text.
+ *
+ * Using it: #include "gfx.h" - Z180 Studio then adds gfx.c to the build.
+ */
+#ifndef GFX_H
+#define GFX_H
+
+#include <stdint.h>
+
+#define GFX_CONSOLE   1
+#define GFX_SERIAL_B  2
+
+#define GFX_WIDTH   320
+#define GFX_HEIGHT  240
+
+#define GFX_RGB(r, g, b) ((uint16_t)((((r) & 0xF8) << 8) | (((g) & 0xFC) << 3) | ((b) >> 3)))
+
+#define GFX_BLACK     0x0000
+#define GFX_WHITE     0xFFFF
+#define GFX_RED       0xF800
+#define GFX_GREEN     0x07E0
+#define GFX_BLUE      0x001F
+#define GFX_YELLOW    0xFFE0
+#define GFX_CYAN      0x07FF
+#define GFX_MAGENTA   0xF81F
+#define GFX_ORANGE    0xFD20
+#define GFX_GREY      0x8410
+#define GFX_DARKGREY  0x39E7
+#define GFX_NAVY      0x000F
+
+/* Selects the output device (default GFX_CONSOLE). */
+void gfx_device(uint8_t device);
+
+void gfx_clear(uint16_t color);
+void gfx_pixel(int16_t x, int16_t y, uint16_t color);
+void gfx_line(int16_t x0, int16_t y0, int16_t x1, int16_t y1, uint16_t color);
+void gfx_rect(int16_t x, int16_t y, int16_t w, int16_t h, uint16_t color);
+void gfx_fill_rect(int16_t x, int16_t y, int16_t w, int16_t h, uint16_t color);
+void gfx_circle(int16_t x, int16_t y, int16_t r, uint16_t color);
+void gfx_fill_circle(int16_t x, int16_t y, int16_t r, uint16_t color);
+void gfx_triangle(int16_t x0, int16_t y0, int16_t x1, int16_t y1, int16_t x2, int16_t y2, uint16_t color);
+void gfx_fill_triangle(int16_t x0, int16_t y0, int16_t x1, int16_t y1, int16_t x2, int16_t y2, uint16_t color);
+void gfx_text(int16_t x, int16_t y, const char *text, uint16_t fg, uint16_t bg, uint8_t size);
+/* 1 bit per pixel, MSB = left pixel, each row padded to whole bytes; w * h / 8 <= 244 bytes */
+void gfx_bitmap(int16_t x, int16_t y, uint8_t w, uint8_t h, const uint8_t *bits, uint16_t fg, uint16_t bg);
+
+#endif

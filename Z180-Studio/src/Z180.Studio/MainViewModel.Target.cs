@@ -60,7 +60,6 @@ public sealed partial class MainViewModel
         if (target is ScmTarget scm) scm.Log -= OnTargetLog;
     }
 
-    private void OnTargetConsole(byte[] data) => _ui.BeginInvoke(() => ConsoleOutput?.Invoke(data));
     private void OnTargetState(TargetState state, StopReason reason) => _ui.BeginInvoke(() => OnTargetStateChanged(state, reason));
     private void OnTargetLog(string text) => _ui.BeginInvoke(() => WriteLog(text));
 

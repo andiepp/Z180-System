@@ -58,6 +58,7 @@ public sealed partial class ScmTarget : IDebugTarget
     // ---- receiving --------------------------------------------------------------------------
 
     private string _echo = "";                       // echo of our G command, not shown
+    private readonly Graphics.GfxDecoder _frameFilter = new();
     private readonly StringBuilder _held = new();    // console text that may be the start of a stop report
 
     private static readonly string[] ReportStarts = { "Trap\r\nPC:", "Breakpoint\r\nPC:" };
@@ -100,7 +101,9 @@ public sealed partial class ScmTarget : IDebugTarget
                 if (k < text.Length) _echo = "";
                 text = text[k..];
 
-                _tail.Append(text);
+                // SCM's messages are looked for in the text without graphics frames (frame bytes
+                // such as 0D 0A 2A must not look like the prompt)
+                _tail.Append(Encoding.Latin1.GetString(_frameFilter.Feed(Encoding.Latin1.GetBytes(text))));
                 if (_tail.Length > 600) _tail.Remove(0, _tail.Length - 400);
                 if (_stopWaiter == null)
                 {

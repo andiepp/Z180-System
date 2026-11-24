@@ -1,0 +1,57 @@
+; Z180 Studio example: graphics from assembler with gfx.inc (zmac).
+; Draws on Z180 Studio's Display card (device 1 = console). Started from SCM with  g 8000
+
+            .ORG 8000h
+start:      ld   hl,GFX_BLACK
+            ld   (gfx_c),hl
+            call GfxClear
+
+            ld   hl,title               ; text, size 2, transparent
+            ld   bc,12
+            ld   (gfx_x0),bc
+            ld   (gfx_y0),bc
+            ld   bc,GFX_CYAN
+            ld   (gfx_c),bc
+            ld   (gfx_bg),bc
+            ld   a,2
+            ld   (gfx_size),a
+            call GfxText
+
+            ld   b,8                    ; 8 rectangles, growing
+            ld   hl,20
+rects:      push bc
+            push hl
+            ld   (gfx_x0),hl
+            ld   (gfx_y0),hl
+            ld   de,0
+            ex   de,hl
+            ld   hl,280
+            or   a
+            sbc  hl,de
+            sbc  hl,de                  ; width = 280 - 2 * start... keep it simple
+            ld   (gfx_x1),hl
+            ld   hl,40
+            ld   (gfx_y1),hl
+            ld   hl,GFX_YELLOW
+            ld   (gfx_c),hl
+            call GfxRect
+            pop  hl
+            ld   de,12
+            add  hl,de
+            pop  bc
+            djnz rects
+
+            ld   hl,160                 ; filled circle in the middle
+            ld   (gfx_x0),hl
+            ld   hl,170
+            ld   (gfx_y0),hl
+            ld   hl,40
+            ld   (gfx_x1),hl
+            ld   hl,GFX_MAGENTA
+            ld   (gfx_c),hl
+            call GfxFillCircle
+            ret
+
+title:      .DB  "Z180 assembler", 0
+
+            include gfx.inc

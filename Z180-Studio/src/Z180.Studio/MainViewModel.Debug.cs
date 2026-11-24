@@ -499,6 +499,7 @@ public sealed partial class MainViewModel
             seconds = b.Chip.Seconds;
         });
         BoardTime = $"{seconds:F2} s";
+        PollDisplay();
         if (IsRunning) ShowRegisters(Target.ReadRegisters(), markChanges: false);
     }
 }

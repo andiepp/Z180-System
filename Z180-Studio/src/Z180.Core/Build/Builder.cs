@@ -34,7 +34,7 @@ public sealed partial class Builder(ToolchainSettings settings)
             return Fail(SourceLanguage.Assembler, $"zmac not found: {Settings.ZmacExe}", sw);
 
         var run = await RunAsync(Settings.ZmacExe,
-            $"--z180 --oo bds,hex,lst --od \"{outDir}\" \"{main}\"", dir, null, cancel);
+            $"--z180 --oo bds,hex,lst -I \"{Settings.RuntimeDir}\" --od \"{outDir}\" \"{main}\"", dir, null, cancel);
 
         var messages = ParseZmacMessages(run.Output, dir);
         if (run.ExitCode != 0 && !messages.Any(m => m.Kind == MessageKind.Error))
@@ -163,6 +163,17 @@ public sealed partial class Builder(ToolchainSettings settings)
 
         var sources = new List<string> { Path.GetFullPath(project.MainFile) };
         sources.AddRange(project.ExtraSources.Select(Path.GetFullPath));
+        var extraRuntime = new List<string>();
+        if (sources.Any(UsesGraphics))
+        {
+            // the graphics library is compiled with the program when it includes gfx.h
+            string gfxCopy = Path.Combine(outDir, "gfx.c");
+            string gfxSource = Path.Combine(Settings.RuntimeDir, "gfx.c");
+            if (!File.Exists(gfxSource))
+                return Fail(SourceLanguage.C, $"Graphics library not found: {gfxSource}", sw);
+            File.Copy(gfxSource, gfxCopy, overwrite: true);
+            extraRuntime.Add(gfxCopy);
+        }
         string bin = Path.Combine(outDir, project.BaseName + ".bin");
         string mapFile = Path.Combine(outDir, project.BaseName + ".map");
         foreach (string f in new[] { bin, mapFile }) if (File.Exists(f)) File.Delete(f);
@@ -176,6 +187,7 @@ public sealed partial class Builder(ToolchainSettings settings)
         args.Append(CultureInfo.InvariantCulture, $"-I\"{Slash(Settings.RuntimeDir)}\" ");
         foreach (string s in sources) args.Append('"').Append(Slash(s)).Append("\" ");
         args.Append('"').Append(Slash(runtimeCopy)).Append("\" ");
+        foreach (string r in extraRuntime) args.Append('"').Append(Slash(r)).Append("\" ");
         args.Append("-o \"").Append(Slash(bin)).Append('"');
 
         var env = new Dictionary<string, string>
@@ -187,7 +199,7 @@ public sealed partial class Builder(ToolchainSettings settings)
 
         // collect the listings (zcc writes <source>.lis next to each source)
         var listings = new List<(string Source, string Lis)>();
-        foreach (string src in sources.Append(runtimeCopy))
+        foreach (string src in sources.Append(runtimeCopy).Concat(extraRuntime))
         {
             string lis = src + ".lis";
             if (!File.Exists(lis)) continue;
@@ -216,7 +228,7 @@ public sealed partial class Builder(ToolchainSettings settings)
             map.AddSymbol(s.Name.StartsWith('_') && s.Scope == "public" ? s.Name[1..] : s.Name, s.Value);
         foreach (var (src, lis) in listings)
         {
-            if (SourceMap.SameFile(src, runtimeCopy)) continue;
+            if (SourceMap.SameFile(src, runtimeCopy) || extraRuntime.Any(r => SourceMap.SameFile(src, r))) continue;
             AddListing(map, await File.ReadAllLinesAsync(lis, cancel), src, sources, symbols);
         }
 
@@ -373,6 +385,9 @@ public sealed partial class Builder(ToolchainSettings settings)
     }
 
     // ---- helpers --------------------------------------------------------------------------
+
+    private static bool UsesGraphics(string source) =>
+        File.Exists(source) && System.Text.RegularExpressions.Regex.IsMatch(File.ReadAllText(source), @"#\s*include\s*[<""]gfx\.h[>""]");
 
     private static string Slash(string path) => path.Replace('\\', '/');
 
