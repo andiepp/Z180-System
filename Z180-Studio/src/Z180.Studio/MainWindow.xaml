@@ -179,8 +179,8 @@
                         </StackPanel>
                     </Border>
                     <ComboBox ItemsSource="{Binding Ports}" Text="{Binding BoardPort, UpdateSourceTrigger=LostFocus}" IsEditable="True"
-                              Width="112" Margin="6,0,0,0" VerticalAlignment="Center" IsEnabled="{Binding IsSimulator}"
-                              ToolTip="Serial port of the board (USB adapter on serial A)" DropDownOpened="Ports_DropDownOpened"/>
+                              Width="130" Margin="6,0,0,0" VerticalAlignment="Center" IsEnabled="{Binding IsSimulator}"
+                              ToolTip="COM port of the USB adapter (serial A) or the WiFi bridge, e.g. z180.local (serial B; reset and CONSOLE 2 via COM30)" DropDownOpened="Ports_DropDownOpened"/>
                     <TextBlock Text="{Binding Connection}" Foreground="{StaticResource Teal}" VerticalAlignment="Center" Margin="8,0,0,0" FontSize="12"/>
                     <Border Style="{StaticResource ToolSeparator}"/>
                     <Button Style="{StaticResource ToolButton}" Command="{Binding BuildCommand}" ToolTip="Build (F7)">

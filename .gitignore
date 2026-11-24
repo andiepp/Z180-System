@@ -14,3 +14,6 @@ History/Z88DK/
 History/C_Compiler_SDCC/*.exe
 History/SC126_Z180_Motherboard/ZASMO/ZASMO_Application/SDCC/SDCC/
 History/SC126_Z180_Motherboard/ZASMO/ZASMO_Application/SDCC/*.exe
+
+# WiFi credentials of the bridge firmware
+Z180-Studio/firmware/**/secrets.h

@@ -37,10 +37,23 @@ public sealed partial class MainViewModel
 
     public Task ConnectBoardAsync() => _useBoard ? Task.CompletedTask : SwitchTargetAsync(true);
 
+    /// <summary>"COM30" is the USB adapter; anything else ("z180.local", "192.168.0.80:2323") the WiFi bridge.</summary>
+    public static bool IsWifiAddress(string text) =>
+        !System.Text.RegularExpressions.Regex.IsMatch(text.Trim(), @"^COM\d+$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+    private static (string Host, int Port) ParseHost(string text)
+    {
+        text = text.Trim();
+        int colon = text.LastIndexOf(':');
+        if (colon > 0 && int.TryParse(text[(colon + 1)..], out int port)) return (text[..colon], port);
+        return (text, TcpLink.DefaultPort);
+    }
+
     public void RefreshPorts()
     {
         Ports.Clear();
         foreach (string p in SerialPortLink.PortNames()) Ports.Add(p);
+        Ports.Add(_settings.WifiHost);   // the ESP32-C3 bridge on serial B
     }
 
     private void AttachTarget(IDebugTarget target)
@@ -71,9 +84,26 @@ public sealed partial class MainViewModel
             if (board)
             {
                 ScmTarget target;
+                bool wifi = IsWifiAddress(BoardPort);
+                TcpLink? tcp = null;
                 try
                 {
-                    target = new ScmTarget(new SerialPortLink(BoardPort), $"SC126 on {BoardPort}");
+                    ISerialLink link;
+                    if (wifi)
+                    {
+                        Status = $"Connecting to {BoardPort} ...";
+                        var (host, port) = ParseHost(BoardPort);
+                        // reset and CONSOLE 2 go through the USB adapter when it is plugged in
+                        ISerialLink? usb = null;
+                        try { usb = new SerialPortLink(_settings.ResetPort); } catch (Exception) { usb = null; }
+                        tcp = await Task.Run(() => new TcpLink(host, port, usb));
+                        link = tcp;
+                    }
+                    else
+                    {
+                        link = new SerialPortLink(BoardPort);
+                    }
+                    target = new ScmTarget(link, $"SC126 on {BoardPort}");
                 }
                 catch (Exception ex)
                 {
@@ -89,10 +119,18 @@ public sealed partial class MainViewModel
                 AttachTarget(target);
                 ConsoleOutput?.Invoke(System.Text.Encoding.ASCII.GetBytes($"\n--- SC126 board on {BoardPort} ---\n"));
                 bool answers = await target.ProbeAsync();
+                if (!answers && tcp is { HasUsb: true })
+                {
+                    // SCM listens on serial A after a reset: move it to serial B (WiFi)
+                    await Task.Run(tcp.SwitchConsoleToSerialB);
+                    answers = await target.ProbeAsync();
+                }
                 Connection = answers ? $"{BoardPort}: SCM answers" : $"{BoardPort}: no SCM prompt";
                 Status = answers
                     ? $"Connected to the SC126 on {BoardPort} (SCM prompt) - F5 resets the board, loads and starts the program"
-                    : $"{BoardPort} is open but SCM does not answer - Shift+F5 resets the board (DTR)";
+                    : wifi
+                        ? $"{BoardPort} is connected but SCM does not answer on serial B - plug in the USB cable ({_settings.ResetPort}) and press Shift+F5, or type CONSOLE 2 on serial A"
+                        : $"{BoardPort} is open but SCM does not answer - Shift+F5 resets the board (DTR)";
                 WriteLog(Status);
                 _settings.BoardPort = BoardPort;
             }

@@ -53,6 +53,12 @@ public sealed class AppSettings
     public bool UseBoard { get; set; }
     public string BoardPort { get; set; } = "COM30";
 
+    /// <summary>The WiFi bridge (ESP32-C3 on serial B), host[:port].</summary>
+    public string WifiHost { get; set; } = "z180.local";
+
+    /// <summary>USB adapter used for reset and CONSOLE 2 while debugging over WiFi.</summary>
+    public string ResetPort { get; set; } = "COM30";
+
     /// <summary>Breakpoint lines per file.</summary>
     public Dictionary<string, List<int>> Breakpoints { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 

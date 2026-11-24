@@ -210,8 +210,16 @@ public sealed partial class ScmTarget : IDebugTarget
     private static bool EndsWithPrompt(string s) => s.EndsWith("\r\n*", StringComparison.Ordinal) || s == "*";
 
     /// <summary>A monitor command: waits for the prompt.</summary>
+    /// <summary>
+    /// A monitor command: the reply is complete when the echo of the command line is followed by
+    /// the prompt (a late prompt from an earlier exchange must not count).
+    /// </summary>
     private string Command(string command, double seconds = 2) =>
-        Exchange(command + "\r", EndsWithPrompt, TimeSpan.FromSeconds(seconds));
+        Exchange(command + "\r", s =>
+        {
+            int echo = s.LastIndexOf(command + "\r\n", StringComparison.OrdinalIgnoreCase);
+            return echo >= 0 && s[echo..].EndsWith("\r\n*", StringComparison.Ordinal);
+        }, TimeSpan.FromSeconds(seconds));
 
     private async Task<T> Op<T>(Func<T> action)
     {
@@ -255,7 +263,8 @@ public sealed partial class ScmTarget : IDebugTarget
         lock (_rxLock) _capture = new StringBuilder();
         try
         {
-            _link.SetReset(true);
+            if (!_link.SetReset(true))
+                throw new InvalidOperationException($"{_link.Description} cannot reset the board: press the reset button (or connect the USB cable), then connect again");
             Thread.Sleep(200);
             _link.SetReset(false);
             var end = DateTime.UtcNow + TimeSpan.FromSeconds(4);
@@ -302,7 +311,9 @@ public sealed partial class ScmTarget : IDebugTarget
         }
         if (run.Count > 0) segments.Add(new IntelHex.Segment(start, run.ToArray()));
         if (segments.Count == 0) return;
-        string hex = IntelHex.Write(segments, HexRecordSize).Replace("\r\n", "\r");
+        // SCM's loader ends a record after its checksum: a CR after the end record would be an empty
+        // command line and produce a second prompt
+        string hex = IntelHex.Write(segments, HexRecordSize).Replace("\r\n", "\r").TrimEnd('\r');
         int bytesTotal = segments.Sum(s => s.Data.Length);
         string reply = Exchange(hex, s => s.Contains("Ready", StringComparison.Ordinal) && EndsWithPrompt(s.TrimEnd()) || s.Contains("rror", StringComparison.Ordinal),
             TimeSpan.FromSeconds(2 + hex.Length * 10.0 / 115200 * 2));
