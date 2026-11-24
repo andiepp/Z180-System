@@ -16,7 +16,8 @@
 //  SCM uses serial B as its console after CONSOLE 2 (Z180 Studio types it over the USB adapter on
 //  serial A after a reset). Graphics frames of programs on device 2 reach Z180 Studio the same way.
 //
-//  WiFi name and password: secrets.h (copy secrets.example.h, never commit it).
+//  WiFi: secrets.h (copy secrets.example.h, never commit it): the regular network, the AUX one
+//  when the regular one does not connect within 12 s (alternating until one works).
 //
 // ----------------------------------------------------------------------------
 // LICENSE: GNU General Public License v2 or later, Copyright (C) 2025-2026 Andreas Eppinger
@@ -45,6 +46,22 @@ WiFiClient client;
 static uint32_t bytesToZ180 = 0, bytesFromZ180 = 0, clients = 0;
 static bool wifiShown = false;
 
+// the regular network first; the AUX network when the regular one does not connect
+#define CONNECT_TIMEOUT_MS 12000
+static const char *const ssids[] = { WIFI_SSID, WIFI_SSID_AUX };
+static const char *const passwords[] = { WIFI_PASSWORD, WIFI_PASSWORD_AUX };
+static int network = 0;
+static uint32_t connectStart = 0;
+
+static void connectTo(int n)
+{
+    network = n;
+    connectStart = millis();
+    WiFi.disconnect();
+    WiFi.begin(ssids[n], passwords[n]);
+    Serial.printf("connecting to %s%s\n", ssids[n], n == 1 ? " (AUX)" : "");
+}
+
 static void status()
 {
     Serial.printf("Z180 WiFi bridge %s\n", VERSION);
@@ -67,8 +84,8 @@ void setup()
     WiFi.mode(WIFI_STA);
     WiFi.setHostname(HOSTNAME);
     WiFi.setSleep(false);                // low latency for single-stepping
-    WiFi.setAutoReconnect(true);
-    WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+    WiFi.setAutoReconnect(false);        // reconnecting (and choosing the network) is done in loop()
+    connectTo(0);
     server.begin();
     server.setNoDelay(true);
 }
@@ -84,7 +101,18 @@ void loop()
     }
     else if (WiFi.status() != WL_CONNECTED)
     {
-        wifiShown = false;
+        if (wifiShown)
+        {
+            // lost the network: try the same one again first
+            wifiShown = false;
+            Serial.println("WiFi lost");
+            MDNS.end();
+            connectTo(network);
+        }
+        else if (millis() - connectStart > CONNECT_TIMEOUT_MS)
+        {
+            connectTo(1 - network);      // regular <-> AUX
+        }
     }
 
     // a new client replaces the old one

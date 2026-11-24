@@ -17,3 +17,6 @@ History/SC126_Z180_Motherboard/ZASMO/ZASMO_Application/SDCC/*.exe
 
 # WiFi credentials of the bridge firmware
 Z180-Studio/firmware/**/secrets.h
+
+# flash backups (may contain WiFi credentials)
+Z180-Studio/firmware/backup/
