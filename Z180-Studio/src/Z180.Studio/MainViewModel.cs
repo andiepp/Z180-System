@@ -192,19 +192,19 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             InitialDirectory = ActiveDocument != null ? Path.GetDirectoryName(ActiveDocument.FilePath) : Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
         };
         if (dlg.ShowDialog() != true) return;
-        string template = extension == ".c" ? NewCTemplate : NewAsmTemplate;
+        string template = extension == ".c" ? NewCTemplate : IsAz80 ? NewAz80AsmTemplate : NewAsmTemplate;
         File.WriteAllText(dlg.FileName, template);
         Open(dlg.FileName);
     }
 
     private const string NewCTemplate = """
-        /* Z180 program, started from SCM with  g 8000 */
+        /* C program, started from SCM with  g 8000 */
         #include <stdio.h>
         #include "scm.h"
 
         int main(void)
         {
-            printf("Hello Z180\n");
+            printf("Hello " SCM_SYSTEM "\n");
             LEDS = 0x55;
             return 0;   /* back to the SCM prompt */
         }
@@ -217,6 +217,16 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                     .ORG 8000h
         start:      ld   a,55h
                     out  (0Dh),a        ; SC126 LEDs
+                    ret
+
+        """;
+
+    private const string NewAz80AsmTemplate = """
+        ; aZ80 program (Z80), started from SCM with  g 8000 ; RET returns to the monitor
+
+                    .ORG 8000h
+        start:      ld   a,55h
+                    out  (00h),a        ; LEDs of the Digital I/O card; IN A,(00h) reads the buttons
                     ret
 
         """;

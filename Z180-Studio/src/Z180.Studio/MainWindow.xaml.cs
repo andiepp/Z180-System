@@ -284,7 +284,7 @@ public partial class MainWindow : Window
         MessageBox.Show(this,
             $"Z180 Studio {asm.GetName().Version?.ToString(3)}\n\n" +
             "Editor, assembler (zmac), C compiler (z88dk/SDCC), simulator and debugger for the\n" +
-            "SC126 Z180 system with SCM S6 1.3.1 - on the simulator and the real board over USB or WiFi.\n\n" +
+            "SC126 (Z180, SCM 1.3.1; USB or WiFi) and the aZ80 (Z80, SCM 1.0.0; USB) - simulators and real boards.\n\n" +
             "Dr. Andreas Eppinger",
             "About Z180 Studio", MessageBoxButton.OK, MessageBoxImage.Information);
     }

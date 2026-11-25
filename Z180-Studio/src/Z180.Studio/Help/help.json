@@ -1935,8 +1935,8 @@
   "name": "CNTLA0",
   "code": "C0h",
   "text": "ASCI0 control A: RE, TE, data format (SCM: 64h = 8N1, receiver and transmitter on)",
-  "section": "9.3 Z180 internal registers",
-  "area": "Z180 internal registers",
+  "section": "9.3 Z180 internal registers (SC126)",
+  "area": "Z180 internal registers (SC126)",
   "related": [
    "CNTLA1",
    "CNTLB0",
@@ -1961,8 +1961,8 @@
   "name": "CNTLA1",
   "code": "C1h",
   "text": "ASCI1 control A (serial B)",
-  "section": "9.3 Z180 internal registers",
-  "area": "Z180 internal registers",
+  "section": "9.3 Z180 internal registers (SC126)",
+  "area": "Z180 internal registers (SC126)",
   "related": [
    "CNTLA0",
    "CNTLB0",
@@ -1987,8 +1987,8 @@
   "name": "CNTLB0",
   "code": "C2h",
   "text": "ASCI0 control B: prescaler, divide ratio, speed (SCM: 115200); bit 5 reads /CTS0",
-  "section": "9.3 Z180 internal registers",
-  "area": "Z180 internal registers",
+  "section": "9.3 Z180 internal registers (SC126)",
+  "area": "Z180 internal registers (SC126)",
   "related": [
    "CNTLA0",
    "CNTLA1",
@@ -2013,8 +2013,8 @@
   "name": "CNTLB1",
   "code": "C3h",
   "text": "ASCI1 control B",
-  "section": "9.3 Z180 internal registers",
-  "area": "Z180 internal registers",
+  "section": "9.3 Z180 internal registers (SC126)",
+  "area": "Z180 internal registers (SC126)",
   "related": [
    "CNTLA0",
    "CNTLA1",
@@ -2039,8 +2039,8 @@
   "name": "STAT0",
   "code": "C4h",
   "text": "ASCI0 status: RDRF (bit 7, byte received), OVRN, PE, FE, RIE, DCD0, TDRE (bit 1, ready to send), TIE",
-  "section": "9.3 Z180 internal registers",
-  "area": "Z180 internal registers",
+  "section": "9.3 Z180 internal registers (SC126)",
+  "area": "Z180 internal registers (SC126)",
   "related": [
    "CNTLA0",
    "CNTLA1",
@@ -2065,8 +2065,8 @@
   "name": "STAT1",
   "code": "C5h",
   "text": "ASCI1 status",
-  "section": "9.3 Z180 internal registers",
-  "area": "Z180 internal registers",
+  "section": "9.3 Z180 internal registers (SC126)",
+  "area": "Z180 internal registers (SC126)",
   "related": [
    "CNTLA0",
    "CNTLA1",
@@ -2091,8 +2091,8 @@
   "name": "TDR0",
   "code": "C6h",
   "text": "ASCI0 transmit data",
-  "section": "9.3 Z180 internal registers",
-  "area": "Z180 internal registers",
+  "section": "9.3 Z180 internal registers (SC126)",
+  "area": "Z180 internal registers (SC126)",
   "related": [
    "CNTLA0",
    "CNTLA1",
@@ -2117,8 +2117,8 @@
   "name": "TDR1",
   "code": "C7h",
   "text": "ASCI1 transmit data",
-  "section": "9.3 Z180 internal registers",
-  "area": "Z180 internal registers",
+  "section": "9.3 Z180 internal registers (SC126)",
+  "area": "Z180 internal registers (SC126)",
   "related": [
    "CNTLA0",
    "CNTLA1",
@@ -2143,8 +2143,8 @@
   "name": "RDR0",
   "code": "C8h",
   "text": "ASCI0 receive data (4-byte FIFO)",
-  "section": "9.3 Z180 internal registers",
-  "area": "Z180 internal registers",
+  "section": "9.3 Z180 internal registers (SC126)",
+  "area": "Z180 internal registers (SC126)",
   "related": [
    "CNTLA0",
    "CNTLA1",
@@ -2169,8 +2169,8 @@
   "name": "RDR1",
   "code": "C9h",
   "text": "ASCI1 receive data",
-  "section": "9.3 Z180 internal registers",
-  "area": "Z180 internal registers",
+  "section": "9.3 Z180 internal registers (SC126)",
+  "area": "Z180 internal registers (SC126)",
   "related": [
    "CNTLA0",
    "CNTLA1",
@@ -2195,8 +2195,8 @@
   "name": "CNTR",
   "code": "CAh",
   "text": "CSI/O control and status",
-  "section": "9.3 Z180 internal registers",
-  "area": "Z180 internal registers",
+  "section": "9.3 Z180 internal registers (SC126)",
+  "area": "Z180 internal registers (SC126)",
   "related": [
    "CNTLA0",
    "CNTLA1",
@@ -2221,8 +2221,8 @@
   "name": "TRDR",
   "code": "CBh",
   "text": "CSI/O data",
-  "section": "9.3 Z180 internal registers",
-  "area": "Z180 internal registers",
+  "section": "9.3 Z180 internal registers (SC126)",
+  "area": "Z180 internal registers (SC126)",
   "related": [
    "CNTLA0",
    "CNTLA1",
@@ -2247,8 +2247,8 @@
   "name": "TMDR0",
   "code": "CCh/CDh",
   "text": "PRT0 counter (low, high); counts down at phi/20",
-  "section": "9.3 Z180 internal registers",
-  "area": "Z180 internal registers",
+  "section": "9.3 Z180 internal registers (SC126)",
+  "area": "Z180 internal registers (SC126)",
   "related": [
    "CNTLA0",
    "CNTLA1",
@@ -2273,8 +2273,8 @@
   "name": "RLDR0",
   "code": "CEh/CFh",
   "text": "PRT0 reload value",
-  "section": "9.3 Z180 internal registers",
-  "area": "Z180 internal registers",
+  "section": "9.3 Z180 internal registers (SC126)",
+  "area": "Z180 internal registers (SC126)",
   "related": [
    "CNTLA0",
    "CNTLA1",
@@ -2299,8 +2299,8 @@
   "name": "TCR",
   "code": "D0h",
   "text": "timer control: TIF1 TIF0 (bit 7/6, cleared by reading TCR then TMDR), TIE1 TIE0, TDE1 TDE0",
-  "section": "9.3 Z180 internal registers",
-  "area": "Z180 internal registers",
+  "section": "9.3 Z180 internal registers (SC126)",
+  "area": "Z180 internal registers (SC126)",
   "related": [
    "CNTLA0",
    "CNTLA1",
@@ -2325,8 +2325,8 @@
   "name": "ASEXT0",
   "code": "D2h",
   "text": "ASCI0 extension (SCM: 60h)",
-  "section": "9.3 Z180 internal registers",
-  "area": "Z180 internal registers",
+  "section": "9.3 Z180 internal registers (SC126)",
+  "area": "Z180 internal registers (SC126)",
   "related": [
    "CNTLA0",
    "CNTLA1",
@@ -2351,8 +2351,8 @@
   "name": "ASEXT1",
   "code": "D3h",
   "text": "ASCI1 extension",
-  "section": "9.3 Z180 internal registers",
-  "area": "Z180 internal registers",
+  "section": "9.3 Z180 internal registers (SC126)",
+  "area": "Z180 internal registers (SC126)",
   "related": [
    "CNTLA0",
    "CNTLA1",
@@ -2377,8 +2377,8 @@
   "name": "TMDR1",
   "code": "D4h/D5h",
   "text": "PRT1 counter",
-  "section": "9.3 Z180 internal registers",
-  "area": "Z180 internal registers",
+  "section": "9.3 Z180 internal registers (SC126)",
+  "area": "Z180 internal registers (SC126)",
   "related": [
    "CNTLA0",
    "CNTLA1",
@@ -2403,8 +2403,8 @@
   "name": "RLDR1",
   "code": "D6h/D7h",
   "text": "PRT1 reload value",
-  "section": "9.3 Z180 internal registers",
-  "area": "Z180 internal registers",
+  "section": "9.3 Z180 internal registers (SC126)",
+  "area": "Z180 internal registers (SC126)",
   "related": [
    "CNTLA0",
    "CNTLA1",
@@ -2429,8 +2429,8 @@
   "name": "FRC",
   "code": "D8h",
   "text": "free running counter (phi/10)",
-  "section": "9.3 Z180 internal registers",
-  "area": "Z180 internal registers",
+  "section": "9.3 Z180 internal registers (SC126)",
+  "area": "Z180 internal registers (SC126)",
   "related": [
    "CNTLA0",
    "CNTLA1",
@@ -2455,8 +2455,8 @@
   "name": "ASTC0",
   "code": "DAh/DBh",
   "text": "ASCI0 time constant (baud rate generator mode)",
-  "section": "9.3 Z180 internal registers",
-  "area": "Z180 internal registers",
+  "section": "9.3 Z180 internal registers (SC126)",
+  "area": "Z180 internal registers (SC126)",
   "related": [
    "CNTLA0",
    "CNTLA1",
@@ -2481,8 +2481,8 @@
   "name": "ASTC1",
   "code": "DCh/DDh",
   "text": "ASCI1 time constant",
-  "section": "9.3 Z180 internal registers",
-  "area": "Z180 internal registers",
+  "section": "9.3 Z180 internal registers (SC126)",
+  "area": "Z180 internal registers (SC126)",
   "related": [
    "CNTLA0",
    "CNTLA1",
@@ -2507,8 +2507,8 @@
   "name": "CMR",
   "code": "DEh",
   "text": "clock multiplier (bit 7: x2)",
-  "section": "9.3 Z180 internal registers",
-  "area": "Z180 internal registers",
+  "section": "9.3 Z180 internal registers (SC126)",
+  "area": "Z180 internal registers (SC126)",
   "related": [
    "CNTLA0",
    "CNTLA1",
@@ -2533,8 +2533,8 @@
   "name": "CCR",
   "code": "DFh",
   "text": "CPU control (bit 7: phi = XTAL instead of XTAL/2; SCM sets it)",
-  "section": "9.3 Z180 internal registers",
-  "area": "Z180 internal registers",
+  "section": "9.3 Z180 internal registers (SC126)",
+  "area": "Z180 internal registers (SC126)",
   "related": [
    "CNTLA0",
    "CNTLA1",
@@ -2559,8 +2559,8 @@
   "name": "DCNTL",
   "code": "F2h",
   "text": "wait states: bits 7-6 memory, 5-4 I/O (SCM: 30h = no memory waits)",
-  "section": "9.3 Z180 internal registers",
-  "area": "Z180 internal registers",
+  "section": "9.3 Z180 internal registers (SC126)",
+  "area": "Z180 internal registers (SC126)",
   "related": [
    "CNTLA0",
    "CNTLA1",
@@ -2585,8 +2585,8 @@
   "name": "IL",
   "code": "F3h",
   "text": "interrupt vector low (bits 7-5) for the Z180's own interrupts",
-  "section": "9.3 Z180 internal registers",
-  "area": "Z180 internal registers",
+  "section": "9.3 Z180 internal registers (SC126)",
+  "area": "Z180 internal registers (SC126)",
   "related": [
    "CNTLA0",
    "CNTLA1",
@@ -2611,8 +2611,8 @@
   "name": "ITC",
   "code": "F4h",
   "text": "INT/TRAP control: TRAP (bit 7, set by an undefined opcode), UFO, ITE2-ITE0",
-  "section": "9.3 Z180 internal registers",
-  "area": "Z180 internal registers",
+  "section": "9.3 Z180 internal registers (SC126)",
+  "area": "Z180 internal registers (SC126)",
   "related": [
    "CNTLA0",
    "CNTLA1",
@@ -2637,8 +2637,8 @@
   "name": "RCR",
   "code": "F6h",
   "text": "refresh control (SCM: refresh off)",
-  "section": "9.3 Z180 internal registers",
-  "area": "Z180 internal registers",
+  "section": "9.3 Z180 internal registers (SC126)",
+  "area": "Z180 internal registers (SC126)",
   "related": [
    "CNTLA0",
    "CNTLA1",
@@ -2663,8 +2663,8 @@
   "name": "CBR",
   "code": "F8h",
   "text": "MMU common base (SCM: 80h)",
-  "section": "9.3 Z180 internal registers",
-  "area": "Z180 internal registers",
+  "section": "9.3 Z180 internal registers (SC126)",
+  "area": "Z180 internal registers (SC126)",
   "related": [
    "CNTLA0",
    "CNTLA1",
@@ -2689,8 +2689,8 @@
   "name": "BBR",
   "code": "F9h",
   "text": "MMU bank base (SCM: 00h)",
-  "section": "9.3 Z180 internal registers",
-  "area": "Z180 internal registers",
+  "section": "9.3 Z180 internal registers (SC126)",
+  "area": "Z180 internal registers (SC126)",
   "related": [
    "CNTLA0",
    "CNTLA1",
@@ -2715,8 +2715,8 @@
   "name": "CBAR",
   "code": "FAh",
   "text": "MMU common/bank areas (SCM: 80h)",
-  "section": "9.3 Z180 internal registers",
-  "area": "Z180 internal registers",
+  "section": "9.3 Z180 internal registers (SC126)",
+  "area": "Z180 internal registers (SC126)",
   "related": [
    "CNTLA0",
    "CNTLA1",
@@ -2741,8 +2741,8 @@
   "name": "OMCR",
   "code": "FEh",
   "text": "operation mode control",
-  "section": "9.3 Z180 internal registers",
-  "area": "Z180 internal registers",
+  "section": "9.3 Z180 internal registers (SC126)",
+  "area": "Z180 internal registers (SC126)",
   "related": [
    "CNTLA0",
    "CNTLA1",
@@ -2767,8 +2767,8 @@
   "name": "ICR",
   "code": "FFh",
   "text": "I/O base (SCM: C0h)",
-  "section": "9.3 Z180 internal registers",
-  "area": "Z180 internal registers",
+  "section": "9.3 Z180 internal registers (SC126)",
+  "area": "Z180 internal registers (SC126)",
   "related": [
    "CNTLA0",
    "CNTLA1",
@@ -3008,7 +3008,7 @@
  {
   "name": "ACIA control",
   "code": "80h",
-  "text": "6850 ACIA: control (write; SCM uses 96h = /64, 8N1, RTS low, receive interrupt) and status (read: bit 0 RDRF, bit 1 TDRE, bit 7 IRQ); decoded 10xxxxx0",
+  "text": "6850 ACIA: control (write; SCM uses 16h = /64, 8N1, RTS low, no interrupts) and status (read: bit 0 RDRF, bit 1 TDRE, bit 7 IRQ); decoded 10xxxxx0",
   "section": "9.4a Ports of the aZ80 system",
   "area": "9.4a Ports of the aZ80 system",
   "related": [
@@ -3346,7 +3346,7 @@
  {
   "name": "CONSOLE",
   "code": "CONSOLE device",
-  "text": "console device: 1 = serial A, 2 = serial B",
+  "text": "console device: SC126 1 = serial A, 2 = serial B; aZ80 only 1 = ACIA (2 loses the console until RESET)",
   "section": "9.5 SCM commands",
   "area": "SCM commands",
   "related": [
@@ -3476,7 +3476,7 @@
  {
   "name": "HELP",
   "code": "HELP or ?",
-  "text": "commands and version (on this board: Configuration S6 20221016, Monitor 1.3.1, SCZ180 BIOS 1.3.1)",
+  "text": "commands and version (SC126: Configuration S6 20221016, Monitor 1.3.1, SCZ180 BIOS 1.3.1; aZ80: Version 1.0.0 configuration R1)",
   "section": "9.5 SCM commands",
   "area": "SCM commands",
   "related": [
@@ -3502,7 +3502,7 @@
  {
   "name": "RESET",
   "code": "RESET",
-  "text": "restart the system",
+  "text": "restart the system (the SC126's console is then serial A)",
   "section": "9.5 SCM commands",
   "area": "SCM commands",
   "related": [
@@ -3528,7 +3528,7 @@
  {
   "name": "BASIC",
   "code": "BASIC",
-  "text": "Grant Searle's Microsoft BASIC from the ROM",
+  "text": "SC126: Grant Searle's Microsoft BASIC from the ROM",
   "section": "9.5 SCM commands",
   "area": "SCM commands",
   "related": [
@@ -3554,7 +3554,7 @@
  {
   "name": "WBASIC",
   "code": "WBASIC",
-  "text": "warm start BASIC (keeps the program)",
+  "text": "SC126: warm start BASIC (keeps the program)",
   "section": "9.5 SCM commands",
   "area": "SCM commands",
   "related": [
@@ -3580,7 +3580,7 @@
  {
   "name": "CPM",
   "code": "CPM",
-  "text": "load CP/M from a compact flash card",
+  "text": "SC126: load CP/M from a compact flash card",
   "section": "9.5 SCM commands",
   "area": "SCM commands",
   "related": [
@@ -3892,7 +3892,7 @@
  {
   "name": "API 0Ah",
   "code": "delay",
-  "text": "DE = milliseconds (calibrated for 18.432 MHz on the SC126)",
+  "text": "DE = milliseconds (exact on the SC126; twice as long on the aZ80)",
   "section": "9.6 SCM API (RST 30h)",
   "area": "SCM API (RST 30h)",
   "related": [
@@ -4724,7 +4724,7 @@
  {
   "name": "scm_delay",
   "code": "void scm_delay(uint16_t ms)",
-  "text": "wait ms milliseconds (SCM API 0Ah)",
+  "text": "wait ms milliseconds (SCM API 0Ah); on the aZ80 twice as long, pass half the time",
   "section": "9.7 C runtime (scm.h)",
   "area": "C runtime (scm.h)",
   "related": [
@@ -4850,7 +4850,7 @@
  {
   "name": "z180_in",
   "code": "uint8_t z180_in(uint8_t reg)",
-  "text": "read Z180 register C0h + reg",
+  "text": "SC126: read Z180 register C0h + reg",
   "section": "9.7 C runtime (scm.h)",
   "area": "C runtime (scm.h)",
   "related": [
@@ -4871,7 +4871,7 @@
  {
   "name": "z180_out",
   "code": "void z180_out(uint8_t reg, uint8_t value)",
-  "text": "write Z180 register C0h + reg",
+  "text": "SC126: write Z180 register C0h + reg",
   "section": "9.7 C runtime (scm.h)",
   "area": "C runtime (scm.h)",
   "related": [
@@ -4912,8 +4912,8 @@
  },
  {
   "name": "__sfr",
-  "code": "__sfr __at 0x0D LEDS;",
-  "text": "declares an external port: LEDS = 5; writes, x = LEDS; reads (OUT/IN)",
+  "code": "__sfr __at 0x40 MYPORT;",
+  "text": "declares an external port: MYPORT = 5; writes, x = MYPORT; reads (OUT/IN)",
   "section": "9.7 C runtime (scm.h)",
   "area": "C runtime (scm.h)",
   "related": [
@@ -5682,7 +5682,7 @@
  {
   "name": "gfx_device",
   "code": "void gfx_device(uint8_t device)",
-  "text": "GFX_CONSOLE (0, default), GFX_SERIAL_A (1), GFX_SERIAL_B (2)",
+  "text": "GFX_CONSOLE (0, default), GFX_SERIAL_A (1), GFX_SERIAL_B (2, SC126 only)",
   "section": "9.13 Graphics in C (gfx.h)",
   "area": "Graphics in C (gfx.h)",
   "related": [
@@ -6356,7 +6356,7 @@
  {
   "name": "Shift+F5",
   "code": "reset",
-  "text": "reset the Z180: SCM restarts",
+  "text": "reset the selected computer: SCM restarts",
   "section": "9.15 Keys",
   "area": "Keys",
   "related": [

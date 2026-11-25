@@ -26,11 +26,19 @@ def release_version():
     props = pathlib.Path(HERE, 'src', 'Z180.Studio', 'Z180.Studio.csproj').read_text(encoding='utf-8')
     version = re.search(r'<Version>(\d+)\.(\d+)', props)
     return f'{version.group(1)}.{version.group(2)}'
+
+
+def bridge_version():
+    """The version of the WiFi bridge firmware, as its sketch defines it."""
+    sketch = pathlib.Path(HERE, 'firmware', 'Z180WiFiBridge', 'Z180WiFiBridge.ino').read_text(encoding='utf-8')
+    return re.search(r'#define VERSION\s+"([^"]+)"', sketch).group(1)
+
+
 # source, PDF, footer and cover text, table of contents
 DOCS = {
     'manual': dict(src='Manual.md', pdf='Z180 Studio Manual.pdf', label='User Manual', toc=True,
                    sub='User Manual &mdash; editor, assembler, C compiler, simulator and debugger for the '
-                       'SC126 Z180 system, on the simulator and the board over USB and WiFi'),
+                       'SC126 (Z180) and aZ80 (Z80) systems, on the simulators and the real boards'),
 }
 
 EDGE_PATHS = [
@@ -114,7 +122,7 @@ def build_html(md_text, doc):
 <div class="cover">
   <h1>Z180 Studio</h1>
   <div class="sub">{doc['sub']}</div>
-  <div class="meta">Z180 Studio {release_version()} &middot; WiFi bridge 1.0<br>Dr. Andreas Eppinger<br>Generated {today} from docs/{doc['src']}</div>
+  <div class="meta">Z180 Studio {release_version()} &middot; WiFi bridge {bridge_version()}<br>Dr. Andreas Eppinger<br>Generated {today} from docs/{doc['src']}</div>
 </div>"""
     css = CSS.replace('@LABEL@', doc['label'])
     return (f'<!doctype html><html><head><meta charset="utf-8">'

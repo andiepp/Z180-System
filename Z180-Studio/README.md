@@ -1,11 +1,12 @@
 # Z180 Studio
 
-Development environment for the SC126 Z180 system (Z8S180, SCM / RomWBW, SC717 PIO, SC718 CTC):
+Development environment for the SC126 Z180 system (Z8S180, SCM / RomWBW, SC717 PIO, SC718 CTC) and the aZ80
+Z80 system (SCM, 6850 ACIA, Digital I/O card):
 assembler and C programs, a simulator of the whole computer, debugging on the simulator and the real
 board (USB or WiFi), virtual I/O, an emulated graphics display, console, help and manual.
 Since 1.1 also for the aZ80 Z80 system (Attraktor e.V.; SCM 1.0.0 R1, 6850 ACIA, COM33 57600): the
 system box in the toolbar switches simulator, board link, builds, I/O card and examples (Design.md section 6).
-Successor of ZASMO (History\SC126_Z180_Motherboard\ZASMO). Design and steps: [docs/Design.md](docs/Design.md).
+Successor of ZASMO. Design and steps: [docs/Design.md](docs/Design.md).
 
 ## Status
 

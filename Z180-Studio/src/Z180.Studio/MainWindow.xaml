@@ -248,7 +248,7 @@
                         <TextBlock Style="{StaticResource Glyph}" Text="&#xE8B0;"/></Button>
                     <Button Style="{StaticResource ToolButton}" Command="{Binding ToggleBreakpointCommand}" ToolTip="Toggle breakpoint (F9)">
                         <TextBlock Text="&#x25CF;" Foreground="{StaticResource BreakpointBrush}" FontSize="14" VerticalAlignment="Center"/></Button>
-                    <Button Style="{StaticResource ToolButton}" Command="{Binding ResetCommand}" ToolTip="Reset: SCM restarts (Shift+F5). SC126: DTR line. aZ80: SCM's RESET command, or the reset button while a program runs">
+                    <Button Style="{StaticResource ToolButton}" Command="{Binding ResetCommand}" ToolTip="Reset: SCM restarts (Shift+F5). SC126: USB (DTR) or WiFi bridge. aZ80: SCM's RESET command, or the reset button while a program runs">
                         <TextBlock Style="{StaticResource Glyph}" Text="&#xE72C;"/></Button>
                     <Border Style="{StaticResource ToolSeparator}"/>
                     <ToggleButton IsChecked="{Binding RealTime}" Padding="10,4" VerticalAlignment="Center" Visibility="{Binding IsSimulator, Converter={StaticResource Visible}}"
