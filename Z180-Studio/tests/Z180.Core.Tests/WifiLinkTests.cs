@@ -97,9 +97,9 @@ public sealed class WifiLinkTests : IDisposable
 
     private string Console { get { lock (_console) return _console.ToString(); } }
 
-    private ScmTarget Connect()
+    private ScmTarget Connect(bool usb = true)
     {
-        var target = new ScmTarget(new TcpLink("127.0.0.1", _bridge.Port, new SimulatorLink(_session)), "SC126 over WiFi");
+        var target = new ScmTarget(new TcpLink("127.0.0.1", _bridge.Port, usb ? new SimulatorLink(_session) : null), "SC126 over WiFi");
         target.ConsoleOutput += b => { lock (_console) _console.Append(Encoding.Latin1.GetString(b)); };
         target.Log += s => _output.WriteLine("log: " + s);
         return target;
@@ -114,6 +114,55 @@ public sealed class WifiLinkTests : IDisposable
         await target.ResetAsync();                 // DTR reset + CONSOLE 2 over "USB"
         Assert.Contains("Small Computer Monitor - SC126", Console);
         Assert.True(await target.ProbeAsync());    // now SCM answers over WiFi
+    }
+
+    /// <summary>
+    /// 1.1.0 sent SCM's RESET here: a cold start, which moved the console to serial A and cut the link.
+    /// </summary>
+    [Fact]
+    public async Task Without_usb_a_start_needs_no_reset_and_a_reset_is_refused()
+    {
+        await _session.ResetAsync();
+        _session.SendConsole("CONSOLE 2\r"u8);      // typed on serial A by the user
+        await Task.Delay(500);
+        var build = await ScmTargetTests.Build(Path.Combine("c", "hello", "hello.c"));
+        string file = build.Map.Files.Single();
+        using var target = Connect(usb: false);
+        Assert.True(await target.ProbeAsync());
+
+        // refused, and SCM still answers over WiFi
+        await Assert.ThrowsAsync<InvalidOperationException>(() => target.ResetAsync());
+        Assert.True(await target.ProbeAsync());
+
+        // twice, the second time from a breakpoint inside main: the new G starts with a new stack
+        ushort bp = build.Map.AddressesOf(file, 13)[0];
+        for (int round = 0; round < 2; round++)
+        {
+            target.SetBreakpoint(bp, true);
+            Assert.Equal(StopReason.Breakpoint, await target.StartAsync(build, stopAtEntry: false).ContinueWith(_ => target.LastStop).WaitAsync(TimeSpan.FromSeconds(30)));
+            Assert.Equal(13, build.Map.Locate(target.ReadRegisters().PC)?.Line);
+        }
+        target.ClearBreakpoints();
+        Assert.Equal(StopReason.Exited, await target.ContinueAsync().WaitAsync(TimeSpan.FromSeconds(30)));
+        Assert.Contains("counter = 3\r\n*", Console);
+        Assert.DoesNotContain("Small Computer Monitor", Console);
+
+        // a running program: start and reset are refused and nothing is typed into it
+        var loop = new BuildResult
+        {
+            Success = true, EntryPoint = 0x8000,
+            Image = new[] { new IntelHex.Segment(0x8000, new byte[] { 0x0E, 0x03, 0xF7, 0x28, 0xFB, 0x0E, 0x01, 0xF7, 0xC9 }) },   // until a key: API 03h, JR Z, API 01h
+        };
+        var run = target.StartAsync(loop, stopAtEntry: false);
+        for (int i = 0; i < 200 && !target.ProgramRunning; i++) await Task.Delay(20);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => target.ResetAsync());
+        await Assert.ThrowsAsync<InvalidOperationException>(() => target.StartAsync(build, stopAtEntry: false));
+        await Task.Delay(500);
+        Assert.True(target.ProgramRunning);
+        Assert.False(run.IsCompleted);
+        target.SendConsole("x"u8);
+        await run.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal(StopReason.Exited, target.LastStop);
     }
 
     [Fact]

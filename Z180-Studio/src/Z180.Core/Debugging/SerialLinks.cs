@@ -11,6 +11,9 @@ public interface ISerialLink : IDisposable
     /// <summary>Bytes from the board (raised on a background thread).</summary>
     event Action<byte[]>? Received;
 
+    /// <summary>The link has a reset line (USB adapter's DTR); otherwise <see cref="SetReset"/> does nothing.</summary>
+    bool CanReset { get; }
+
     /// <summary>Holds the Z180 in reset (true) or lets it run. Returns false if the link cannot reset.</summary>
     bool SetReset(bool asserted);
 }
@@ -61,6 +64,8 @@ public sealed class SerialPortLink : ISerialLink
 
     public void Write(ReadOnlySpan<byte> data) => _port.BaseStream.Write(data);
 
+    public bool CanReset => _resetLine;
+
     public bool SetReset(bool asserted)
     {
         if (!_resetLine) return false;
@@ -97,6 +102,8 @@ public sealed class SimulatorLink : ISerialLink
 
     /// <summary>false: behaves like the aZ80's USB cable (no reset line).</summary>
     public bool ResetLine { get; init; } = true;
+
+    public bool CanReset => ResetLine;
 
     public bool SetReset(bool asserted)
     {

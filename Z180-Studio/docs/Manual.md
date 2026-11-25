@@ -340,8 +340,13 @@ Enter `z180.local` (or its IP address) in the port box and choose "SC126 board".
 SCM always starts with its console on serial A (ROM byte 0040h). Over WiFi, Z180 Studio therefore resets
 the board through the USB adapter (DTR), waits for SCM's banner on serial A and types `CONSOLE 2` there;
 from then on SCM's console is serial B and everything else runs over WiFi. When connecting, a silent SCM
-is switched the same way. Without the USB cable: press the reset button and type `CONSOLE 2` on serial A,
-or work over USB.
+is switched the same way.
+
+Without the USB cable the board cannot be reset over WiFi. As long as SCM answers on serial B, F5 loads
+and starts the program without a reset (`G` with an address sets up a new user stack). Shift+F5, and F5
+while a program runs, are refused with a message and nothing is sent to the program. SCM's own `RESET`
+command must not be typed over WiFi: it restarts SCM with its console on serial A. If SCM does not answer,
+press the reset button and type `CONSOLE 2` on serial A, or plug in the USB cable.
 
 Measured over WiFi: reset and console switch 1.1-2.1 s, 2 KB download and verify 1.6 s, a line step
 about 70 ms, an instruction step about 60 ms.
@@ -807,6 +812,7 @@ RGB565).
 |---|---|
 | zmac or z88dk not found | the toolchains must be in I:\Z180-Toolchain (or ToolchainRoot in the settings) |
 | the board does not answer on COM30 | jumper P3 removed? Power on? No other program (terminal) using COM30; Shift+F5 resets |
+| over WiFi: "cannot reset the board" | no USB cable (7.3): at the SCM prompt F5 starts without a reset; a running program needs the USB cable or the reset button |
 | no SCM banner after reset | P3 fitted (RomWBW starts), or the DTR reset wire is missing |
 | over WiFi: "SCM does not answer on serial B" | plug in the USB adapter and press Shift+F5, or type CONSOLE 2 on serial A |
 | z180.local not found | the bridge's USB serial shows its IP (`?`); enter the IP in the port box |

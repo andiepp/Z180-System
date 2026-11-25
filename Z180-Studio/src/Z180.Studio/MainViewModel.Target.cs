@@ -134,6 +134,7 @@ public sealed partial class MainViewModel
                         Baud = system.Baud,
                         Cpu = system.Cpu,
                         BoardName = system.ShortName,
+                        SoftReset = !system.ResetLine,
                     };
                     target.ResetButtonNeeded += () => _ui.BeginInvoke(() =>
                     {

@@ -50,6 +50,33 @@ public sealed class WifiBoardTests : IDisposable
         _output.WriteLine($"download + verify of {build.Size} bytes over WiFi: {sw.Elapsed.TotalSeconds:F2} s");
     }
 
+    /// <summary>After one reset + CONSOLE 2 over USB, everything without the USB cable (1.1.0 cut the link here).</summary>
+    [Fact]
+    public async Task Without_usb_a_start_needs_no_reset_and_a_reset_is_refused()
+    {
+        await _target.ResetAsync();
+        _target.Dispose();              // releases COM30 and the bridge; SCM stays on serial B
+        var build = await ScmTargetTests.Build(Path.Combine("c", "hello", "hello.c"));
+        string file = build.Map.Files.Single();
+        string host = Environment.GetEnvironmentVariable("Z180_WIFI_HOST") ?? "z180.local";
+        using var target = new ScmTarget(new TcpLink(host), "SC126 over WiFi only");
+        target.ConsoleOutput += b => { lock (_console) _console.Append(Encoding.Latin1.GetString(b)); };
+        target.Log += s => _output.WriteLine("log: " + s);
+        Assert.True(await target.ProbeAsync());
+        await Assert.ThrowsAsync<InvalidOperationException>(() => target.ResetAsync());
+        Assert.True(await target.ProbeAsync());
+        target.SetBreakpoint(build.Map.AddressesOf(file, 13)[0], true);
+        for (int round = 0; round < 2; round++)
+        {
+            await target.StartAsync(build, stopAtEntry: false).WaitAsync(TimeSpan.FromSeconds(30));
+            Assert.Equal(StopReason.Breakpoint, target.LastStop);
+            Assert.Equal(13, build.Map.Locate(target.ReadRegisters().PC)?.Line);
+        }
+        target.ClearBreakpoints();
+        Assert.Equal(StopReason.Exited, await target.ContinueAsync().WaitAsync(TimeSpan.FromSeconds(30)));
+        Assert.True(await target.ProbeAsync());
+    }
+
     [Fact]
     public async Task C_program_debugging_over_wifi()
     {

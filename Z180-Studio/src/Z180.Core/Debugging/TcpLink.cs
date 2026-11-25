@@ -39,6 +39,8 @@ public sealed class TcpLink : ISerialLink
 
     public bool HasUsb => _usb != null;
 
+    public bool CanReset => _usb is { CanReset: true };
+
     private void ReadLoop()
     {
         var buffer = new byte[4096];

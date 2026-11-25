@@ -27,7 +27,7 @@ public sealed class Az80TargetTests : IDisposable
         _session = new SimulatorSession(_board) { RealTime = false, StopOnTrap = false };
         _target = new ScmTarget(new SimulatorLink(_session) { ResetLine = false }, "aZ80")
         {
-            Baud = 57600, Cpu = CpuModel.Z80, BoardName = "aZ80", ResetButtonSeconds = 3,
+            Baud = 57600, Cpu = CpuModel.Z80, SoftReset = true, BoardName = "aZ80", ResetButtonSeconds = 3,
         };
         _target.ConsoleOutput += b => { lock (_console) _console.Append(Encoding.Latin1.GetString(b)); };
         _target.Log += s => _output.WriteLine("log: " + s);

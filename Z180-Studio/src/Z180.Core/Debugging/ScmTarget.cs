@@ -64,6 +64,13 @@ public sealed partial class ScmTarget : IDebugTarget
     /// <summary>Name of the board in messages ("SC126", "aZ80").</summary>
     public string BoardName { get; set; } = "SC126";
 
+    /// <summary>
+    /// true (aZ80): without a reset line, reset with SCM's RESET command or ask for the reset button.
+    /// false (SC126 over WiFi without USB): RESET is a cold start and would move SCM's console back to
+    /// serial A, away from the link - a start then goes without a reset and a reset is refused.
+    /// </summary>
+    public bool SoftReset { get; set; }
+
     /// <summary>Seconds to wait for the reset button when the link has no reset line and SCM does not answer.</summary>
     public double ResetButtonSeconds { get; set; } = 60;
 
@@ -258,7 +265,9 @@ public sealed partial class ScmTarget : IDebugTarget
     // ---- connection and reset -----------------------------------------------------------------
 
     /// <summary>Checks that SCM answers (Enter gives a prompt) without resetting the board.</summary>
-    public Task<bool> ProbeAsync() => Op(() =>
+    public Task<bool> ProbeAsync() => Op(PromptAnswers);
+
+    private bool PromptAnswers()
     {
         try
         {
@@ -269,12 +278,23 @@ public sealed partial class ScmTarget : IDebugTarget
         {
             return false;
         }
-    });
+    }
 
-    public Task ResetAsync() => Op(ResetCore);
+    public Task ResetAsync() => Op(() => ResetCore(forStart: false));
 
-    private void ResetCore()
+    private void ResetCore(bool forStart)
     {
+        if (!_link.CanReset && !SoftReset)
+        {
+            // checked before anything is sent: a key must not reach a running program. G with an
+            // address sets up a new user stack, so a start at the prompt needs no reset.
+            if (forStart && !ProgramRunning && PromptAnswers())
+            {
+                Log?.Invoke($"Started without a reset: {_link.Description} has no reset line");
+                return;
+            }
+            throw new InvalidOperationException($"{_link.Description} cannot reset the board: connect the USB cable, or press the reset button and type CONSOLE 2 on serial A, then connect again");
+        }
         _stopWaiter?.TrySetCanceled();
         _stopWaiter = null;
         string reply;
@@ -290,7 +310,7 @@ public sealed partial class ScmTarget : IDebugTarget
             }
             else if (CaptureAnswers("\r", EndsWithPrompt, 1))
             {
-                // no reset line (aZ80, WiFi without USB): SCM's RESET command restarts the monitor
+                // no reset line (aZ80): SCM's RESET command restarts the monitor
                 lock (_rxLock) _capture.Clear();
                 _link.Write(Encoding.Latin1.GetBytes("RESET\r"));
             }
@@ -441,7 +461,7 @@ public sealed partial class ScmTarget : IDebugTarget
 
     public async Task StartAsync(BuildResult build, bool stopAtEntry)
     {
-        await ResetAsync();
+        await Op(() => ResetCore(forStart: true));
         await LoadAsync(build);
         Map = build.Map;
         var temp = stopAtEntry ? new HashSet<ushort> { build.EntryPoint } : null;

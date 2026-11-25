@@ -27,7 +27,7 @@ public sealed class Az80BoardTests : IDisposable
         var p = SystemProfile.Az80;
         _target = new ScmTarget(new SerialPortLink(port, p.Baud, p.ResetLine), "aZ80")
         {
-            Baud = p.Baud, Cpu = CpuModel.Z80, BoardName = p.ShortName, ResetButtonSeconds = 5,
+            Baud = p.Baud, Cpu = CpuModel.Z80, SoftReset = true, BoardName = p.ShortName, ResetButtonSeconds = 5,
         };
         _target.ConsoleOutput += b => { lock (_console) _console.Append(Encoding.Latin1.GetString(b)); };
         _target.Log += s => _output.WriteLine("log: " + s);
