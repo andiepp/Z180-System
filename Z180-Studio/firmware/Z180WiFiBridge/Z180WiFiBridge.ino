@@ -1,29 +1,33 @@
 // ****************************************************************************
 // ***                                                                      ***
-// ***   ESP32-C3:   Z 1 8 0   W I F I   B R I D G E   1.1                   ***
+// ***   ESP32-C3:   Z 1 8 0   W I F I   B R I D G E   1.2                   ***
 // ***                                                                      ***
 // ****************************************************************************
 //
 //  Author:   Dr. Andreas Eppinger
-//  Version:  1.1 (2026-11-25) - reset over WiFi (two transistors, see below)
+//  Version:  1.2 (2026-11-25) - bridge on serial A (SCM's console after a reset): one transistor
+//            1.1 (2026-11-25) - reset over WiFi (two transistors, see below)
 //            1.0 (2026-11-24) - replaces SerialToWiFiHHB (2025, UDP to the HHB access point)
 //  Target:   ESP32-C3 Super Mini (XIAO-style), board "ESP32C3 Dev Module", USB CDC on boot
 //
-//  Connects the SC126's serial B to the home WiFi:
-//    - TCP port 2323: one client (Z180 Studio) - bytes pass unchanged to and from serial B
+//  Connects a serial port of the SC126 to the home WiFi. Serial A is the better place: SCM starts
+//  with its console there after every reset. On serial B SCM must be moved with CONSOLE 2.
+//    - TCP port 2323: one client (Z180 Studio) - bytes pass unchanged to and from the serial port
 //    - mDNS name z180.local
-//    - serial B: HWSerial(1) RX GPIO 9, TX GPIO 10, 115200 8N1 (as SerialToWiFiHHB)
+//    - serial port: HWSerial(1) RX GPIO 9, TX GPIO 10, 115200 8N1 (as SerialToWiFiHHB)
 //    - USB serial 115200: status ("?"), pin check ("p"), the IP address after connecting
 //    - TCP port 2324: control, one command line -> one answer line:
-//        ?        Z180 WiFi bridge 1.1 reset=0|1     (1 = the reset wiring passed TEST)
-//        RESET    OK or ERR text: reset, CONSOLE 2 typed on serial A, SCM's prompt seen on serial B
-//        TEST     RESET twice; the second one proves the reset line; OK is remembered (reset=1)
+//        ?        Z180 WiFi bridge 1.2 reset=0|1     (1 = the reset wiring passed TEST)
+//        RESET    OK A: reset, SCM's banner and prompt seen here (they also go to the TCP client)
+//                 OK B: no banner here, CONSOLE 2 typed on serial A, SCM's prompt seen here
+//                 ERR text
+//        TEST     RESET; on serial B twice (the second one proves the reset line); OK is remembered
 //        UNWIRED  forget it (reset=0)
-//  Wiring of the reset (both transistors: NPN such as BC547, emitter to GND, 10k base to GND):
+//  Wiring of the reset (transistors: NPN such as BC547, emitter to GND, 10k base to GND):
 //    GPIO 3 -- 10k -- base, collector to P8 /RESET
+//    only for a bridge on serial B, to type CONSOLE 2 on serial A:
 //    GPIO 4 -- 4k7 -- base, collector to RXA (RCBus pin RX); the UART output is inverted
-//  SCM starts with its console on serial A after every reset and uses serial B after CONSOLE 2
-//  (typed over the USB adapter, or here through GPIO 4). Graphics frames of programs on device 2 reach Z180 Studio the same way.
+// Graphics frames of programs on device 2 reach Z180 Studio the same way.
 //
 //  WiFi: secrets.h (copy secrets.example.h, never commit it): the regular network, the AUX one
 //  when the regular one does not connect within 12 s (alternating until one works).
@@ -43,7 +47,7 @@
 #error "Copy secrets.example.h to secrets.h and enter the WiFi name and password"
 #endif
 
-#define VERSION     "1.1"
+#define VERSION     "1.2"
 #define HOSTNAME    "z180"
 #define TCP_PORT    2323
 #define CTL_PORT    2324
@@ -100,8 +104,11 @@ static void status()
 
 // ---- reset ---------------------------------------------------------------------------------
 
-/// Collects serial B for ms milliseconds; with prompt = true ends early when SCM's "*" is the last character.
-static int listenB(uint32_t ms, bool prompt, bool &seen)
+static String heard;                // received during a reset
+
+/// Collects the serial port for ms milliseconds; with prompt = true ends early when SCM's "*" is the
+/// last character and, with banner = true, SCM's banner came before it.
+static int listenB(uint32_t ms, bool prompt, bool banner, bool &seen)
 {
     int count = 0;
     char last = 0;
@@ -113,9 +120,11 @@ static int listenB(uint32_t ms, bool prompt, bool &seen)
         {
             char c = SerialB.read();
             count++;
+            bytesFromZ180++;
+            if (heard.length() < 600) heard += c;
             if (c != ' ' && c != '\r' && c != '\n') last = c;
         }
-        if (prompt && last == '*')
+        if (prompt && last == '*' && (!banner || heard.indexOf("Small Computer Monitor") >= 0))
         {
             delay(30);                       // nothing more may follow the prompt
             if (SerialB.available() == 0) { seen = true; return count; }
@@ -125,32 +134,45 @@ static int listenB(uint32_t ms, bool prompt, bool &seen)
     return count;
 }
 
-/// Pulses /RESET, moves SCM's console to serial B and waits for the prompt. nullptr = done.
-static const char *resetZ180()
+/// Pulses /RESET. 'A': SCM's banner and prompt came here (the bridge is on serial A). 'B': CONSOLE 2
+/// typed on serial A brought SCM's prompt here. 0: error text in why.
+static char resetZ180(const char *&why)
 {
     bool seen;
+    heard = "";
     digitalWrite(PIN_RESET, HIGH);
     delay(100);
+    while (SerialB.available() > 0) SerialB.read();   // what a program was sending until now
     digitalWrite(PIN_RESET, LOW);
 
-    // DS1233 hold + SCM's start: banner on serial A about 1 s after the release. Typing earlier
-    // could overrun serial A before SCM reads it.
-    listenB(300, false, seen);               // rest of what a program was sending
-    if (listenB(1300, false, seen) > 8)
-        return "the Z180 kept sending: /RESET is not pulled low";
-
+    // DS1233 hold + SCM's start: the banner comes on serial A about 1 s after the release
+    int count = listenB(2500, true, true, seen);
+    if (seen)
+    {
+        int at = heard.indexOf("Small Computer Monitor");
+        while (at > 0 && (heard[at - 1] == '\r' || heard[at - 1] == '\n')) at--;
+        while (client && client.available() > 0) client.read();   // typed during the reset
+        if (client && client.connected()) client.print(heard.substring(at));
+        return 'A';
+    }
+    if (count > 8)
+    {
+        why = "data but no SCM banner after the reset (/RESET not pulled low, or jumper P3 fitted)";
+        return 0;
+    }
     for (int i = 0; i < 4; i++)
     {
         Serial0.print("\rCONSOLE 2\r");
         Serial0.flush();
-        listenB(700, true, seen);
+        listenB(700, true, false, seen);
         if (seen)
         {
-            while (client && client.available() > 0) client.read();   // typed during the reset
-            return nullptr;
+            while (client && client.available() > 0) client.read();
+            return 'B';
         }
     }
-    return "no SCM prompt on serial B (wiring, USB adapter without power on serial A, or jumper P3 fitted)";
+    why = "no SCM banner or prompt after the reset (reset wire, serial wiring, jumper P3 fitted)";
+    return 0;
 }
 
 static void control(String line)
@@ -172,17 +194,23 @@ static void control(String line)
     if (line == "RESET" || line == "TEST")
     {
         if (line == "RESET" && !wired) { ctl.print("ERR the reset wiring has not been tested (TEST)\r\n"); return; }
-        const char *error = resetZ180();
-        // after the first round SCM is on serial B and ignores serial A: only a real reset gives
-        // the second prompt
-        if (!error && line == "TEST")
+        const char *why = "";
+        char port = resetZ180(why);
+        // serial A: SCM's banner is the proof. Serial B: after the first round SCM ignores serial A,
+        // so only a real reset gives the second prompt
+        if (port == 'B' && line == "TEST")
         {
-            error = resetZ180();
-            if (error) error = "CONSOLE 2 works, but /RESET does not (GPIO 3, P8)";
-            else { wired = true; prefs.putBool("wired", true); }
+            port = resetZ180(why);
+            if (!port) why = "CONSOLE 2 works, but /RESET does not (GPIO 3, P8)";
         }
-        Serial.printf("%s: %s\n", line.c_str(), error ? error : "ok");
-        if (error) ctl.printf("ERR %s\r\n", error); else ctl.print("OK\r\n");
+        if (port && line == "TEST")
+        {
+            wired = true;
+            prefs.putBool("wired", true);
+        }
+        if (port) Serial.printf("%s: ok, serial %c\n", line.c_str(), port);
+        else Serial.printf("%s: %s\n", line.c_str(), why);
+        if (port) ctl.printf("OK %c\r\n", port); else ctl.printf("ERR %s\r\n", why);
         return;
     }
     ctl.print("ERR unknown command\r\n");
@@ -226,6 +254,7 @@ void setup()
     wired = prefs.getBool("wired", false);
 
     Serial.begin(BAUD);
+    Serial.setTxTimeoutMs(0);            // status text must never hold up the bridge (USB plugged in, port not open)
     SerialB.setRxBufferSize(2048);
     SerialB.begin(BAUD, SERIAL_8N1, PIN_RX, PIN_TX);
 

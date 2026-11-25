@@ -293,7 +293,7 @@ public sealed partial class ScmTarget : IDebugTarget
                 Log?.Invoke($"Started without a reset: {_link.Description} has no reset line");
                 return;
             }
-            throw new InvalidOperationException($"{_link.Description} cannot reset the board: connect the USB cable, or press the reset button and type CONSOLE 2 on serial A, then connect again");
+            throw new InvalidOperationException($"{_link.Description} cannot reset the board: press the reset button (with the bridge on serial B also type CONSOLE 2 on serial A), connect the USB cable, or wire and test the bridge's reset (manual 7.3)");
         }
         _stopWaiter?.TrySetCanceled();
         _stopWaiter = null;

@@ -218,7 +218,7 @@
                         </StackPanel>
                     </Border>
                     <ComboBox ItemsSource="{Binding Ports}" Text="{Binding BoardPort, UpdateSourceTrigger=LostFocus}" IsEditable="True"
-                              Width="106" Margin="6,0,0,0" VerticalAlignment="Center" IsEnabled="{Binding IsSimulator}"
+                              Width="128" Margin="6,0,0,0" VerticalAlignment="Center" IsEnabled="{Binding IsSimulator}"
                               ToolTip="{Binding PortToolTip}" DropDownOpened="Ports_DropDownOpened"/>
                     <TextBlock Text="{Binding Connection}" Foreground="{StaticResource Teal}" VerticalAlignment="Center" Margin="8,0,0,0" FontSize="12"/>
                     <Border Style="{StaticResource ToolSeparator}"/>
@@ -251,7 +251,7 @@
                     <Button Style="{StaticResource ToolButton}" Command="{Binding ResetCommand}" ToolTip="Reset: SCM restarts (Shift+F5). SC126: DTR line. aZ80: SCM's RESET command, or the reset button while a program runs">
                         <TextBlock Style="{StaticResource Glyph}" Text="&#xE72C;"/></Button>
                     <Border Style="{StaticResource ToolSeparator}"/>
-                    <ToggleButton IsChecked="{Binding RealTime}" Padding="10,4" VerticalAlignment="Center" IsEnabled="{Binding IsSimulator}"
+                    <ToggleButton IsChecked="{Binding RealTime}" Padding="10,4" VerticalAlignment="Center" Visibility="{Binding IsSimulator, Converter={StaticResource Visible}}"
                                   ToolTip="{Binding RealTimeToolTip}">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Style="{StaticResource Glyph}" Text="&#xE823;" Margin="0,0,6,0"/>

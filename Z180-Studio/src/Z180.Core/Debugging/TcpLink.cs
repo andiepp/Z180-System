@@ -4,8 +4,9 @@ using System.Text;
 namespace Z180.Core.Debugging;
 
 /// <summary>
-/// WiFi link: a TCP connection to the ESP32-C3 bridge, which passes bytes to and from the Z180's
-/// serial B. SCM starts with its console on serial A after every reset, so reset and the console
+/// WiFi link: a TCP connection to the ESP32-C3 bridge, which passes bytes to and from one of the Z180's
+/// serial ports. On serial A (firmware 1.2) SCM answers after every reset. On serial B, as SCM starts
+/// with its console on serial A after every reset, reset and the console
 /// switch go through the bridge's reset wiring (control port, firmware 1.1 with tested wiring), else
 /// through the USB link (DTR, then "CONSOLE 2" typed on serial A) when one is given.
 /// </summary>
@@ -16,7 +17,7 @@ public sealed class TcpLink : ISerialLink
     private readonly TcpClient _client;
     private readonly NetworkStream _stream;
     private readonly ISerialLink? _usb;
-    private readonly string _host;
+    private readonly System.Net.IPAddress _address;   // of the connection: no new name lookup (1.2 s for .local)
     private readonly int _controlPort;
     private readonly CancellationTokenSource _stop = new();
     private readonly object _usbLock = new();
@@ -25,7 +26,6 @@ public sealed class TcpLink : ISerialLink
     /// <param name="controlPort">Control port of the bridge; null: 2324 with the default port, else none.</param>
     public TcpLink(string host, int port = DefaultPort, ISerialLink? usb = null, int timeoutMs = 4000, int? controlPort = null)
     {
-        _host = host;
         _controlPort = controlPort ?? (port == DefaultPort ? DefaultControlPort : 0);
         _client = new TcpClient { NoDelay = true };
         if (!_client.ConnectAsync(host, port).Wait(timeoutMs))
@@ -34,6 +34,8 @@ public sealed class TcpLink : ISerialLink
             throw new IOException($"No connection to {host}:{port} within {timeoutMs / 1000.0:F0} s");
         }
         _stream = _client.GetStream();
+        _address = ((System.Net.IPEndPoint)_client.Client.RemoteEndPoint!).Address;
+        if (_address.IsIPv4MappedToIPv6) _address = _address.MapToIPv4();   // dual-mode socket
         _usb = usb;
         if (_usb != null) _usb.Received += OnUsb;
         if (_controlPort != 0)
@@ -62,9 +64,9 @@ public sealed class TcpLink : ISerialLink
     /// <summary>One command line to the bridge's control port, its answer line.</summary>
     private string Control(string command, int timeoutMs)
     {
-        using var client = new TcpClient { NoDelay = true };
-        if (!client.ConnectAsync(_host, _controlPort).Wait(Math.Min(timeoutMs, 2000)))
-            throw new IOException($"No connection to the control port {_host}:{_controlPort}");
+        using var client = new TcpClient(_address.AddressFamily) { NoDelay = true };
+        if (!client.ConnectAsync(_address, _controlPort).Wait(Math.Min(timeoutMs, 2000)))
+            throw new IOException($"No connection to the control port {_address}:{_controlPort}");
         using var stream = client.GetStream();
         stream.ReadTimeout = timeoutMs;
         stream.Write(Encoding.ASCII.GetBytes(command + "\r\n"));
@@ -114,9 +116,10 @@ public sealed class TcpLink : ISerialLink
         {
             if (asserted) return true;   // the bridge times the whole reset
             string answer = Control("RESET", 8000);
-            if (answer != "OK")
+            if (!answer.StartsWith("OK", StringComparison.Ordinal))
                 throw new IOException($"The bridge could not reset the Z180: {(answer.Length > 0 ? answer : "no answer")}");
-            // SCM's banner went to serial A
+            if (answer == "OK A") return true;   // the bridge is on serial A: SCM's own banner comes over the link
+            // bridge on serial B: SCM's banner went to serial A
             Received?.Invoke(Encoding.ASCII.GetBytes("\r\n\r\nSmall Computer Monitor (reset over WiFi)\r\n*"));
             return true;
         }

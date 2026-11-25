@@ -27,15 +27,19 @@ internal sealed class SimulatedBridge : IDisposable
     public int ControlPort { get; }
     public int Resets { get; private set; }
 
-    public SimulatedBridge(SimulatorSession session)
+    /// <summary>The bridge on serial A (SCM's console after a reset) instead of serial B.</summary>
+    private readonly bool _serialA;
+
+    public SimulatedBridge(SimulatorSession session, bool serialA = false)
     {
+        _serialA = serialA;
         _control.Start();
         ControlPort = ((IPEndPoint)_control.LocalEndpoint).Port;
         new Thread(ServeControl) { IsBackground = true }.Start();
         _session = session;
         _listener.Start();
         Port = ((IPEndPoint)_listener.LocalEndpoint).Port;
-        session.Board!.Chip.Asci1.Transmitted += b =>
+        (serialA ? session.Board!.Chip.Asci0 : session.Board!.Chip.Asci1).Transmitted += b =>
         {
             var swallow = _swallow;
             if (swallow != null) lock (swallow) swallow.Append((char)b);
@@ -78,11 +82,27 @@ internal sealed class SimulatedBridge : IDisposable
         try
         {
             _session.ResetAsync().Wait(10000);
+            if (_serialA)
+            {
+                for (int i = 0; i < 200; i++)
+                {
+                    string text;
+                    lock (b) text = b.ToString();
+                    int banner = text.IndexOf("Small Computer Monitor", StringComparison.Ordinal);
+                    if (banner >= 0 && text.TrimEnd().EndsWith('*'))
+                    {
+                        foreach (char c in text[banner..]) _toClient.Add((byte)c);
+                        return "OK A";
+                    }
+                    Thread.Sleep(10);
+                }
+                return "ERR no SCM banner";
+            }
             lock (b) b.Clear();
             _session.SendConsole("\rCONSOLE 2\r"u8);
             for (int i = 0; i < 200; i++)
             {
-                lock (b) if (b.ToString().TrimEnd().EndsWith('*')) return "OK";
+                lock (b) if (b.ToString().TrimEnd().EndsWith('*')) return "OK B";
                 Thread.Sleep(10);
             }
             return "ERR no SCM prompt on serial B";
@@ -120,7 +140,11 @@ internal sealed class SimulatedBridge : IDisposable
             while ((n = stream.Read(buffer, 0, buffer.Length)) > 0)
             {
                 byte[] data = buffer[..n];
-                _session.WithMachine(b => ((Z180.Core.Machine.Sc126Board)b).Chip.Asci1.Receive(data));
+                _session.WithMachine(b =>
+                {
+                    var chip = ((Z180.Core.Machine.Sc126Board)b).Chip;
+                    (_serialA ? chip.Asci0 : chip.Asci1).Receive(data);
+                });
             }
         }
         catch (Exception) { }
@@ -228,6 +252,31 @@ public sealed class WifiLinkTests : IDisposable
         target.SendConsole("x"u8);
         await run.WaitAsync(TimeSpan.FromSeconds(10));
         Assert.Equal(StopReason.Exited, target.LastStop);
+    }
+
+    [Fact]
+    public async Task Bridge_on_serial_A_answers_after_every_reset_and_shows_the_real_banner()
+    {
+        await _session.ResetAsync();
+        using var bridge = new SimulatedBridge(_session, serialA: true) { Wired = true };
+        using var target = new ScmTarget(new TcpLink("127.0.0.1", bridge.Port, controlPort: bridge.ControlPort), "SC126 over WiFi");
+        target.ConsoleOutput += b => { lock (_console) _console.Append(Encoding.Latin1.GetString(b)); };
+        target.Log += s => _output.WriteLine("log: " + s);
+        Assert.True(await target.ProbeAsync());      // no CONSOLE 2 needed
+        await target.ResetAsync();
+        Assert.Contains("Small Computer Monitor - SC126", Console);
+        Assert.DoesNotContain("reset over WiFi", Console);
+
+        var run = target.StartAsync(EndlessLoop(), stopAtEntry: false);
+        for (int i = 0; i < 400 && !target.ProgramRunning; i++) await Task.Delay(20);
+        await target.ResetAsync();
+        await run.WaitAsync(TimeSpan.FromSeconds(10));
+        var build = await ScmTargetTests.Build(Path.Combine("c", "hello", "hello.c"));
+        await target.StartAsync(build, stopAtEntry: true).WaitAsync(TimeSpan.FromSeconds(30));
+        Assert.Equal(StopReason.Entry, target.LastStop);
+        Assert.Equal(StopReason.Exited, await target.ContinueAsync().WaitAsync(TimeSpan.FromSeconds(30)));
+        Assert.Contains("counter = 3", Console);
+        Assert.Equal(4, bridge.Resets);            // F5 resets too
     }
 
     private static BuildResult EndlessLoop() => new()

@@ -167,7 +167,7 @@ public sealed partial class MainViewModel
                 Status = answers
                     ? $"Connected to the {system.ShortName} on {BoardPort} (SCM prompt) - F5 resets the board, loads and starts the program"
                     : wifi
-                        ? tcp is { BridgeReset: true } ? $"{BoardPort} is connected but SCM does not answer on serial B - Shift+F5 resets the board over WiFi" : $"{BoardPort} is connected but SCM does not answer on serial B - plug in the USB cable ({_settings.ResetPort}) and press Shift+F5, or type CONSOLE 2 on serial A"
+                        ? tcp is { BridgeReset: true } ? $"{BoardPort} is connected but SCM does not answer (a program runs?) - Shift+F5 resets the board over WiFi" : $"{BoardPort} is connected but SCM does not answer - bridge on serial A: press the reset button; on serial B: plug in the USB cable ({_settings.ResetPort}) and press Shift+F5, or type CONSOLE 2 on serial A"
                         : system.ResetLine
                             ? $"{BoardPort} is open but SCM does not answer - Shift+F5 resets the board (DTR)"
                             : $"{BoardPort} is open but SCM does not answer - press the RESET button of the {system.ShortName}";

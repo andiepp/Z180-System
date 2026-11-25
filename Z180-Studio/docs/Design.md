@@ -154,3 +154,8 @@ second prompt - and stores the result; without it Z180 Studio behaves as in 1.1.
 ROM byte 0040h = 2 (USB console silent after every reset), SCM's `RESET` (cold start, back to serial A).
 Checked: simulated wired bridge (reset of a running program, F5, errors), the firmware's pins on the C3,
 normal WiFi debugging with firmware 1.1 on the board. Open: the wiring itself.
+
+**Update (1.2.1, firmware 1.2):** the user moved the bridge to serial A, where SCM answers after every reset:
+no `CONSOLE 2`, one transistor (GPIO 3 to /RESET, built 2026-11-25). The firmware recognises the port by SCM's
+banner (`OK A` / `OK B`) and passes the banner on. Verified on the board: `TEST` OK A, reset 1.05 s (bridge) /
+1.27 s (app), three resets of a running endless loop, F5 over a running program, graphics pixel-identical.

@@ -1,12 +1,14 @@
 using System.Text;
 using Xunit.Abstractions;
+using Z180.Core.Build;
 using Z180.Core.Debugging;
 
 namespace Z180.Core.Tests;
 
 /// <summary>
-/// The real SC126 over WiFi: ESP32-C3 bridge (z180.local:2323) on serial B, reset and CONSOLE 2 via
-/// the USB adapter (COM30). Run on purpose: --filter Category=BoardWifi.
+/// The real SC126 over WiFi: ESP32-C3 bridge (z180.local:2323). Reset by the bridge when its wiring
+/// passed TEST (serial A or B), else with CONSOLE 2 via the USB adapter (COM30).
+/// Run on purpose: --filter Category=BoardWifi.
 /// Z180_WIFI_HOST / Z180_BOARD_PORT override the defaults.
 /// </summary>
 [Trait("Category", "BoardWifi")]
@@ -23,7 +25,10 @@ public sealed class WifiBoardTests : IDisposable
         _output = output;
         string host = Environment.GetEnvironmentVariable("Z180_WIFI_HOST") ?? "z180.local";
         string port = Environment.GetEnvironmentVariable("Z180_BOARD_PORT") ?? "COM30";
-        _link = new TcpLink(host, TcpLink.DefaultPort, new SerialPortLink(port));
+        ISerialLink? usb = null;
+        try { usb = new SerialPortLink(port); } catch (Exception) { /* no USB adapter */ }
+        _link = new TcpLink(host, TcpLink.DefaultPort, usb);
+        _output.WriteLine(_link.Description);
         _target = new ScmTarget(_link, "SC126 over WiFi");
         _target.ConsoleOutput += b => { lock (_console) _console.Append(Encoding.Latin1.GetString(b)); };
         _target.Log += s => _output.WriteLine("log: " + s);
@@ -54,6 +59,11 @@ public sealed class WifiBoardTests : IDisposable
     [Fact]
     public async Task Without_usb_a_start_needs_no_reset_and_a_reset_is_refused()
     {
+        if (_link.BridgeReset)
+        {
+            _output.WriteLine("not applicable: the bridge can reset");
+            return;
+        }
         await _target.ResetAsync();
         _target.Dispose();              // releases COM30 and the bridge; SCM stays on serial B
         var build = await ScmTargetTests.Build(Path.Combine("c", "hello", "hello.c"));
@@ -75,6 +85,43 @@ public sealed class WifiBoardTests : IDisposable
         target.ClearBreakpoints();
         Assert.Equal(StopReason.Exited, await target.ContinueAsync().WaitAsync(TimeSpan.FromSeconds(30)));
         Assert.True(await target.ProbeAsync());
+    }
+
+    /// <summary>The bridge stops programs that never return and ignore the console.</summary>
+    [Fact]
+    public async Task The_bridge_resets_a_running_program()
+    {
+        if (!_link.BridgeReset)
+        {
+            _output.WriteLine("not applicable: the reset wiring has not passed TEST");
+            return;
+        }
+        var loop = new BuildResult
+        {
+            Success = true, EntryPoint = 0x8000,
+            Image = new[] { new IntelHex.Segment(0x8000, new byte[] { 0xF3, 0x18, 0xFE }) },   // DI, JR $
+        };
+        for (int round = 0; round < 3; round++)
+        {
+            var run = _target.StartAsync(loop, stopAtEntry: false);
+            for (int i = 0; i < 400 && !_target.ProgramRunning; i++) await Task.Delay(20);
+            Assert.True(_target.ProgramRunning);
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            await _target.ResetAsync();
+            _output.WriteLine($"reset of a running program: {sw.Elapsed.TotalSeconds:F2} s");
+            await run.WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.False(_target.ProgramRunning);
+            Assert.True(await _target.ProbeAsync());
+        }
+        // F5 while the loop runs: reset, load, start
+        _ = _target.StartAsync(loop, stopAtEntry: false);
+        for (int i = 0; i < 400 && !_target.ProgramRunning; i++) await Task.Delay(20);
+        var build = await ScmTargetTests.Build(Path.Combine("c", "hello", "hello.c"));
+        await _target.StartAsync(build, stopAtEntry: true).WaitAsync(TimeSpan.FromSeconds(30));
+        Assert.Equal(StopReason.Entry, _target.LastStop);
+        Assert.Equal(StopReason.Exited, await _target.ContinueAsync().WaitAsync(TimeSpan.FromSeconds(30)));
+        Assert.Contains("counter = 3", Console);
+        Assert.Contains("Small Computer Monitor", Console);
     }
 
     [Fact]
