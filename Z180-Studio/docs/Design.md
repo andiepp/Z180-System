@@ -109,16 +109,16 @@ ZASMO stays untouched in History as the reference.
 | D1 | Assembler | zmac for assembler files (existing demos, ZASMO listings); z88dk-z80asm only inside C builds. No own assembler (unlike IM6100 Studio, the Z180 instruction set is large and zmac is proven). |
 | D2 | Monitor port in WiFi mode | `CONSOLE B` sent by the IDE over USB once, or a rebuilt SCM ROM with serial B as default console (needs reprogramming U1 - later, only if wanted) |
 | D3 | Reset over WiFi | small mod: C3 GPIO (open drain) to P8 reset, like the RTS mod on serial A |
-| D4 | Repository | local git in H:\Z180-System (installers, zips and ZASMO bin/obj ignored); GitHub (private) later |
+| D4 | Repository | local git in the project folder (installers, zips and ZASMO bin/obj ignored); GitHub (private) later |
 | D5 | SCM version | read the board's version (`?`/banner) and use the matching ROM image in the simulator |
 | D6 | Editor control | AvalonEdit NuGet package (MIT) - first external UI package; needed for C/asm colouring and the gutter |
 | D7 | Test programs | ZEXDOC/ZEXALL (public, GPL) downloaded into tests/ - needs your OK for the download |
-| D8 | Toolchain location | z88dk and zmac copied to I:\Z180-Toolchain (like the other toolchains on I:), path in settings |
+| D8 | Toolchain location | z88dk and zmac copied to one toolchain folder outside the repository, path in settings |
 
 ## 6. Extension: the aZ80 (Z80) system (Z180 Studio 1.1, 2026-11-24)
 
-Request: the IDE should also work with the user's second computer, the aZ80 (Attraktor e.V., hardware in
-`X:\Projects\Applications\Z80_Attraktor\aZ80_Computer\Hardware`), over USB.
+Request: the IDE should also work with the user's second computer, the aZ80 (Attraktor e.V., hardware
+documentation in the repository's `Z80-System` folder), over USB.
 
 Facts checked on the board (2026-11-24):
 - Z80 at 3.6864 MHz; 6850 ACIA at 80h/81h, 57600 8N1; DIO card at port 00h (LEDs out, buttons in);

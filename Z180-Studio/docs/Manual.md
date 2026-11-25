@@ -143,19 +143,24 @@ Differences from the SC126 that matter for programs and debugging:
 
 ## 2. Installing and starting
 
-**Toolchains.** Z180 Studio uses zmac and z88dk from `I:\Z180-Toolchain` (`zmac\zmac.exe`,
-`z88dk\bin\zcc.exe`); the folder can be changed in the settings file.
+**Toolchains.** Z180 Studio uses zmac and z88dk. They are in one folder, the toolchain folder, with the
+subfolders `zmac` (`zmac\zmac.exe`) and `z88dk` (`z88dk\bin\zcc.exe`). Enter this folder as `ToolchainRoot` in
+the settings file when it is somewhere else on your PC, while Z180 Studio is closed (it writes the file when it
+closes). In the file, backslashes are written twice, for example
+`"ToolchainRoot": "D:\\Tools\\Z180-Toolchain"`.
 
 **Installing.** `tools\Publish-Z180Studio.ps1` runs the tests, publishes one self-contained
 Z180Studio.exe (no .NET installation needed) with the ROMs of both systems, the runtime library and the examples, installs
-it to `%LocalAppData%\Programs\Z180 Studio` and puts the shortcut "Z180 Studio" on the desktop.
+it to `%LocalAppData%\Programs\Z180 Studio` and puts the shortcut "Z180 Studio" on the desktop. Run it in
+PowerShell from the `Z180-Studio` folder of the repository:
 
 ```
-& H:\Z180-System\Z180-Studio\tools\Publish-Z180Studio.ps1
+& .\tools\Publish-Z180Studio.ps1
 ```
 
 **Settings** (open files, breakpoints, target, ports, window) are kept in
-`%AppData%\Z180 Studio\settings.json`. The manual (F1) is written to `H:\Z180-System\docs`.
+`%AppData%\Z180 Studio\settings.json`. The manual (F1) is written to the folder
+`ManualFolder` of the settings, or next to them when that folder cannot be used.
 
 **Starting.** At the start Z180 Studio boots SCM in the simulator of the system selected last: the console
 shows "Small Computer Monitor - SC126" (SC126) or "Small Computer Monitor - RC2014" (aZ80) and the prompt. The
@@ -427,10 +432,10 @@ adapter on the serial A header. With one transistor it also resets the Z180:
 
 The ZASMO modification brings /RESET to the CTS pin of the serial A header, so that pin can be used if it
 connects to P8 (check it with a meter). Do not connect the C3 directly: /RESET is a 5 V line, and the
-firmware drives GPIO 3 low when idle, which would hold the Z180 in reset. Test the wiring once:
+firmware drives GPIO 3 low when idle, which would hold the Z180 in reset. Test the wiring once, from the `Z180-Studio` folder of the repository:
 
 ```
-& H:\Z180-System\Z180-Studio\tools\Test-WifiReset.ps1
+& .\tools\Test-WifiReset.ps1
 ```
 
 The bridge resets the Z180 and answers `OK A` when SCM's banner arrives; only then does it remember the
@@ -838,13 +843,13 @@ kept.
 
 | Name | Code | Description |
 |---|---|---|
-| `ToolchainRoot` | I:\Z180-Toolchain | folder with zmac and z88dk |
+| `ToolchainRoot` | folder | the toolchain folder with zmac and z88dk (section 2) |
 | `System` | SC126 | the selected system: SC126 or aZ80 |
 | `BoardPort` | COM port or host | SC126 port box: COM port of the USB adapter, or the WiFi bridge |
 | `Az80Port` | COM port | aZ80 port box: COM port of its USB adapter |
 | `WifiHost` | z180.local | the WiFi bridge, offered in the port list |
 | `ResetPort` | COM port | USB adapter used for reset and CONSOLE 2 over WiFi (bridge on serial B; set it when the adapter has another number) |
-| `ManualFolder` | H:\Z180-System\docs | where F1 writes and opens the manual |
+| `ManualFolder` | folder | where F1 writes and opens the manual |
 
 ### 9.11 zmac directives
 
@@ -941,7 +946,7 @@ RGB565).
 
 | Problem | What to do |
 |---|---|
-| zmac or z88dk not found | the toolchains must be in I:\Z180-Toolchain (or ToolchainRoot in the settings) |
+| zmac or z88dk not found | the toolchains must be in the folder ToolchainRoot of the settings (section 2) |
 | the COM port cannot be opened | the adapter is unplugged, has another number on this PC (7.1), or another program (terminal) uses it |
 | SC126: no answer over USB | the right COM port? Jumper P3 removed? Power on? Shift+F5 resets |
 | over WiFi: "cannot reset the board" | no USB cable (7.3): at the SCM prompt F5 starts without a reset; a running program needs the USB cable or the reset button |

@@ -16,10 +16,15 @@ public class ManualTests(ITestOutputHelper output)
         throw new DirectoryNotFoundException("Z180-Studio");
     }
 
-    /// <summary>Windows numbers the ports differently on every PC.</summary>
+    /// <summary>
+    /// Ports and drives differ on every PC. The one allowed path is the D:\\Tools example of a settings entry.
+    /// </summary>
     [Fact]
-    public void The_manual_names_no_com_port_numbers() =>
+    public void The_manual_names_no_com_port_numbers_and_no_folders_of_one_pc()
+    {
         Assert.DoesNotMatch(@"\bCOM ?\d+\b", Manual());
+        Assert.DoesNotMatch(@"\b[A-Z]:[\\/]", Manual().Replace(@"D:\\Tools\\Z180-Toolchain", ""));
+    }
 
     [Fact]
     public async Task Programs_of_the_manual_build_for_both_systems()

@@ -33,7 +33,8 @@ dotnet test tests/Z180.Core.Tests --filter "Category=Board"          # real SC12
 
 ## Build pipeline (Z180.Core.Build)
 
-Toolchains in `I:\Z180-Toolchain` (zmac 18oct2022, z88dk 2.3), set in `ToolchainSettings`.
+Toolchains (zmac 18oct2022, z88dk 2.3) in one folder: `ToolchainSettings` for the tests, `ToolchainRoot` in the
+settings file for the app.
 
 - **Assembler** (`.z`, `.asm`, ...): `zmac --z180`; the line map comes from zmac's `.bds` debug file
   (follows `include`), errors from `file(line) : message`.
@@ -53,7 +54,7 @@ Toolchains in `I:\Z180-Toolchain` (zmac 18oct2022, z88dk 2.3), set in `Toolchain
 
 - Install: `tools/Publish-Z180Studio.ps1` (tests, single-file exe, `%LocalAppData%\Programs\Z180 Studio`,
   desktop shortcut "Z180 Studio"). Rerun it after changes.
-- Manual: `docs/Manual.md` -> `H:\Z180-System\docs\Z180 Studio Manual.pdf` (`python tools/manual_pdf.py`,
+- Manual: `docs/Manual.md` -> `../docs/Z180 Studio Manual.pdf` (`python tools/manual_pdf.py`,
   needs the `markdown` package and Edge); embedded, F1 opens it. Help (F2): `python tools/make_help.py`
   turns the manual's chapter 9 into `src/Z180.Studio/Help/help.json`; `HelpTests` check that every
   mnemonic, library function and SCM API call has an entry. Icon: `python tools/make_icon.py src/Z180.Studio/Z180Studio.ico`.

@@ -5155,8 +5155,8 @@
  },
  {
   "name": "ToolchainRoot",
-  "code": "I:\\Z180-Toolchain",
-  "text": "folder with zmac and z88dk",
+  "code": "folder",
+  "text": "the toolchain folder with zmac and z88dk (section 2)",
   "section": "9.10 Settings",
   "area": "Settings",
   "related": [
@@ -5251,7 +5251,7 @@
  },
  {
   "name": "ManualFolder",
-  "code": "H:\\Z180-System\\docs",
+  "code": "folder",
   "text": "where F1 writes and opens the manual",
   "section": "9.10 Settings",
   "area": "Settings",

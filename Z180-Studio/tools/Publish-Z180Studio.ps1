@@ -11,10 +11,10 @@
     3. Copies it to %LocalAppData%\Programs\Z180 Studio - the shortcut starts that copy, so a later
        build in the repository does not disturb a running application - and creates the desktop
        shortcut "Z180 Studio" (skip with -NoShortcut).
-    Settings stay in %AppData%\Z180 Studio. The toolchains are used from I:\Z180-Toolchain.
+    Settings stay in %AppData%\Z180 Studio. The toolchains are used from the toolchain folder.
 
 .EXAMPLE
-    & H:\Z180-System\Z180-Studio\tools\Publish-Z180Studio.ps1
+    & .\tools\Publish-Z180Studio.ps1
 #>
 [CmdletBinding()]
 param(
