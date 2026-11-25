@@ -16,6 +16,11 @@ public class ManualTests(ITestOutputHelper output)
         throw new DirectoryNotFoundException("Z180-Studio");
     }
 
+    /// <summary>Windows numbers the ports differently on every PC.</summary>
+    [Fact]
+    public void The_manual_names_no_com_port_numbers() =>
+        Assert.DoesNotMatch(@"\bCOM ?\d+\b", Manual());
+
     [Fact]
     public async Task Programs_of_the_manual_build_for_both_systems()
     {

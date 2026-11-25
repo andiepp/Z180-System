@@ -5187,8 +5187,8 @@
  },
  {
   "name": "BoardPort",
-  "code": "COM30",
-  "text": "SC126 port box: COM port (USB) or host (WiFi)",
+  "code": "COM port or host",
+  "text": "SC126 port box: COM port of the USB adapter, or the WiFi bridge",
   "section": "9.10 Settings",
   "area": "Settings",
   "related": [
@@ -5203,7 +5203,7 @@
  },
  {
   "name": "Az80Port",
-  "code": "COM33",
+  "code": "COM port",
   "text": "aZ80 port box: COM port of its USB adapter",
   "section": "9.10 Settings",
   "area": "Settings",
@@ -5235,8 +5235,8 @@
  },
  {
   "name": "ResetPort",
-  "code": "COM30",
-  "text": "USB adapter used for reset and CONSOLE 2 over WiFi",
+  "code": "COM port",
+  "text": "USB adapter used for reset and CONSOLE 2 over WiFi (bridge on serial B; set it when the adapter has another number)",
   "section": "9.10 Settings",
   "area": "Settings",
   "related": [

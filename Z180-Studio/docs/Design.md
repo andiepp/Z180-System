@@ -16,14 +16,14 @@ a help window (F2), installed with a Publish script and a desktop shortcut.
 | R3 | Simulator and real board | same Run/Step/Breakpoint commands; target switch Simulator / Board (USB) / Board (WiFi) |
 | R4 | Debugging | run, stop, step into, step over, run to cursor, several breakpoints, registers (main + alternate, flags, IX, IY, SP, I, R, MMU), memory, disassembly, C source lines |
 | R5 | Virtual I/O | LED port 0x0D, SC717 PIO (0x68) ports A/B with switches for inputs and LEDs for outputs, SC718 CTC (0x88) channel state |
-| R6 | WiFi | the ESP32-C3 on serial B becomes a transparent WiFi bridge; the IDE talks TCP instead of COM30 |
+| R6 | WiFi | the ESP32-C3 on serial B becomes a transparent WiFi bridge; the IDE talks TCP instead of USB |
 | R7 | Graphics display | an emulated 320x240 display in the IDE, driven by escape frames from programs in the simulator or on the board; the CYD display stays usable |
 | R8 | Console, help, manual | terminal pane to SCM/CP/M, F2 help window (instructions, SCM commands and API, graphics frames, library), F1 manual PDF |
 
 ## 2. Facts it builds on (checked 2026-11-24)
 
 - SC126: Z8S180 at 18.432 MHz, internal I/O relocated to 0xC0 (ASCI0/1, PRT, MMU, DMA), LEDs at 0x0D,
-  ROM U1 = SCM S6, U2 = RomWBW, jumper P3 selects. Console serial A = FTDI on COM30, 115200 8N1.
+  ROM U1 = SCM S6, U2 = RomWBW, jumper P3 selects. Console serial A = FTDI USB adapter, 115200 8N1.
 - SCM answers a CR with `Small Computer Monitor - SC126` and `*`. ZASMO used its text commands:
   Intel HEX paste, `G`, `B`, `S`, `R`, `M`, and the board mod P8-Reset <- serial A CTS (PC RTS resets the Z180).
 - SCM breakpoints and single steps replace an instruction by `RST 28`; an unexpected `RST 28` stops with
@@ -66,7 +66,7 @@ address <-> source-line table, which drives breakpoints, the current-line marker
 
 **Debug engine.** One interface, two implementations:
 - *Simulator*: direct access to CPU and memory; breakpoints are checked by the core (no memory patching).
-- *Board*: SCM text protocol over a byte stream (COM30 or TCP). Reset by RTS, download as Intel HEX,
+- *Board*: SCM text protocol over a byte stream (USB serial or TCP). Reset by RTS, download as Intel HEX,
   breakpoints as `RST 28` bytes written with `M`, step with SCM `S` (or a planted `RST 28` at the
   predicted next instruction for step over), registers parsed from the stop message, memory with `M`,
   I/O with `I`/`O`. Same idea as IM6100 Studio 1.4.
@@ -95,7 +95,7 @@ port, address and layout.
 | S2 | SC126 system model, boots SCM ROM | the simulator shows the SCM prompt and runs the LED demo from the console |
 | S3 | Build pipeline zmac + z88dk, line tables | ZASMO demos and a C test build; addresses map to lines |
 | S4 | WPF window, editor, simulator debugging, I/O pane | step/breakpoints/registers in asm and C in the simulator |
-| S5 | Board link on COM30 | download, run, breakpoints, step, registers on the board == simulator trace |
+| S5 | Board link over USB | download, run, breakpoints, step, registers on the board == simulator trace |
 | S6 | Graphics protocol, libraries, display pane (+ CYD firmware update) | a demo draws the same picture in sim, IDE-from-board and on the CYD |
 | S7 | C3 WiFi bridge firmware + TCP transport | S5 tests pass over WiFi without USB data |
 | S8 | Manual, help window, examples, publish script, shortcut | installed Z180 Studio 1.0, manual PDF on F1 |
@@ -118,7 +118,7 @@ ZASMO stays untouched in History as the reference.
 ## 6. Extension: the aZ80 (Z80) system (Z180 Studio 1.1, 2026-11-24)
 
 Request: the IDE should also work with the user's second computer, the aZ80 (Attraktor e.V., hardware in
-`X:\Projects\Applications\Z80_Attraktor\aZ80_Computer\Hardware`), on COM33.
+`X:\Projects\Applications\Z80_Attraktor\aZ80_Computer\Hardware`), over USB.
 
 Facts checked on the board (2026-11-24):
 - Z80 at 3.6864 MHz; 6850 ACIA at 80h/81h, 57600 8N1; DIO card at port 00h (LEDs out, buttons in);

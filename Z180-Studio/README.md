@@ -4,7 +4,7 @@ Development environment for the SC126 Z180 system (Z8S180, SCM / RomWBW, SC717 P
 Z80 system (SCM, 6850 ACIA, Digital I/O card):
 assembler and C programs, a simulator of the whole computer, debugging on the simulator and the real
 board (USB or WiFi), virtual I/O, an emulated graphics display, console, help and manual.
-Since 1.1 also for the aZ80 Z80 system (Attraktor e.V.; SCM 1.0.0 R1, 6850 ACIA, COM33 57600): the
+Since 1.1 also for the aZ80 Z80 system (Attraktor e.V.; SCM 1.0.0 R1, 6850 ACIA, USB 57600): the
 system box in the toolbar switches simulator, board link, builds, I/O card and examples (Design.md section 6).
 Successor of ZASMO. Design and steps: [docs/Design.md](docs/Design.md).
 
@@ -16,7 +16,7 @@ Successor of ZASMO. Design and steps: [docs/Design.md](docs/Design.md).
 | S2 | SC126 system model, boots SCM | done: SCM S6 1.3.1 boots, `help`/`devices` identical to the board, hex download + `g 8000` LED demo at 209.9 ms period; runs 4x real time |
 | S3 | Build pipeline zmac + z88dk | done: all 13 ZASMO demos assemble (byte-identical to their old listings), C programs build and run under SCM in the simulator, address <-> line maps for asm and C |
 | S4 | WPF window, simulator debugging | done: editor (AvalonEdit), build, run, breakpoints on source lines, line and instruction steps, registers/flags/memory editable, disassembly, LEDs/PIO/CTC with virtual PIO inputs, SCM console; verified with scripted runs |
-| S5 | Board link COM30 | open |
+| S5 | Board link over USB | done: download, breakpoints, steps and registers through SCM on the real board |
 | S6 | Graphics display | done: frame protocol, gfx.h/gfx.c and gfx.inc, Display card fed by the console (simulator and board) and the simulator's serial B; board picture pixel-identical to the simulator; CYD firmware 2.0 written and compiled (flashing with S7) |
 | S7 | WiFi bridge | done: ESP32-C3 bridge 1.0 (home WiFi + AUX fallback, z180.local, TCP 2323 = serial B) flashed; debugging and graphics over WiFi on the real board (line step 68 ms, picture pixel-identical); CYD flashing postponed |
 | S8 | Manual, help, installer | done: Z180 Studio 1.0 installed (desktop shortcut), manual (27 pages, F1), help window (274 entries, F2), icon |
@@ -28,7 +28,7 @@ Successor of ZASMO. Design and steps: [docs/Design.md](docs/Design.md).
 dotnet build Z180Studio.slnx
 dotnet test tests/Z180.Core.Tests --filter "Category!=Long&Category!=Board"   # unit + toolchain tests, ~20 s
 dotnet test tests/Z180.Core.Tests -c Release --filter "Category=Long" # ZEXDOC + ZEXALL, ~4 min
-dotnet test tests/Z180.Core.Tests --filter "Category=Board"          # real SC126 on COM30, ~2 min
+dotnet test tests/Z180.Core.Tests --filter "Category=Board"          # real SC126 over USB, ~2 min (port: Z180_BOARD_PORT)
 ```
 
 ## Build pipeline (Z180.Core.Build)
@@ -71,7 +71,7 @@ Toolchains in `I:\Z180-Toolchain` (zmac 18oct2022, z88dk 2.3), set in `Toolchain
 
 ![Debugging hello.c on the SC126](docs/images/main-window-board.png)
 
-The board target talks to SCM S6 1.3.1 on serial A (COM30, 115200):
+The board target talks to SCM S6 1.3.1 on serial A (USB, 115200):
 - **Reset**: DTR (ZASMO modification: DTR asserted holds the Z180 in reset); opening the port does not reset.
 - **Download**: Intel HEX records at full speed (SCM answers `Ready`), read back with `M` and compared.
   2 KB: 0.5 s download + 1.3 s verify.
@@ -130,7 +130,7 @@ Programs draw on a 320 x 240 RGB565 screen by sending frames on a serial device:
   port 2323 unchanged to and from serial B. USB serial: `?` shows IP, RSSI and byte counts.
 - In Z180 Studio choose "SC126 board" and enter `z180.local` (or an IP) in the port box.
 - SCM starts with its console on serial A after every reset (ROM byte 0040h), so reset (DTR) and
-  `CONSOLE 2` go through the USB adapter (COM30) when it is plugged in; a silent SCM is switched
+  `CONSOLE 2` go through the USB adapter when it is plugged in; a silent SCM is switched
   automatically when connecting. Without the USB cable: press reset and type CONSOLE 2 on serial A.
 - Measured on the board: reset + console switch 1.1-2.1 s, 2 KB download + verify 1.6 s,
   line step 68-81 ms, instruction step 56-64 ms.

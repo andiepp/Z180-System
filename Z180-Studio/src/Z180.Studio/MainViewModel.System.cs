@@ -4,8 +4,8 @@ using Z180.Core.Machine;
 namespace Z180.Studio;
 
 /// <summary>
-/// The system Z180 Studio works with: the SC126 (Z180, SCM 1.3.1, COM30 115200, DTR reset) or the
-/// aZ80 (Z80 at 3.6864 MHz, SCM 1.0.0 R1, COM33 57600, no reset line). Both simulated machines are
+/// The system Z180 Studio works with: the SC126 (Z180, SCM 1.3.1, 115200 baud, DTR reset) or the
+/// aZ80 (Z80 at 3.6864 MHz, SCM 1.0.0 R1, 57600 baud, no reset line). Both simulated machines are
 /// kept, so switching back finds the other one as it was.
 /// </summary>
 public sealed partial class MainViewModel
@@ -55,7 +55,7 @@ public sealed partial class MainViewModel
 
     public string PortToolTip => IsAz80
         ? "COM port of the aZ80's USB adapter (57600 baud)"
-        : "COM port of the USB adapter (serial A) or the WiFi bridge, e.g. z180.local (serial B; reset and CONSOLE 2 via COM30)";
+        : "COM port of the USB adapter (serial A) or the WiFi bridge, e.g. z180.local";
 
     public string RealTimeToolTip => $"Simulator: run at the speed of the board ({_system.ClockHz / 1e6:0.0###} MHz) or as fast as possible";
 

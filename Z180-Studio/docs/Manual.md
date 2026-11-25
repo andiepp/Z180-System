@@ -19,7 +19,7 @@ so; otherwise everything applies to both:
 | CPU | Z8S180, 18.432 MHz, Z180 instructions | Z80, 3.6864 MHz |
 | Memory for programs | RAM 8000h-FFFFh, loaded at 8000h | RAM 8000h-FFFFh, loaded at 8000h |
 | Monitor | SCM 1.3.1 | SCM 1.0.0 (and EfexMon) |
-| Console | ASCI0, 115200 baud, COM30 or WiFi | 6850 ACIA, 57600 baud, COM33 |
+| Console | ASCI0, 115200 baud, USB or WiFi | 6850 ACIA, 57600 baud, USB |
 | LEDs | port 0Dh | port 00h (Digital I/O card) |
 | Inputs, timers | PIO 68h, CTC 88h, PRT | buttons and joystick, port 00h |
 | Reset by the IDE | DTR of the USB adapter, or WiFi bridge | SCM's RESET command, or the button |
@@ -60,7 +60,7 @@ from the board, Z80 clock states and SCM debugging over USB; version 1.2 the res
 | Flash | two 512 KB flash chips: U1 = SCM S6 (Small Computer Monitor 1.3.1), U2 = RomWBW; jumper P3 selects |
 | RAM | 512 KB (physical 80000h-FFFFFh) |
 | LEDs | 8 diagnostic LEDs, output port 0Dh |
-| Serial A | Z180 ASCI0 at C0h, SCM's console after a reset: USB adapter (FTDI) on COM30, 115200 8N1, DTR resets the Z180 - or the WiFi bridge (7.3) |
+| Serial A | Z180 ASCI0 at C0h, SCM's console after a reset: USB adapter (FTDI), 115200 8N1, DTR resets the Z180 - or the WiFi bridge (7.3) |
 | Serial B | Z180 ASCI1, 115200 8N1: free, or the WiFi bridge (7.3) |
 | PIO | SC717: Z80 PIO at 68h-6Bh (A data, B data, A control, B control) |
 | CTC | SC718: Z80 CTC at 88h-8Bh, clocked at 18.432 MHz |
@@ -69,17 +69,17 @@ from the board, Z80 clock states and SCM debugging over USB; version 1.2 the res
 Jumper P3 removed: the Z180 starts SCM (U1); fitted: RomWBW with CP/M (U2). Z180 Studio uses SCM.
 
 The ZASMO modification connects the reset input P8 to the serial A header, so the USB adapter's DTR line
-resets the Z180. Opening COM30 with DTR off does not reset the board; Z180 Studio asserts DTR only for a
+resets the Z180. Opening the COM port with DTR off does not reset the board; Z180 Studio asserts DTR only for a
 reset.
 
 ### 1.3 How the parts work together
 
 ```
-  SC126:  Z180 Studio --USB--- FTDI adapter (COM30) ----------+
+  SC126:  Z180 Studio --USB--- FTDI adapter (115200) ---------+
                       --WiFi-- ESP32-C3 bridge (z180.local) --+-- serial A -- Z8S180 ASCI0
           (either one; the bridge can also be on serial B, section 7.3)
 
-  aZ80:   Z180 Studio --USB--- FTDI adapter (COM33, 57600) --- 6850 ACIA -- Z80
+  aZ80:   Z180 Studio --USB--- FTDI adapter (57600) --- 6850 ACIA -- Z80
 
   simulator: Z180 core + SC126 model, or Z80 core + aZ80 model, each with its SCM ROM (same protocol)
 ```
@@ -109,7 +109,7 @@ The aZ80 is a Z80 computer on a 40-pin backplane (Attraktor e.V., Grant Searle /
 | CPU | Z80 at 3.6864 MHz (clock card, full speed jumper) |
 | ROM | 16 KB at 0000h-3FFFh: SCM 1.0.0 configuration R1 "for Attraktor aZ80 system" in 0000h-1FFFh, EfexMon 1.1 in 2000h-3FFFh |
 | RAM | 32 KB at 8000h-FFFFh: programs from 8000h, SCM's variables and stack at the top (SP near FCBEh) |
-| Serial | 6850 ACIA at 80h/81h, 57600 baud 8N1 (CPU clock / 64), on the backplane's FTDI header = COM33 |
+| Serial | 6850 ACIA at 80h/81h, 57600 baud 8N1 (CPU clock / 64), on the backplane's FTDI header |
 | Digital I/O | port 00h: 8 LEDs (write), buttons and joystick (read, 1 = pressed) |
 
 4000h-7FFFh is empty (reads return whatever the bus held last). The ROM image the simulator boots
@@ -169,7 +169,7 @@ next F5 builds the program for that system.
 
 | Area | Content |
 |---|---|
-| Toolbar | new, open, save; system SC126 (Z180) / aZ80 (Z80); target Simulator / board with the port (COM30 or z180.local; COM33 for the aZ80); build; run, pause, step into, step over, step out, run to cursor, breakpoint, reset; real time (simulator only); instruction steps; the 8 LEDs of the board (SC126 port 0Dh, aZ80 DIO port 00h; bit 7 left as on the board); state |
+| Toolbar | new, open, save; system SC126 (Z180) / aZ80 (Z80); target Simulator / board with the port (COM port of the USB adapter, or z180.local for the SC126); build; run, pause, step into, step over, step out, run to cursor, breakpoint, reset; real time (simulator only); instruction steps; the 8 LEDs of the board (SC126 port 0Dh, aZ80 DIO port 00h; bit 7 left as on the board); state |
 | Editor | one tab per file; colours for Z180 assembler and C; breakpoint margin (click), the line where the CPU stopped (amber arrow), lines with build errors (red) |
 | Z8S180 CPU / Z80 CPU | PC SP AF BC DE HL IX IY, flags, alternate registers, I and R; values that changed since the last stop in amber; editable while stopped (Enter); the source line and symbol of PC; in the simulator clock and MMU (SC126) or clock, interrupt mode and ACIA (aZ80) |
 | Display 320 x 240 | the graphics of the program (chapter 8); save as PNG, clear, larger window |
@@ -358,7 +358,9 @@ memory can be changed. A TRAP (undefined opcode, SC126 only) stops the simulator
 
 ### 7.1 The SC126 over USB
 
-Choose "SC126 board" in the toolbar with COM30 in the port box. Z180 Studio checks that SCM answers; the
+Choose the COM port of the USB adapter in the port box and then "SC126 board". The list shows the COM ports
+of this PC; Windows assigns the number, and the Device Manager ("Ports (COM & LPT)", "USB Serial Port") shows
+which one appears when the adapter is plugged in. Z180 Studio remembers the port of each system. It checks that SCM answers; the
 text next to the port box shows the result ("SCM answers" or "no SCM prompt") and is updated
 by every reset, download, start and stop. "No SCM prompt" usually means that the console is still on
 serial B after WiFi work, that a program is running, or that jumper P3 is fitted: Shift+F5 resets the
@@ -368,7 +370,8 @@ resets the board (DTR), downloads the program as Intel HEX, reads it back to ver
 
 ### 7.1a The aZ80 over USB
 
-Select "aZ80 (Z80)" and "aZ80 board"; the port box shows COM33 (57600 baud). The same F5, F9, F10, F11
+Select aZ80 in the system box, choose the COM port of its USB adapter (57600 baud; 7.1 tells how to find it)
+and then "aZ80 board". The same F5, F9, F10, F11
 work as on the SC126 (table in 7.2) - verified on the board 2026-11-24: download and verify, entry stop,
 SCM single steps, step over the SCM API, breakpoints, register changes, C line steps, run to cursor and
 the return to SCM. The reset is SCM's `RESET` command, or the RESET button while a program runs (the
@@ -837,10 +840,10 @@ kept.
 |---|---|---|
 | `ToolchainRoot` | I:\Z180-Toolchain | folder with zmac and z88dk |
 | `System` | SC126 | the selected system: SC126 or aZ80 |
-| `BoardPort` | COM30 | SC126 port box: COM port (USB) or host (WiFi) |
-| `Az80Port` | COM33 | aZ80 port box: COM port of its USB adapter |
+| `BoardPort` | COM port or host | SC126 port box: COM port of the USB adapter, or the WiFi bridge |
+| `Az80Port` | COM port | aZ80 port box: COM port of its USB adapter |
 | `WifiHost` | z180.local | the WiFi bridge, offered in the port list |
-| `ResetPort` | COM30 | USB adapter used for reset and CONSOLE 2 over WiFi |
+| `ResetPort` | COM port | USB adapter used for reset and CONSOLE 2 over WiFi (bridge on serial B; set it when the adapter has another number) |
 | `ManualFolder` | H:\Z180-System\docs | where F1 writes and opens the manual |
 
 ### 9.11 zmac directives
@@ -939,7 +942,8 @@ RGB565).
 | Problem | What to do |
 |---|---|
 | zmac or z88dk not found | the toolchains must be in I:\Z180-Toolchain (or ToolchainRoot in the settings) |
-| SC126: no answer on COM30 | jumper P3 removed? Power on? No other program (terminal) using COM30; Shift+F5 resets |
+| the COM port cannot be opened | the adapter is unplugged, has another number on this PC (7.1), or another program (terminal) uses it |
+| SC126: no answer over USB | the right COM port? Jumper P3 removed? Power on? Shift+F5 resets |
 | over WiFi: "cannot reset the board" | no USB cable (7.3): at the SCM prompt F5 starts without a reset; a running program needs the USB cable or the reset button |
 | over WiFi: "The bridge could not reset the Z180" | the bridge's reason follows: reset or serial wiring, an unpowered USB adapter on the serial A header, or P3 fitted; `Test-WifiReset.ps1` tests it, `-Off` goes back to USB |
 | SC126: no SCM banner after reset | P3 fitted (RomWBW starts), or the DTR reset wire is missing |
@@ -954,6 +958,6 @@ RGB565).
 | the board cannot be paused | neither board uses the NMI: set breakpoints before F5 (or while stopped), or reset |
 | "The program runs on the board: breakpoints can be added while it is stopped" | see 7.2: reset (Shift+F5) or wait for a stop, then set it |
 | aZ80: "press the RESET button" | a program runs and SCM does not answer; the USB adapter has no reset line - press RESET on the backplane |
-| aZ80: no answer on COM33 | 57600 baud; the clock card on full speed (not 4-20 Hz); VDP switch on "PC"; press RESET |
+| aZ80: no answer over USB | the right COM port? Clock card on full speed (not 4-20 Hz); VDP switch on "PC"; press RESET |
 | aZ80: delays twice as long | SCM 1.0 R1 counts for 7.3728 MHz (1.5): pass half the time to scm_delay / API 0Ah |
 | aZ80: "Invalid Z-80 instruction" | a Z180 instruction (MLT, IN0, OUT0, TST, SLP ...): the aZ80 has a Z80 |
