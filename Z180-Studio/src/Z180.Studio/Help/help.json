@@ -5479,7 +5479,8 @@
    "FILLTRIANGLE",
    "TEXT",
    "BITMAP",
-   "MOUSE"
+   "MOUSE",
+   "SHOW"
   ],
   "examples": []
  },
@@ -5501,7 +5502,8 @@
    "FILLTRIANGLE",
    "TEXT",
    "BITMAP",
-   "MOUSE"
+   "MOUSE",
+   "SHOW"
   ],
   "examples": []
  },
@@ -5523,7 +5525,8 @@
    "FILLTRIANGLE",
    "TEXT",
    "BITMAP",
-   "MOUSE"
+   "MOUSE",
+   "SHOW"
   ],
   "examples": []
  },
@@ -5545,7 +5548,8 @@
    "FILLTRIANGLE",
    "TEXT",
    "BITMAP",
-   "MOUSE"
+   "MOUSE",
+   "SHOW"
   ],
   "examples": []
  },
@@ -5567,7 +5571,8 @@
    "FILLTRIANGLE",
    "TEXT",
    "BITMAP",
-   "MOUSE"
+   "MOUSE",
+   "SHOW"
   ],
   "examples": []
  },
@@ -5589,7 +5594,8 @@
    "FILLTRIANGLE",
    "TEXT",
    "BITMAP",
-   "MOUSE"
+   "MOUSE",
+   "SHOW"
   ],
   "examples": []
  },
@@ -5611,7 +5617,8 @@
    "FILLTRIANGLE",
    "TEXT",
    "BITMAP",
-   "MOUSE"
+   "MOUSE",
+   "SHOW"
   ],
   "examples": []
  },
@@ -5633,7 +5640,8 @@
    "FILLTRIANGLE",
    "TEXT",
    "BITMAP",
-   "MOUSE"
+   "MOUSE",
+   "SHOW"
   ],
   "examples": []
  },
@@ -5655,7 +5663,8 @@
    "FILLTRIANGLE",
    "TEXT",
    "BITMAP",
-   "MOUSE"
+   "MOUSE",
+   "SHOW"
   ],
   "examples": []
  },
@@ -5677,7 +5686,8 @@
    "TRIANGLE",
    "TEXT",
    "BITMAP",
-   "MOUSE"
+   "MOUSE",
+   "SHOW"
   ],
   "examples": []
  },
@@ -5699,7 +5709,8 @@
    "TRIANGLE",
    "FILLTRIANGLE",
    "BITMAP",
-   "MOUSE"
+   "MOUSE",
+   "SHOW"
   ],
   "examples": []
  },
@@ -5721,14 +5732,15 @@
    "TRIANGLE",
    "FILLTRIANGLE",
    "TEXT",
-   "MOUSE"
+   "MOUSE",
+   "SHOW"
   ],
   "examples": []
  },
  {
   "name": "MOUSE",
-  "code": "1Bh on(1)",
-  "text": "1: send the next click on the display as console input (1Dh, x as 3 and y as 2 hex digits), 0: do not",
+  "code": "1Bh mode(1)",
+  "text": "1: send the next click on the display as console input (1Dh, x as 3 and y as 2 hex digits); 2: button mode, send 1Ch + buttons held (1 = A, 2 = B) at every change; 0: off",
   "section": "9.12 Graphics frames",
   "area": "Graphics frames",
   "related": [
@@ -5743,7 +5755,31 @@
    "TRIANGLE",
    "FILLTRIANGLE",
    "TEXT",
-   "BITMAP"
+   "BITMAP",
+   "SHOW"
+  ],
+  "examples": []
+ },
+ {
+  "name": "SHOW",
+  "code": "1Ch",
+  "text": "the picture is complete: show it now; without it for 0.4 s the display shows every frame at once",
+  "section": "9.12 Graphics frames",
+  "area": "Graphics frames",
+  "related": [
+   "SHIP",
+   "CLEAR",
+   "PIXEL",
+   "LINE",
+   "RECT",
+   "FILLRECT",
+   "CIRCLE",
+   "FILLCIRCLE",
+   "TRIANGLE",
+   "FILLTRIANGLE",
+   "TEXT",
+   "BITMAP",
+   "MOUSE"
   ],
   "examples": []
  },
@@ -5767,8 +5803,9 @@
    "gfx_bitmap",
    "gfx_mouse",
    "gfx_get_click",
-   "GFX_RGB",
-   "GFX_BLACK"
+   "gfx_buttons",
+   "gfx_show",
+   "gfx_count"
   ],
   "examples": []
  },
@@ -5792,8 +5829,9 @@
    "gfx_bitmap",
    "gfx_mouse",
    "gfx_get_click",
-   "GFX_RGB",
-   "GFX_BLACK"
+   "gfx_buttons",
+   "gfx_show",
+   "gfx_count"
   ],
   "examples": []
  },
@@ -5817,8 +5855,9 @@
    "gfx_bitmap",
    "gfx_mouse",
    "gfx_get_click",
-   "GFX_RGB",
-   "GFX_BLACK"
+   "gfx_buttons",
+   "gfx_show",
+   "gfx_count"
   ],
   "examples": []
  },
@@ -5842,8 +5881,9 @@
    "gfx_bitmap",
    "gfx_mouse",
    "gfx_get_click",
-   "GFX_RGB",
-   "GFX_BLACK"
+   "gfx_buttons",
+   "gfx_show",
+   "gfx_count"
   ],
   "examples": []
  },
@@ -5867,8 +5907,9 @@
    "gfx_bitmap",
    "gfx_mouse",
    "gfx_get_click",
-   "GFX_RGB",
-   "GFX_BLACK"
+   "gfx_buttons",
+   "gfx_show",
+   "gfx_count"
   ],
   "examples": []
  },
@@ -5892,8 +5933,9 @@
    "gfx_bitmap",
    "gfx_mouse",
    "gfx_get_click",
-   "GFX_RGB",
-   "GFX_BLACK"
+   "gfx_buttons",
+   "gfx_show",
+   "gfx_count"
   ],
   "examples": []
  },
@@ -5917,8 +5959,9 @@
    "gfx_bitmap",
    "gfx_mouse",
    "gfx_get_click",
-   "GFX_RGB",
-   "GFX_BLACK"
+   "gfx_buttons",
+   "gfx_show",
+   "gfx_count"
   ],
   "examples": []
  },
@@ -5942,8 +5985,9 @@
    "gfx_bitmap",
    "gfx_mouse",
    "gfx_get_click",
-   "GFX_RGB",
-   "GFX_BLACK"
+   "gfx_buttons",
+   "gfx_show",
+   "gfx_count"
   ],
   "examples": []
  },
@@ -5967,8 +6011,9 @@
    "gfx_bitmap",
    "gfx_mouse",
    "gfx_get_click",
-   "GFX_RGB",
-   "GFX_BLACK"
+   "gfx_buttons",
+   "gfx_show",
+   "gfx_count"
   ],
   "examples": []
  },
@@ -5992,8 +6037,9 @@
    "gfx_bitmap",
    "gfx_mouse",
    "gfx_get_click",
-   "GFX_RGB",
-   "GFX_BLACK"
+   "gfx_buttons",
+   "gfx_show",
+   "gfx_count"
   ],
   "examples": []
  },
@@ -6017,8 +6063,9 @@
    "gfx_bitmap",
    "gfx_mouse",
    "gfx_get_click",
-   "GFX_RGB",
-   "GFX_BLACK"
+   "gfx_buttons",
+   "gfx_show",
+   "gfx_count"
   ],
   "examples": []
  },
@@ -6042,8 +6089,9 @@
    "gfx_text",
    "gfx_mouse",
    "gfx_get_click",
-   "GFX_RGB",
-   "GFX_BLACK"
+   "gfx_buttons",
+   "gfx_show",
+   "gfx_count"
   ],
   "examples": []
  },
@@ -6067,8 +6115,9 @@
    "gfx_text",
    "gfx_bitmap",
    "gfx_get_click",
-   "GFX_RGB",
-   "GFX_BLACK"
+   "gfx_buttons",
+   "gfx_show",
+   "gfx_count"
   ],
   "examples": []
  },
@@ -6092,8 +6141,87 @@
    "gfx_text",
    "gfx_bitmap",
    "gfx_mouse",
-   "GFX_RGB",
-   "GFX_BLACK"
+   "gfx_buttons",
+   "gfx_show",
+   "gfx_count"
+  ],
+  "examples": []
+ },
+ {
+  "name": "gfx_buttons",
+  "code": "gfx_buttons(on)",
+  "text": "button mode: the input contains GFX_BUTTONS + 1 (A) + 2 (B) at every change (8.4a)",
+  "section": "9.13 Graphics in C (gfx.h)",
+  "area": "Graphics in C (gfx.h)",
+  "related": [
+   "gfx_device",
+   "gfx_clear",
+   "gfx_pixel",
+   "gfx_line",
+   "gfx_rect",
+   "gfx_fill_rect",
+   "gfx_circle",
+   "gfx_fill_circle",
+   "gfx_triangle",
+   "gfx_fill_triangle",
+   "gfx_text",
+   "gfx_bitmap",
+   "gfx_mouse",
+   "gfx_get_click",
+   "gfx_show",
+   "gfx_count"
+  ],
+  "examples": []
+ },
+ {
+  "name": "gfx_show",
+  "code": "gfx_show()",
+  "text": "SHOW: the picture is complete",
+  "section": "9.13 Graphics in C (gfx.h)",
+  "area": "Graphics in C (gfx.h)",
+  "related": [
+   "gfx_device",
+   "gfx_clear",
+   "gfx_pixel",
+   "gfx_line",
+   "gfx_rect",
+   "gfx_fill_rect",
+   "gfx_circle",
+   "gfx_fill_circle",
+   "gfx_triangle",
+   "gfx_fill_triangle",
+   "gfx_text",
+   "gfx_bitmap",
+   "gfx_mouse",
+   "gfx_get_click",
+   "gfx_buttons",
+   "gfx_count"
+  ],
+  "examples": []
+ },
+ {
+  "name": "gfx_count",
+  "code": "extern uint16_t gfx_count",
+  "text": "bytes sent so far",
+  "section": "9.13 Graphics in C (gfx.h)",
+  "area": "Graphics in C (gfx.h)",
+  "related": [
+   "gfx_device",
+   "gfx_clear",
+   "gfx_pixel",
+   "gfx_line",
+   "gfx_rect",
+   "gfx_fill_rect",
+   "gfx_circle",
+   "gfx_fill_circle",
+   "gfx_triangle",
+   "gfx_fill_triangle",
+   "gfx_text",
+   "gfx_bitmap",
+   "gfx_mouse",
+   "gfx_get_click",
+   "gfx_buttons",
+   "gfx_show"
   ],
   "examples": []
  },
@@ -6118,7 +6246,8 @@
    "gfx_bitmap",
    "gfx_mouse",
    "gfx_get_click",
-   "GFX_BLACK"
+   "gfx_buttons",
+   "gfx_show"
   ],
   "examples": []
  },
@@ -6143,7 +6272,8 @@
    "gfx_bitmap",
    "gfx_mouse",
    "gfx_get_click",
-   "GFX_RGB"
+   "gfx_buttons",
+   "gfx_show"
   ],
   "examples": []
  },
@@ -6164,6 +6294,7 @@
    "GfxFillTriangle",
    "GfxText",
    "GfxMouse",
+   "GfxShow",
    "GfxPut",
    "gfx_dev"
   ],
@@ -6186,6 +6317,7 @@
    "GfxFillTriangle",
    "GfxText",
    "GfxMouse",
+   "GfxShow",
    "GfxPut",
    "gfx_dev"
   ],
@@ -6208,6 +6340,7 @@
    "GfxFillTriangle",
    "GfxText",
    "GfxMouse",
+   "GfxShow",
    "GfxPut",
    "gfx_dev"
   ],
@@ -6230,6 +6363,7 @@
    "GfxFillTriangle",
    "GfxText",
    "GfxMouse",
+   "GfxShow",
    "GfxPut",
    "gfx_dev"
   ],
@@ -6252,6 +6386,7 @@
    "GfxFillTriangle",
    "GfxText",
    "GfxMouse",
+   "GfxShow",
    "GfxPut",
    "gfx_dev"
   ],
@@ -6274,6 +6409,7 @@
    "GfxFillTriangle",
    "GfxText",
    "GfxMouse",
+   "GfxShow",
    "GfxPut",
    "gfx_dev"
   ],
@@ -6296,6 +6432,7 @@
    "GfxFillTriangle",
    "GfxText",
    "GfxMouse",
+   "GfxShow",
    "GfxPut",
    "gfx_dev"
   ],
@@ -6318,6 +6455,7 @@
    "GfxFillTriangle",
    "GfxText",
    "GfxMouse",
+   "GfxShow",
    "GfxPut",
    "gfx_dev"
   ],
@@ -6340,6 +6478,7 @@
    "GfxTriangle",
    "GfxText",
    "GfxMouse",
+   "GfxShow",
    "GfxPut",
    "gfx_dev"
   ],
@@ -6362,6 +6501,7 @@
    "GfxTriangle",
    "GfxFillTriangle",
    "GfxMouse",
+   "GfxShow",
    "GfxPut",
    "gfx_dev"
   ],
@@ -6369,8 +6509,8 @@
  },
  {
   "name": "GfxMouse",
-  "code": "A = 1 or 0",
-  "text": "MOUSE (8.4)",
+  "code": "A = 1, 2 or 0",
+  "text": "MOUSE: click, button mode, off (8.4, 8.4a)",
   "section": "9.14 Graphics in assembler (gfx.inc)",
   "area": "Graphics in assembler (gfx.inc)",
   "related": [
@@ -6384,6 +6524,30 @@
    "GfxTriangle",
    "GfxFillTriangle",
    "GfxText",
+   "GfxShow",
+   "GfxPut",
+   "gfx_dev"
+  ],
+  "examples": []
+ },
+ {
+  "name": "GfxShow",
+  "code": "no parameters",
+  "text": "SHOW (8.4a)",
+  "section": "9.14 Graphics in assembler (gfx.inc)",
+  "area": "Graphics in assembler (gfx.inc)",
+  "related": [
+   "GfxClear",
+   "GfxPixel",
+   "GfxLine",
+   "GfxRect",
+   "GfxFillRect",
+   "GfxCircle",
+   "GfxFillCircle",
+   "GfxTriangle",
+   "GfxFillTriangle",
+   "GfxText",
+   "GfxMouse",
    "GfxPut",
    "gfx_dev"
   ],
@@ -6407,6 +6571,7 @@
    "GfxFillTriangle",
    "GfxText",
    "GfxMouse",
+   "GfxShow",
    "gfx_dev"
   ],
   "examples": []
@@ -6429,7 +6594,330 @@
    "GfxFillTriangle",
    "GfxText",
    "GfxMouse",
+   "GfxShow",
    "GfxPut"
+  ],
+  "examples": []
+ },
+ {
+  "name": "game_start",
+  "code": "game_start()",
+  "text": "timer, button mode",
+  "section": "9.14a Games (game.h)",
+  "area": "9.14a Games (game.h)",
+  "related": [
+   "game_end",
+   "game_frame",
+   "game_held",
+   "game_pressed",
+   "game_quit",
+   "game_poll",
+   "game_wait",
+   "game_button",
+   "game_title",
+   "game_random",
+   "game_dice",
+   "game_number",
+   "game_centre"
+  ],
+  "examples": []
+ },
+ {
+  "name": "game_end",
+  "code": "game_end()",
+  "text": "button mode off, black display",
+  "section": "9.14a Games (game.h)",
+  "area": "9.14a Games (game.h)",
+  "related": [
+   "game_start",
+   "game_frame",
+   "game_held",
+   "game_pressed",
+   "game_quit",
+   "game_poll",
+   "game_wait",
+   "game_button",
+   "game_title",
+   "game_random",
+   "game_dice",
+   "game_number",
+   "game_centre"
+  ],
+  "examples": []
+ },
+ {
+  "name": "game_frame",
+  "code": "game_frame()",
+  "text": "shows the picture, waits until it has lasted GAME_MS (40 ms), reads the buttons",
+  "section": "9.14a Games (game.h)",
+  "area": "9.14a Games (game.h)",
+  "related": [
+   "game_start",
+   "game_end",
+   "game_held",
+   "game_pressed",
+   "game_quit",
+   "game_poll",
+   "game_wait",
+   "game_button",
+   "game_title",
+   "game_random",
+   "game_dice",
+   "game_number",
+   "game_centre"
+  ],
+  "examples": []
+ },
+ {
+  "name": "game_held",
+  "code": "uint8_t game_held",
+  "text": "buttons held: GAME_A, GAME_B, GAME_BOTH",
+  "section": "9.14a Games (game.h)",
+  "area": "9.14a Games (game.h)",
+  "related": [
+   "game_start",
+   "game_end",
+   "game_frame",
+   "game_pressed",
+   "game_quit",
+   "game_poll",
+   "game_wait",
+   "game_button",
+   "game_title",
+   "game_random",
+   "game_dice",
+   "game_number",
+   "game_centre"
+  ],
+  "examples": []
+ },
+ {
+  "name": "game_pressed",
+  "code": "uint8_t game_pressed",
+  "text": "buttons pressed since the last picture",
+  "section": "9.14a Games (game.h)",
+  "area": "9.14a Games (game.h)",
+  "related": [
+   "game_start",
+   "game_end",
+   "game_frame",
+   "game_held",
+   "game_quit",
+   "game_poll",
+   "game_wait",
+   "game_button",
+   "game_title",
+   "game_random",
+   "game_dice",
+   "game_number",
+   "game_centre"
+  ],
+  "examples": []
+ },
+ {
+  "name": "game_quit",
+  "code": "uint8_t game_quit",
+  "text": "Q or Esc was typed",
+  "section": "9.14a Games (game.h)",
+  "area": "9.14a Games (game.h)",
+  "related": [
+   "game_start",
+   "game_end",
+   "game_frame",
+   "game_held",
+   "game_pressed",
+   "game_poll",
+   "game_wait",
+   "game_button",
+   "game_title",
+   "game_random",
+   "game_dice",
+   "game_number",
+   "game_centre"
+  ],
+  "examples": []
+ },
+ {
+  "name": "game_poll",
+  "code": "game_poll()",
+  "text": "reads the input now (in long calculations)",
+  "section": "9.14a Games (game.h)",
+  "area": "9.14a Games (game.h)",
+  "related": [
+   "game_start",
+   "game_end",
+   "game_frame",
+   "game_held",
+   "game_pressed",
+   "game_quit",
+   "game_wait",
+   "game_button",
+   "game_title",
+   "game_random",
+   "game_dice",
+   "game_number",
+   "game_centre"
+  ],
+  "examples": []
+ },
+ {
+  "name": "game_wait",
+  "code": "game_wait(frames)",
+  "text": "that many pictures",
+  "section": "9.14a Games (game.h)",
+  "area": "9.14a Games (game.h)",
+  "related": [
+   "game_start",
+   "game_end",
+   "game_frame",
+   "game_held",
+   "game_pressed",
+   "game_quit",
+   "game_poll",
+   "game_button",
+   "game_title",
+   "game_random",
+   "game_dice",
+   "game_number",
+   "game_centre"
+  ],
+  "examples": []
+ },
+ {
+  "name": "game_button",
+  "code": "uint8_t game_button()",
+  "text": "waits for a new press; 0 = the player leaves",
+  "section": "9.14a Games (game.h)",
+  "area": "9.14a Games (game.h)",
+  "related": [
+   "game_start",
+   "game_end",
+   "game_frame",
+   "game_held",
+   "game_pressed",
+   "game_quit",
+   "game_poll",
+   "game_wait",
+   "game_title",
+   "game_random",
+   "game_dice",
+   "game_number",
+   "game_centre"
+  ],
+  "examples": []
+ },
+ {
+  "name": "game_title",
+  "code": "uint8_t game_title(name, line1, line2)",
+  "text": "title screen, waits for a press; 0 = the player leaves",
+  "section": "9.14a Games (game.h)",
+  "area": "9.14a Games (game.h)",
+  "related": [
+   "game_start",
+   "game_end",
+   "game_frame",
+   "game_held",
+   "game_pressed",
+   "game_quit",
+   "game_poll",
+   "game_wait",
+   "game_button",
+   "game_random",
+   "game_dice",
+   "game_number",
+   "game_centre"
+  ],
+  "examples": []
+ },
+ {
+  "name": "game_random",
+  "code": "uint16_t game_random()",
+  "text": "16-bit random number",
+  "section": "9.14a Games (game.h)",
+  "area": "9.14a Games (game.h)",
+  "related": [
+   "game_start",
+   "game_end",
+   "game_frame",
+   "game_held",
+   "game_pressed",
+   "game_quit",
+   "game_poll",
+   "game_wait",
+   "game_button",
+   "game_title",
+   "game_dice",
+   "game_number",
+   "game_centre"
+  ],
+  "examples": []
+ },
+ {
+  "name": "game_dice",
+  "code": "uint8_t game_dice(n)",
+  "text": "0 to n - 1",
+  "section": "9.14a Games (game.h)",
+  "area": "9.14a Games (game.h)",
+  "related": [
+   "game_start",
+   "game_end",
+   "game_frame",
+   "game_held",
+   "game_pressed",
+   "game_quit",
+   "game_poll",
+   "game_wait",
+   "game_button",
+   "game_title",
+   "game_random",
+   "game_number",
+   "game_centre"
+  ],
+  "examples": []
+ },
+ {
+  "name": "game_number",
+  "code": "game_number(x, y, n, fg, bg)",
+  "text": "number with 5 places",
+  "section": "9.14a Games (game.h)",
+  "area": "9.14a Games (game.h)",
+  "related": [
+   "game_start",
+   "game_end",
+   "game_frame",
+   "game_held",
+   "game_pressed",
+   "game_quit",
+   "game_poll",
+   "game_wait",
+   "game_button",
+   "game_title",
+   "game_random",
+   "game_dice",
+   "game_centre"
+  ],
+  "examples": []
+ },
+ {
+  "name": "game_centre",
+  "code": "game_centre(y, text, fg, bg, size)",
+  "text": "text in the middle of the line",
+  "section": "9.14a Games (game.h)",
+  "area": "9.14a Games (game.h)",
+  "related": [
+   "game_start",
+   "game_end",
+   "game_frame",
+   "game_held",
+   "game_pressed",
+   "game_quit",
+   "game_poll",
+   "game_wait",
+   "game_button",
+   "game_title",
+   "game_random",
+   "game_dice",
+   "game_number"
   ],
   "examples": []
  },

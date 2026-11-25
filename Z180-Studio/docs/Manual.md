@@ -25,7 +25,7 @@ so; otherwise everything applies to both:
 | Reset by the IDE | DTR of the USB adapter, or WiFi bridge | SCM's RESET command, or the button |
 | SCM delay of 500 | 500 ms | 998 ms |
 
-This manual describes Z180 Studio 1.3 and the WiFi bridge firmware 1.2. Chapters 1 to 8 explain the
+This manual describes Z180 Studio 1.4 and the WiFi bridge firmware 1.2. Chapters 1 to 8 explain the
 system and the program; chapter 9 is the reference: every instruction, monitor command, API function,
 register, port and library function. The help window of the program (F2) shows the same reference,
 entry by entry. Appendix A explains how the program works inside.
@@ -49,7 +49,7 @@ debugging on the board through SCM, a graphics protocol with libraries and a dis
 bridge. The simulator was checked against the board: register read-back after power-up and a
 150-instruction trace through the C library are identical. Version 1.1 added the aZ80, with the ROM read
 from the board, Z80 clock states and SCM debugging over USB; version 1.2 the reset over WiFi for the SC126; version 1.3 clicks on the display
-and the chess program.
+and the chess program; version 1.4 games with one and two buttons.
 
 ![The SC126 Z180 system: SC126 motherboard, PIO and CTC cards (left), ESP32-C3 WiFi bridge (green), USB adapter (red), SD card module (blue)](images/sc126-system.jpg)
 
@@ -299,11 +299,13 @@ File > Examples opens the examples (installed with the program):
 | c/leds/leds.c | SC126: LEDs, PIO port A, a Z180 register from C |
 | c/graphics/graphics.c | both: a graphics scene, a bitmap and a bouncing ball |
 | c/chess/chess.c | both: a chess program on the display, with the mouse (4.5) |
+| c/lander/lander.c | both: land a ship with two engines, two buttons (4.6) |
+| c/glider/glider.c | both: fly through a cave, one button (4.6) |
 | aZ80/asm/counter/counter.z | aZ80: binary counter on the DIO LEDs; a pressed button is shown instead |
 | aZ80/c/leds/leds.c | aZ80: running light on the DIO LEDs, buttons stop it |
 
-The menu lists the examples of the selected system; hello.c, chess.c and the two graphics examples (first
-line "(SC126 and aZ80)") are listed for both.
+The menu lists the examples of the selected system; hello.c, chess.c, the games and the two graphics examples
+(first line "(SC126 and aZ80)") are listed for both.
 
 ### 4.5 The chess program
 
@@ -350,6 +352,64 @@ The program shows techniques for larger programs: aligned tables at fixed addres
 routines in C (`__naked`, `__asm`), and a check in the tests that the program stays below its tables. Appendix
 A.3 explains how it works. Both boards play it; on the aZ80 the start takes about 47 s, as 26 KB are downloaded (12 s)
 and read back (33 s) at 57600 baud.
+
+### 4.6 Games with one and two buttons
+
+![Lander (left) and Cave Glider (right)](images/games.png)
+
+File > Examples > c\lander or c\glider, then F5. Both run at 25 pictures per second on both systems.
+
+| Button | Mouse on the display | Keys | aZ80 joystick and buttons |
+|---|---|---|---|
+| A (left) | left button | Left | left (bit 2) |
+| B (right) | right button | Right | right (bit 3) |
+| both | both | Space or Up | up, fire (bits 0, 4, 5, 6) |
+
+The keys work while the console or the larger display window has the focus; a click on the display puts it there. The
+buttons count as long as they are held. Q ends the game and returns to SCM; the mouse hand cursor shows
+that a program uses the buttons.
+
+**Lander.** The left engine pushes the ship up and to the right, the right one up and to the left, both push it
+straight up. Land on a green pad while the light beside SPEED is green. The wide pad counts 50 points,
+the narrow one 100, plus the remaining fuel. Every landing makes the ground rougher, then the pads narrower. Three ships.
+
+**Cave Glider.** Hold a button to rise, let it go to sink. Every rock passed counts one point, a crystal three. The
+gap becomes narrower with every point, the speed grows every 16 points. The LEDs show the points.
+
+**Own games.** The games use `game.h` (9.14a): buttons, a steady picture rate, random numbers, title screen. A game is
+one C file:
+
+```
+#include "scm.h"
+#include "gfx.h"
+#include "game.h"
+
+static void play(void)
+{
+    int16_t x = 152, old;
+
+    gfx_clear(GFX_NAVY);
+    while (!game_quit) {
+        old = x;
+        if (game_held & GAME_A && x > 4) x -= 4;
+        if (game_held & GAME_B && x < 300) x += 4;
+        gfx_fill_rect(old, 200, 16, 16, GFX_NAVY);
+        gfx_fill_rect(x, 200, 16, 16, GFX_YELLOW);
+        game_frame();                          /* shows the picture, waits 40 ms, reads the buttons */
+    }
+}
+
+int main(void)
+{
+    game_start();
+    while (game_title("MOVER", "Left and right move the box", "")) play();
+    game_end();
+    return 0;
+}
+```
+
+A picture may send about 400 bytes on the SC126 and 200 on the aZ80 (a filled rectangle takes 13, a bitmap of 24 x 24
+pixels 85): draw only what changes. A moving object is erased and drawn; the player sees only complete pictures.
 
 ## 5. The simulator
 
@@ -622,6 +682,19 @@ does something else; the program asks again when it wants the next one. `gfx_mou
 
 Typed keys arrive as before. Clicks need Z180 Studio and the console (device 0); the CYD ignores the request. Appendix
 A.2 explains the details and shows a program with two buttons.
+
+### 8.4a Buttons and complete pictures
+
+**Button mode.** After `gfx_buttons(1)` the program gets the state of two buttons instead of clicks: one character
+1Ch + 1 (A held) + 2 (B held), that is 1Ch to 1Fh, at every change. A held button is repeated every 100 ms and a
+release is sent twice, so a lost character does no harm. A is the left mouse button or the Left key, B the right
+ones, Space and Up are both. `gfx_buttons(0)` ends it.
+
+**Complete pictures.** A picture of many frames would be seen while it is being drawn, and a moving object would
+flicker. `gfx_show()` says that the picture is complete: from the first one on, the display shows only complete
+pictures. A program that stops using it for 0.4 s gets the normal display again. The CYD draws at once.
+
+`game.h` (9.14a) does both.
 
 ### 8.5 Speed
 
@@ -966,7 +1039,8 @@ RGB565).
 | `FILLTRIANGLE` | 18h x0 y0 x1 y1 x2 y2 c | filled triangle |
 | `TEXT` | 19h x y fg bg size text | text in the 5x7 font, cell 6 x 8 times size; fg = bg: transparent |
 | `BITMAP` | 1Ah x y w(1) h(1) fg bg bits | 1 bit per pixel, MSB left, rows padded to whole bytes; fg = bg: transparent |
-| `MOUSE` | 1Bh on(1) | 1: send the next click on the display as console input (1Dh, x as 3 and y as 2 hex digits), 0: do not |
+| `MOUSE` | 1Bh mode(1) | 1: send the next click on the display as console input (1Dh, x as 3 and y as 2 hex digits); 2: button mode, send 1Ch + buttons held (1 = A, 2 = B) at every change; 0: off |
+| `SHOW` | 1Ch | the picture is complete: show it now; without it for 0.4 s the display shows every frame at once |
 
 ### 9.13 Graphics in C (gfx.h)
 
@@ -986,6 +1060,9 @@ RGB565).
 | `gfx_bitmap` | gfx_bitmap(x, y, w, h, bits, fg, bg) | BITMAP (w * h / 8 up to 244 bytes) |
 | `gfx_mouse` | gfx_mouse(on) | MOUSE: 1 asks for the next click (8.4) |
 | `gfx_get_click` | gfx_get_click(&x, &y) | the position, after GFX_CLICK was read with scm_getc |
+| `gfx_buttons` | gfx_buttons(on) | button mode: the input contains GFX_BUTTONS + 1 (A) + 2 (B) at every change (8.4a) |
+| `gfx_show` | gfx_show() | SHOW: the picture is complete |
+| `gfx_count` | extern uint16_t gfx_count | bytes sent so far |
 | `GFX_RGB` | GFX_RGB(r, g, b) | RGB565 colour from 8-bit components |
 | `GFX_BLACK` | GFX_BLACK GFX_WHITE GFX_RED ... | colours: BLACK WHITE RED GREEN BLUE YELLOW CYAN MAGENTA ORANGE GREY DARKGREY NAVY |
 
@@ -1003,9 +1080,33 @@ RGB565).
 | `GfxTriangle` | gfx_x0 ... gfx_y2 gfx_c | TRIANGLE |
 | `GfxFillTriangle` | as GfxTriangle | FILLTRIANGLE |
 | `GfxText` | HL = text; gfx_x0 gfx_y0 gfx_c gfx_bg gfx_size | TEXT (zero-terminated) |
-| `GfxMouse` | A = 1 or 0 | MOUSE (8.4) |
+| `GfxMouse` | A = 1, 2 or 0 | MOUSE: click, button mode, off (8.4, 8.4a) |
+| `GfxShow` | no parameters | SHOW (8.4a) |
 | `GfxPut` | A = byte | one byte to gfx_dev (0 = console, 1 = serial A, 2 = serial B) |
 | `gfx_dev` | .DB 0 | output device of the graphics routines |
+
+### 9.14a Games (game.h)
+
+For one C file with `scm.h`, `gfx.h` and `game.h`; see 4.6. `#define GAME_MS` before the include changes the time of
+a picture. On the aZ80, which has no timer, the waiting time is calculated from the bytes sent and `GAME_WORK`, the time
+in ms the program itself needs for a picture.
+
+| Name | Code | Description |
+|---|---|---|
+| `game_start` | game_start() | timer, button mode |
+| `game_end` | game_end() | button mode off, black display |
+| `game_frame` | game_frame() | shows the picture, waits until it has lasted GAME_MS (40 ms), reads the buttons |
+| `game_held` | uint8_t game_held | buttons held: GAME_A, GAME_B, GAME_BOTH |
+| `game_pressed` | uint8_t game_pressed | buttons pressed since the last picture |
+| `game_quit` | uint8_t game_quit | Q or Esc was typed |
+| `game_poll` | game_poll() | reads the input now (in long calculations) |
+| `game_wait` | game_wait(frames) | that many pictures |
+| `game_button` | uint8_t game_button() | waits for a new press; 0 = the player leaves |
+| `game_title` | uint8_t game_title(name, line1, line2) | title screen, waits for a press; 0 = the player leaves |
+| `game_random` | uint16_t game_random() | 16-bit random number |
+| `game_dice` | uint8_t game_dice(n) | 0 to n - 1 |
+| `game_number` | game_number(x, y, n, fg, bg) | number with 5 places |
+| `game_centre` | game_centre(y, text, fg, bg, size) | text in the middle of the line |
 
 ### 9.15 Keys
 
@@ -1088,7 +1189,7 @@ about chess in Z180 Studio: buttons, squares and menus of a program are only pix
    gfx_text, gfx_mouse(1)       serial          |
                                 or WiFi         +--- frames --> GfxDisplay (320 x 240)
                                                                    |
-                                                      20 times per second: picture
+                                                      60 times per second: picture
 
    scm_getc, gfx_get_click      <------      typed keys; for a click:  1Dh X X X Y Y
 ```
@@ -1108,9 +1209,10 @@ until the program draws again.
 
 **From the Z180 to the PC.** Both directions use the normal console connection. The decoder looks at every byte:
 08h may start a frame (9.12). As 08h is also Backspace, a frame is accepted only if the command is known and its
-length fits; otherwise the bytes are text. If the rest of a frame does not come within 150 ms, the bytes received
-so far become text too. The frames are executed at once, the window shows the new picture up to 20 times
-per second. On the real board the debugger also looks for SCM's stop reports in the same bytes; it does this in
+length fits; otherwise the bytes are text. If the rest does not come, the bytes received
+so far become text too: after 150 ms if it was a single 08h, otherwise after 3 s. The frames are executed at once, the window shows the new picture up to 60 times
+per second (after SHOW: only complete pictures). The driver of a USB adapter delivers a long burst in lumps, which may end
+anywhere in a frame; therefore the waiting time is long while a program draws. On the real board the debugger also looks for SCM's stop reports in the same bytes; it does this in
 the text without the frames, so that a picture can never look like a breakpoint.
 
 **The byte 05h.** SCM's console output (API 02h) makes a new line (CR LF) of 05h, which would damage a frame. The
@@ -1136,7 +1238,8 @@ sent one by one with a short pause.
 - The request is deleted when the program ends, when the board is reset, after a TRAP and when the target is
   changed. While the program is stopped in the debugger, clicks are ignored. So a click does not arrive at SCM
   as a command.
-- Only the press of the left button is reported: no movement, no dragging, no release.
+- Only the press of the left button is reported: no movement, no dragging, no release. Games use the button mode
+  (8.4a) instead.
 - Only the console is answered: a MOUSE frame on the simulator's serial B (device 2) is ignored.
 
 **Simulator, USB, WiFi.** For the program there is no difference; only the way of the bytes changes: the simulated

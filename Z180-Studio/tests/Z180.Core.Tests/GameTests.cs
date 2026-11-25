@@ -1,0 +1,367 @@
+using System.Text;
+using Xunit.Abstractions;
+using Z180.Core.Build;
+using Z180.Core.Graphics;
+using Z180.Core.Machine;
+
+namespace Z180.Core.Tests;
+
+/// <summary>
+/// The games (examples/c/lander, glider) on the simulated systems: a bot reads the variables of the game and
+/// plays with the bytes of the button mode.
+/// </summary>
+[Trait("Category", "Toolchain")]
+public class GameTests(ITestOutputHelper output)
+{
+    private sealed class Game
+    {
+        public readonly ISimMachine Machine;
+        public readonly GfxDisplay Display = new();
+        public readonly StringBuilder Text = new();
+        public int Bytes;
+        public double LongestPause;
+        private double _lastByte;
+        private readonly GfxDecoder _decoder = new();
+        private readonly Func<Func<bool>, double, bool> _runUntil;
+        private readonly BuildResult _build;
+        private readonly ButtonSender _buttons = new();
+
+        public Game(BuildResult build, SystemKind system)
+        {
+            _build = build;
+            if (system == SystemKind.Az80)
+            {
+                var m = new Az80Tests.Machine();
+                m.Boot();
+                Machine = m.Board;
+                _runUntil = (stop, seconds) =>
+                {
+                    double end = m.Board.Seconds + seconds;
+                    while (m.Board.Seconds < end) { if (stop()) return true; m.Board.Step(); }
+                    return stop();
+                };
+            }
+            else
+            {
+                var m = new ScmBootTests.Machine();
+                m.Boot();
+                Machine = m.Board;
+                _runUntil = m.Board.RunUntil;
+            }
+            _decoder.Frame += f => Display.Execute(f);
+            Machine.ConsoleOutput += b => { Bytes++; if (Display.ButtonMode) LongestPause = Math.Max(LongestPause, Machine.Seconds - _lastByte); _lastByte = Machine.Seconds; Text.Append(Encoding.Latin1.GetString(_decoder.Feed(new[] { b }))); };
+            foreach (var seg in build.Image)
+                for (int i = 0; i < seg.Data.Length; i++) Machine.Poke((ushort)(seg.Address + i), seg.Data[i]);
+            Machine.ConsoleReceive(Encoding.ASCII.GetBytes($"g {build.EntryPoint:X4}\r"));
+        }
+
+        private ushort Address(string name) => _build.Map!.Symbols.TryGetValue("_" + name, out ushort a) ? a : _build.Map.Symbols[name];
+        public byte Byte(string name, int index = 0) => Machine.Peek((ushort)(Address(name) + index));
+        public short Word(string name, int index = 0) =>
+            (short)(Machine.Peek((ushort)(Address(name) + 2 * index)) | Machine.Peek((ushort)(Address(name) + 2 * index + 1)) << 8);
+
+        public bool RunUntil(Func<bool> stop, double seconds) => _runUntil(stop, seconds);
+
+        /// <summary>Runs to the next complete picture with these buttons held.</summary>
+        public bool Picture(int buttons, double seconds = 3)
+        {
+            byte? b = _buttons.Next(buttons, Machine.Seconds * 1000);
+            if (b != null) Machine.ConsoleReceive(new[] { b.Value });
+            long n = Display.Pictures;
+            return RunUntil(() => Display.Pictures > n, seconds);
+        }
+    }
+
+    private async Task<Game> Start(string name, SystemKind system)
+    {
+        var build = await ScmTargetTests.Build(Path.Combine("c", name, name + ".c"), system);
+        output.WriteLine($"{name} {system}: {build.Size} bytes");
+        var g = new Game(build, system);
+        Assert.True(g.RunUntil(() => g.Display.ButtonMode && g.Display.Pictures > 2, 5));
+        output.WriteLine(GraphicsTests.SaveScreenshot(g.Display, $"{name}-{system}-title.ppm"));
+        return g;
+    }
+
+    /// <summary>Flies to the middle of the next gap. Returns the pictures per second and bytes per picture.</summary>
+    [Theory]
+    [InlineData(SystemKind.Sc126)]
+    [InlineData(SystemKind.Az80)]
+    public async Task Glider_bot_passes_rocks(SystemKind system)
+    {
+        var g = await Start("glider", system);
+        for (int i = 0; i < 4; i++) g.Picture(3);
+        Assert.True(g.RunUntil(() => g.Byte("speed") == 3 && g.Word("rock_x") > 0, 3));
+        int rocks = system == SystemKind.Az80 ? 2 : 3;
+        double t0 = g.Machine.Seconds, shortest = 9, longest = 0, last = t0;
+        long p0 = g.Display.Pictures;
+        int b0 = g.Bytes, most = 0;
+        bool pictured = false;
+        while (g.Byte("crashed") == 0 && g.Word("score") < 25 && g.Machine.Seconds - t0 < 90)
+        {
+            int next = Enumerable.Range(0, rocks).Where(i => g.Word("rock_x", i) + 24 > 52).OrderBy(i => g.Word("rock_x", i)).First();
+            double middle = (g.Byte("rock_top", next) + g.Byte("rock_bottom", next)) / 2.0 - 6;
+            double ahead = g.Byte("gy") + g.Word("climb") / 16.0 * 7;
+            int bytes = g.Bytes;
+            Assert.True(g.Picture(ahead > middle ? 1 : 0));
+            most = Math.Max(most, g.Bytes - bytes);
+            double now = g.Machine.Seconds;
+            if (g.Display.Pictures - p0 > 10) { shortest = Math.Min(shortest, now - last); longest = Math.Max(longest, now - last); }
+            last = now;
+            if (!pictured && g.Word("score") >= 6)
+            {
+                pictured = true;
+                output.WriteLine(GraphicsTests.SaveScreenshot(g.Display, $"glider-{system}.ppm"));
+            }
+        }
+        double seconds = g.Machine.Seconds - t0;
+        output.WriteLine($"score {g.Word("score")} in {seconds:F1} s, {(g.Display.Pictures - p0) / seconds:F1} pictures/s ({shortest * 1000:F0}..{longest * 1000:F0} ms), " +
+                         $"{(g.Bytes - b0) / (g.Display.Pictures - p0)} bytes per picture, most {most}");
+        Assert.True(g.Word("score") >= 25, $"crashed at {g.Word("score")}");
+        // let it fall: the end of the game, then a new one, then quit
+        Assert.True(g.RunUntil(() => { g.Picture(0); return g.Byte("crashed") != 0; }, 20));
+        for (int i = 0; i < 60; i++) g.Picture(0);
+        output.WriteLine(GraphicsTests.SaveScreenshot(g.Display, $"glider-{system}-end.ppm"));
+        g.Machine.ConsoleReceive(Encoding.ASCII.GetBytes("q"));
+        Assert.True(g.RunUntil(() => g.Text.ToString().TrimEnd().EndsWith('*') && !g.Display.ButtonMode, 5));
+        Assert.DoesNotContain('\b', g.Text.ToString()[g.Text.ToString().LastIndexOf("g 8000", StringComparison.OrdinalIgnoreCase)..]);
+    }
+
+    /// <summary>Lands on the wide pad: first above it, then down slowly.</summary>
+    [Theory]
+    [InlineData(SystemKind.Sc126)]
+    [InlineData(SystemKind.Az80)]
+    public async Task Lander_bot_lands(SystemKind system)
+    {
+        var g = await Start("lander", system);
+        for (int i = 0; i < 4; i++) g.Picture(3);
+        double t0 = g.Machine.Seconds;
+        long p0 = g.Display.Pictures;
+        int landings = 0, crashes = 0, score = 0, ships = 3;
+        bool pictured = false;
+        double last = t0;
+        var times = new List<double>();
+        short lastY = 0;
+        while (landings + crashes < 5 && g.Machine.Seconds - t0 < 150)
+        {
+            int target = g.Byte("pad_at") * 8 + g.Byte("pad_wide") * 4 - 8;
+            double x = g.Word("x") / 64.0, y = g.Word("y") / 64.0, vx = g.Word("vx") / 64.0, vy = g.Word("vy") / 64.0;
+            double ground = g.Byte("ground", g.Byte("pad_at")) - 14;
+            double wantX = Math.Clamp((target - x) / 30, -1.2, 1.2);
+            double wantY = Math.Abs(target - x) > 6 ? 0.1 : y > ground - 25 ? 0.5 : 1.0;
+            int buttons = 0;
+            if (vy > wantY)
+            {
+                if (wantX - vx > 0.05) buttons = 1;
+                else if (vx - wantX > 0.05) buttons = 2;
+                else buttons = 3;
+            }
+            Assert.True(g.Picture(buttons, 8));
+            double now = g.Machine.Seconds;
+            if (g.Word("y") != lastY) times.Add((now - last) * 1000);
+            lastY = g.Word("y");
+            last = now;
+            if (!pictured && y > 70)
+            {
+                pictured = true;
+                output.WriteLine(GraphicsTests.SaveScreenshot(g.Display, $"lander-{system}.ppm"));
+            }
+            if (g.Word("score") > score) { landings++; score = g.Word("score"); }
+            if (g.Byte("ships") < ships) { crashes++; ships = g.Byte("ships"); }
+        }
+        double seconds = g.Machine.Seconds - t0;
+        output.WriteLine($"{landings} landings, {crashes} crashes, score {score} in {seconds:F0} s, in flight {times.Order().ElementAt(times.Count / 2):F1} ms per picture ({times.Order().ElementAt(times.Count / 20):F1}..{times.Order().ElementAt(times.Count * 19 / 20):F1})");
+        Assert.True(landings >= 3, $"{landings} landings");
+        output.WriteLine($"longest pause between bytes {g.LongestPause * 1000:F0} ms");
+        // no engine: every ship crashes, the game ends
+        for (int i = 0; i < 1500 && g.Byte("ships") > 0; i++) g.Picture(0, 8);
+        Assert.Equal(0, g.Byte("ships"));
+        for (int i = 0; i < 50; i++) g.Picture(0);
+        output.WriteLine(GraphicsTests.SaveScreenshot(g.Display, $"lander-{system}-end.ppm"));
+        g.Machine.ConsoleReceive(Encoding.ASCII.GetBytes("q"));
+        Assert.True(g.RunUntil(() => g.Text.ToString().TrimEnd().EndsWith('*') && !g.Display.ButtonMode, 5));
+    }
+
+    /// <summary>
+    /// For the real boards: plays the glider by looking at the picture (colours of the glider and the rocks),
+    /// as memory cannot be read while a program runs. Returns the seconds it flew.
+    /// </summary>
+    internal static async Task<double> PlayGlider(Debugging.ScmTarget target, BuildResult build, double maxSeconds, Action<string> log)
+    {
+        var display = new GfxDisplay();
+        var decoder = new GfxDecoder();
+        var text = new StringBuilder();
+        var pictures = new List<double>();
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        target.ConsoleOutput += data =>
+        {
+            byte[] t = decoder.Feed(data);
+            lock (text) text.Append(Encoding.Latin1.GetString(t));
+        };
+        decoder.Frame += f =>
+        {
+            display.Execute(f);
+            if (f[0] == GfxProtocol.Show) lock (pictures) pictures.Add(sw.Elapsed.TotalMilliseconds);
+        };
+        _ = target.StartAsync(build, stopAtEntry: false);
+        async Task Until(Func<bool> done, double seconds, string what)
+        {
+            var end = DateTime.UtcNow.AddSeconds(seconds);
+            while (!done()) { Assert.True(DateTime.UtcNow < end, what); await Task.Delay(5); }
+        }
+        var buttons = new ButtonSender();
+        void Hold(int state)
+        {
+            byte? b = buttons.Next(state, sw.Elapsed.TotalMilliseconds);
+            if (b != null) target.SendConsole(new[] { b.Value });
+        }
+        await Until(() => display.ButtonMode && display.Pictures > 3, 60, "no title");
+        ushort rock = GfxProtocol.Rgb(0x70, 0x50, 0x38), craft = GfxProtocol.Rgb(255, 208, 64);
+        await Until(() => { Hold(3); return display.GetShownPixel(10, 15) == rock; }, 10, "game not started");
+        double start = sw.Elapsed.TotalSeconds;
+        int first;
+        lock (pictures) first = pictures.Count;
+        double lastY = 110, climb = 0, lastTime = sw.Elapsed.TotalMilliseconds;
+        double lost = -1;
+        while (sw.Elapsed.TotalSeconds - start < maxSeconds)
+        {
+            long n = display.Pictures;
+            while (display.Pictures == n && sw.Elapsed.TotalSeconds - start < maxSeconds) { Hold(buttons.State); await Task.Delay(2); }
+            // the glider: its highest pixel in the middle column; the last pixel rows of the wing
+            int y = -1;
+            for (int i = 20; i < 228 && y < 0; i++) if (display.GetShownPixel(68, i) == craft) y = i;
+            if (y < 0)
+            {
+                // crashed
+                if (lost < 0) lost = sw.Elapsed.TotalSeconds;
+                if (sw.Elapsed.TotalSeconds - lost > 0.5) break;
+                continue;
+            }
+            lost = -1;
+            double now = sw.Elapsed.TotalMilliseconds;
+            double dt = Math.Max(1, (now - lastTime) / 40);
+            climb = 0.5 * climb + 0.5 * (y - lastY) / dt;
+            lastY = y;
+            lastTime = now;
+            double middle = 118;
+            for (int x = 54; x < 320; x += 2)
+            {
+                if (display.GetShownPixel(x, 24) != rock || display.GetShownPixel(x + 6, 24) != rock) continue;
+                int c = Math.Min(x + 11, 318), top = 20, bottom = 227;
+                while (top < 227 && display.GetShownPixel(c, top) == rock) top++;
+                while (bottom > 20 && display.GetShownPixel(c, bottom) == rock) bottom--;
+                if (bottom - top > 40) { middle = (top + bottom) / 2.0 - 4; break; }
+            }
+            buttons.State = y + climb * 8 > middle ? 1 : 0;
+            Hold(buttons.State);
+        }
+        double flown = sw.Elapsed.TotalSeconds - start;
+        List<double> times;
+        lock (pictures) times = pictures.Skip(first).Zip(pictures.Skip(first + 1), (a, b) => b - a).ToList();
+        log($"flew {flown:F1} s, {times.Count / flown:F1} pictures/s, intervals at the PC: median {times.Order().ElementAt(times.Count / 2):F0} ms, longest {times.Max():F0} ms");
+        GraphicsTests.SaveScreenshot(display, $"glider-board-{target.BoardName}.ppm");
+        target.SendConsole("q"u8);
+        await Until(() => !display.ButtonMode, 10, "button mode still on");
+        await Until(() => target.LastStop == Debugging.StopReason.Exited, 10, "did not return to SCM");
+        return flown;
+    }
+
+    /// <summary>
+    /// For the real boards: lets the lander crash again and again (the ground is a long run of frames) and
+    /// checks that every byte arrives: nothing but the prompt may remain as text.
+    /// </summary>
+    internal static async Task<string> WatchLander(Debugging.ScmTarget target, BuildResult build, double seconds, Action<string> log)
+    {
+        var display = new GfxDisplay();
+        var decoder = new GfxDecoder();
+        var text = new StringBuilder();
+        long bytes = 0;
+        var raw = new Queue<byte>();
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        double lastData = 0, gap = 0;
+        bool playing = false;
+        decoder.Frame += f => display.Execute(f);
+        target.ConsoleOutput += data =>
+        {
+            byte[] t = decoder.Feed(data);
+            lock (text)
+            {
+                double now = sw.Elapsed.TotalMilliseconds;
+                if (playing) gap = Math.Max(gap, now - lastData);
+                lastData = now;
+                bytes += data.Length;
+                foreach (byte b in data) { raw.Enqueue(b); if (raw.Count > 120) raw.Dequeue(); }
+                if (t.Length > 0)
+                {
+                    text.Append(Encoding.Latin1.GetString(t));
+                    if (playing) log($"{now / 1000:F2} s: text {BitConverter.ToString(t)} after {BitConverter.ToString(raw.ToArray())}");
+                }
+            }
+        };
+        _ = target.StartAsync(build, stopAtEntry: false);
+        var end = DateTime.UtcNow.AddSeconds(60);
+        while (!(display.ButtonMode && display.Pictures > 3)) { Assert.True(DateTime.UtcNow < end, "no title"); await Task.Delay(5); }
+        lock (text) { text.Clear(); playing = true; }
+        var buttons = new ButtonSender();
+        double start = sw.Elapsed.TotalSeconds;
+        while (sw.Elapsed.TotalSeconds - start < seconds)
+        {
+            // a press every 3 s starts the next game
+            byte? b = buttons.Next((sw.Elapsed.TotalSeconds % 3) < 0.4 ? 3 : 0, sw.Elapsed.TotalMilliseconds);
+            if (b != null) target.SendConsole(new[] { b.Value });
+            await Task.Delay(5);
+        }
+        string leaked;
+        lock (text) { leaked = text.ToString(); playing = false; }
+        log($"{bytes} bytes, {display.Pictures} pictures, longest pause {gap:F0} ms, {leaked.Length} characters of text");
+        target.SendConsole("q"u8);
+        end = DateTime.UtcNow.AddSeconds(10);
+        while (target.LastStop != Debugging.StopReason.Exited && DateTime.UtcNow < end) await Task.Delay(20);
+        return leaked;
+    }
+
+    [Fact]
+    public void Button_sender_sends_changes_repeats_and_two_releases()
+    {
+        var s = new ButtonSender();
+        Assert.Null(s.Next(0, 0));
+        Assert.Equal(0x1D, s.Next(1, 100)!.Value);
+        Assert.Null(s.Next(1, 115));
+        Assert.Equal(0x1F, s.Next(3, 120)!.Value);
+        Assert.Null(s.Next(0, 125));                 // at most one byte in 10 ms
+        Assert.Equal(0x1C, s.Next(0, 131)!.Value);
+        Assert.Null(s.Next(0, 160));
+        Assert.Equal(0x1C, s.Next(0, 181)!.Value);   // released: again, in case the first got lost
+        Assert.Null(s.Next(0, 400));
+        Assert.Equal(0x1E, s.Next(2, 500)!.Value);
+        Assert.Null(s.Next(2, 580));
+        Assert.Equal(0x1E, s.Next(2, 601)!.Value);   // held: again
+    }
+
+    [Fact]
+    public void Show_frame_shows_complete_pictures()
+    {
+        var g = new GfxDisplay();
+        var px = new int[GfxDisplay.Width * GfxDisplay.Height];
+        g.Execute(GfxProtocol.Frame(GfxProtocol.Clear, 0xFFFF)[2..]);
+        g.Execute(new byte[] { GfxProtocol.Show });
+        g.Execute(GfxProtocol.Frame(GfxProtocol.Clear, 0x0000)[2..]);
+        g.CopyBgra(px);
+        Assert.Equal(-1, px[0]);                     // still the complete, white picture
+        g.Execute(new byte[] { GfxProtocol.Show });
+        g.CopyBgra(px);
+        Assert.Equal(unchecked((int)0xFF000000), px[0]);
+        g.Execute(GfxProtocol.Frame(GfxProtocol.Clear, 0xFFFF)[2..]);
+        Thread.Sleep(450);
+        int version = g.Version;
+        g.CheckStale();                              // no SHOW for a while: everything at once
+        Assert.NotEqual(version, g.Version);
+        g.CopyBgra(px);
+        Assert.Equal(-1, px[0]);
+        // the decoder accepts the frame without parameters
+        var d = new GfxDecoder();
+        int n = 0;
+        d.Frame += f => { Assert.Equal(new byte[] { 0x1C }, f); n++; };
+        Assert.Empty(d.Feed(new byte[] { 0x08, 0x01, 0x1C }));
+        Assert.Equal(1, n);
+    }
+}

@@ -116,10 +116,12 @@ Programs draw on a 320 x 240 RGB565 screen by sending frames on a serial device:
 | 17h / 18h | TRIANGLE / FILLTRIANGLE | x0 y0 x1 y1 x2 y2 colour |
 | 19h | TEXT | x y fg bg size(1) chars... (5x7 font in a 6x8 cell; fg = bg: transparent) |
 | 1Ah | BITMAP | x y w(1) h(1) fg bg rows... (1 bit per pixel, MSB left, rows padded) |
-| 1Bh | MOUSE | on(1) - 1: the next click on the Display card is sent as console input (1Dh, x 3 and y 2 hex digits) |
+| 1Bh | MOUSE | mode(1) - 1: the next click on the Display card is sent as console input (1Dh, x 3 and y 2 hex digits); 2: button mode, 1Ch + buttons held (1 A, 2 B) at every change |
+| 1Ch | SHOW | the picture is complete (from the first one on, only complete pictures are shown) |
 
 - 08h is also Backspace: a frame is only accepted when LEN fits the command (SCM's `08 20 08` stays text);
-  an unfinished frame start becomes text after 150 ms of silence.
+  an unfinished frame start becomes text after 150 ms of silence, after 3 s while a program draws: the FTDI driver
+  delivers long bursts in lumps up to 0.7 s late, and a lump may end anywhere in a frame (stray characters in 1.3).
 - Device 0 = SCM's current console (`GFX_CONSOLE`, SCM API 02h): wherever Z180 Studio is connected -
   serial A over USB, serial B over WiFi, the simulator - so the Display card shows it in every case.
   Devices 1 / 2 = serial A / B explicitly (API 11h); serial B = the WiFi bridge / CYD.
@@ -132,6 +134,11 @@ Programs draw on a 320 x 240 RGB565 screen by sending frames on a serial device:
   part also compiles on a PC (`CHESS_NATIVE`); `ChessTests` checks perft counts, rules, clicks and memory.
 - `firmware/Z180Display`: CYD (ESP32-2432S028R) firmware 2.0 with the same frames (TFT_eSPI with the
   CYD setup in History/.../Display/libraries); input serial 35/22 and USB. Not flashed yet (postponed).
+
+- `examples/c/lander`, `examples/c/glider`: games with two and one buttons, 25 pictures/s on both boards (`lib/scm/game.h`:
+  PRT1 of the Z180 as the clock, on the aZ80 the time is calculated from the bytes sent). `GameTests`: bots play them in the
+  simulators by reading their variables; on the real boards (`Az80BoardTests`, `WifiBoardTests`) a bot plays the glider by
+  looking at the picture.
 
 ## WiFi (TcpLink, firmware/Z180WiFiBridge)
 

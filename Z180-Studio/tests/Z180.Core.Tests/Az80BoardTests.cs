@@ -140,6 +140,19 @@ public sealed class Az80BoardTests : IDisposable
     }
 
     [Fact]
+    public async Task Lander_frames_arrive_intact()
+    {
+        Assert.Equal("", await GameTests.WatchLander(_target, await Build(Path.Combine("c", "lander", "lander.c")), 90, _output.WriteLine));
+    }
+
+    [Fact]
+    public async Task Glider_is_played_by_the_bot()
+    {
+        double seconds = await GameTests.PlayGlider(_target, await Build(Path.Combine("c", "glider", "glider.c")), 40, _output.WriteLine);
+        Assert.True(seconds > 15, $"{seconds:F1} s");
+    }
+
+    [Fact]
     public async Task Assembler_entry_steps_breakpoints_registers()
     {
         var build = await Build(Path.Combine("aZ80", "asm", "counter", "counter.z"));

@@ -26,6 +26,7 @@ public sealed class GfxDisplay
         lock (_lock)
         {
             Array.Clear(Pixels);
+            _synced = false;
             Version++;
         }
     }
@@ -63,8 +64,14 @@ public sealed class GfxDisplay
                     DrawBitmap(W(1), W(3), f[5], f[6], C(7), C(9), f.AsSpan(11));
                     break;
                 case GfxProtocol.Mouse:             // draws nothing
-                    _mouseRequested = f.Length > 1 && f[1] != 0;
+                    _mouseMode = f.Length > 1 ? f[1] : (byte)0;
                     return true;
+                case GfxProtocol.Show:
+                    Array.Copy(Pixels, _shown, Pixels.Length);
+                    _synced = true;
+                    _lastShow = Environment.TickCount64;
+                    Pictures++;
+                    break;
                 default:
                     return false;
             }
@@ -75,19 +82,56 @@ public sealed class GfxDisplay
         return true;
     }
 
-    private bool _mouseRequested;
+    // ---- complete pictures (SHOW) ----------------------------------------------------------
+
+    /// <summary>A program that shows complete pictures stopped doing so this long ago: show what it draws.</summary>
+    private const int StaleMs = 400;
+
+    private readonly ushort[] _shown = new ushort[Width * Height];
+    private bool _synced;
+    private long _lastShow;
+
+    /// <summary>A pixel of the picture on the screen (the last complete one).</summary>
+    public ushort GetShownPixel(int x, int y)
+    {
+        lock (_lock) return (uint)x < Width && (uint)y < Height ? (_synced ? _shown : Pixels)[y * Width + x] : (ushort)0;
+    }
+
+    /// <summary>SHOW frames executed.</summary>
+    public long Pictures { get; private set; }
+
+    /// <summary>Call regularly: without a SHOW for a while the display shows every frame at once again.</summary>
+    public void CheckStale()
+    {
+        lock (_lock)
+        {
+            if (!_synced || Environment.TickCount64 - _lastShow < StaleMs) return;
+            _synced = false;
+            Version++;
+        }
+    }
+
+    // ---- mouse -----------------------------------------------------------------------------
+
+    private byte _mouseMode;
 
     /// <summary>The program waits for a click on the display (MOUSE frame).</summary>
-    public bool MouseRequested { get { lock (_lock) return _mouseRequested; } }
+    public bool MouseRequested { get { lock (_lock) return _mouseMode == GfxProtocol.MouseClick; } }
+
+    /// <summary>The program wants the state of the two buttons (MOUSE frame 2).</summary>
+    public bool ButtonMode { get { lock (_lock) return _mouseMode == GfxProtocol.MouseButtons; } }
+
+    /// <summary>The program is gone: no request, no button mode.</summary>
+    public void ClearMouse() { lock (_lock) _mouseMode = GfxProtocol.MouseOff; }
 
     /// <summary>Takes the program's request for a click, or says there is none.</summary>
     public bool TakeMouseRequest()
     {
         lock (_lock)
         {
-            bool was = _mouseRequested;
-            _mouseRequested = false;
-            return was;
+            if (_mouseMode != GfxProtocol.MouseClick) return false;
+            _mouseMode = GfxProtocol.MouseOff;
+            return true;
         }
     }
 
@@ -239,9 +283,10 @@ public sealed class GfxDisplay
     {
         lock (_lock)
         {
-            for (int i = 0; i < Pixels.Length; i++)
+            ushort[] source = _synced ? _shown : Pixels;
+            for (int i = 0; i < source.Length; i++)
             {
-                ushort p = Pixels[i];
+                ushort p = source[i];
                 int r = (p >> 11) & 0x1F, g = (p >> 5) & 0x3F, b = p & 0x1F;
                 target[i] = unchecked((int)0xFF000000) | (r << 3 | r >> 2) << 16 | (g << 2 | g >> 4) << 8 | (b << 3 | b >> 2);
             }

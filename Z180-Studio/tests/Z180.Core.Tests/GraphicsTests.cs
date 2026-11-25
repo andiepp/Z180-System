@@ -35,6 +35,17 @@ public class GraphicsTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void Decoder_waits_longer_for_the_rest_of_a_frame_than_after_a_backspace()
+    {
+        var d = new GfxDecoder();
+        d.Feed(new byte[] { 0x08 });
+        Assert.Equal(150, d.PatienceMs(drawing: false));
+        Assert.True(d.PatienceMs(drawing: true) >= 2000);
+        d.Feed(new byte[] { 0x0B, 0x12, 0xB0 });     // LINE: length and command fit
+        Assert.True(d.PatienceMs(drawing: false) >= 2000);
+    }
+
+    [Fact]
     public void Mouse_request_is_taken_once_and_draws_nothing()
     {
         var g = new GfxDisplay();

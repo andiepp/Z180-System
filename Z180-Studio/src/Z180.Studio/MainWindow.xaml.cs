@@ -85,6 +85,7 @@ public partial class MainWindow : Window
     {
         if (e.Key == Key.F1) { OpenManual(); e.Handled = true; return; }
         if (e.Key == Key.F2) { OpenHelp(); e.Handled = true; return; }
+        if (Terminal.IsKeyboardFocusWithin && GameKey(e, true)) { e.Handled = true; return; }
         // F10 arrives as a system key in WPF
         Key key = e.Key == Key.System ? e.SystemKey : e.Key;
         if (key == Key.F10)
@@ -101,7 +102,8 @@ public partial class MainWindow : Window
     /// Command-line script for checks without mouse or keyboard:
     /// --bp N (breakpoint at line N of the active file), --build, --start, --entry, --continue,
     /// --step N, --over N, --wait MS, --type TEXT (console), --pio A|B HEX, --shot FILE.png, --exit,
-    /// --system sc126|az80, --buttons HEX (aZ80 DIO buttons), --click X Y (display).
+    /// --system sc126|az80, --buttons HEX (aZ80 DIO buttons), --click X Y (display),
+    /// --pad N (button mode: 1 = A, 2 = B, 3 = both, 0 = none).
     /// </summary>
     private async Task RunScriptAsync(string[] args)
     {
@@ -149,6 +151,7 @@ public partial class MainWindow : Window
                     }
                     break;
                 case "--click": _vm.DisplayClick(int.Parse(Next(), CultureInfo.InvariantCulture), int.Parse(Next(), CultureInfo.InvariantCulture)); break;
+                case "--pad": _vm.ScriptButtons = int.Parse(Next(), CultureInfo.InvariantCulture); break;
                 case "--pio":
                     {
                         var port = Next() == "A" ? _vm.Io.PioA : _vm.Io.PioB;
@@ -303,7 +306,9 @@ public partial class MainWindow : Window
     {
         var image = new Image { Source = _vm.DisplayBitmap, Stretch = Stretch.Uniform };
         RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.NearestNeighbor);
-        image.MouseLeftButtonDown += Display_MouseDown;
+        image.MouseDown += Display_MouseDown;
+        image.MouseUp += Display_MouseUp;
+        image.LostMouseCapture += Display_LostCapture;
         image.SetBinding(CursorProperty, new Binding(nameof(MainViewModel.DisplayCursor)) { Source = _vm });
         var w = new Window
         {
@@ -315,15 +320,67 @@ public partial class MainWindow : Window
             ShowInTaskbar = false,
             ThemeMode = ThemeMode.Dark,
         };
+        w.PreviewKeyDown += (_, e) => e.Handled = GameKey(e, true);
+        w.PreviewKeyUp += (_, e) => e.Handled = GameKey(e, false);
+        w.Deactivated += (_, _) => _vm.KeyButtons = 0;
         w.Show();
     }
 
     private void Display_MouseDown(object sender, MouseButtonEventArgs e)
     {
         if (sender is not Image { ActualWidth: > 0, ActualHeight: > 0 } image) return;
+        if (_vm.ButtonMode)
+        {
+            _vm.MouseButtons |= ButtonBit(e);
+            image.CaptureMouse();
+            if (Window.GetWindow(image) == this) Terminal.Focus();     // for the keys
+            e.Handled = true;
+            return;
+        }
+        if (e.ChangedButton != MouseButton.Left) return;
         Point p = e.GetPosition(image);
         _vm.DisplayClick((int)(p.X * 320 / image.ActualWidth), (int)(p.Y * 240 / image.ActualHeight));
         e.Handled = true;
+    }
+
+    private static int ButtonBit(MouseButtonEventArgs e) => e.ChangedButton switch { MouseButton.Left => 1, MouseButton.Right => 2, _ => 0 };
+
+    private void Display_MouseUp(object sender, MouseButtonEventArgs e)
+    {
+        _vm.MouseButtons &= ~ButtonBit(e);
+        if (_vm.MouseButtons == 0 && sender is Image { IsMouseCaptured: true } image) image.ReleaseMouseCapture();
+    }
+
+    private void Display_LostCapture(object sender, MouseEventArgs e) => _vm.MouseButtons = 0;
+
+    /// <summary>Button mode: Left = A, Right = B, Space or Up = both, held as long as the key.</summary>
+    private bool GameKey(KeyEventArgs e, bool down)
+    {
+        int bit = e.Key switch { Key.Left => 1, Key.Right => 2, Key.Space or Key.Up => 3, _ => 0 };
+        if (bit == 0) return false;
+        if (!down)
+        {
+            bool held = _vm.KeyButtons != 0;
+            // the keys still held: after Space the arrows count again
+            _vm.KeyButtons = (Keyboard.IsKeyDown(Key.Left) ? 1 : 0) | (Keyboard.IsKeyDown(Key.Right) ? 2 : 0)
+                             | (Keyboard.IsKeyDown(Key.Space) || Keyboard.IsKeyDown(Key.Up) ? 3 : 0);
+            return held;
+        }
+        if (!_vm.ButtonMode) return false;
+        _vm.KeyButtons |= bit;
+        return true;
+    }
+
+    protected override void OnPreviewKeyUp(KeyEventArgs e)
+    {
+        if (GameKey(e, false) && Terminal.IsKeyboardFocusWithin) e.Handled = true;
+        base.OnPreviewKeyUp(e);
+    }
+
+    protected override void OnDeactivated(EventArgs e)
+    {
+        _vm.KeyButtons = 0;
+        base.OnDeactivated(e);
     }
 
     private void OutputBox_TextChanged(object sender, TextChangedEventArgs e) => OutputBox.ScrollToEnd();

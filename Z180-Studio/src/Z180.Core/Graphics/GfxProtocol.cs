@@ -26,7 +26,16 @@ public static class GfxProtocol
     public const byte FillTriangle = 0x18;  // x0 y0 x1 y1 x2 y2 c
     public const byte Text = 0x19;          // x y fg bg size(1) chars...   (fg == bg: transparent)
     public const byte Bitmap = 0x1A;        // x y w(1) h(1) fg bg rows...  1 bit per pixel, MSB left, rows padded to bytes
-    public const byte Mouse = 0x1B;         // on(1)                        1: send the next click on the display to the program, 0: do not
+    public const byte Mouse = 0x1B;         // mode(1)                      1: send the next click on the display, 2: button mode, 0: off
+    public const byte Show = 0x1C;          //                              the picture is complete: show it now
+
+    public const byte MouseOff = 0, MouseClick = 1, MouseButtons = 2;
+
+    /// <summary>
+    /// Button mode, console input: this byte + the buttons held down (bit 0 = A left, bit 1 = B right), sent on
+    /// every change and repeated while a button is held (a lost byte does no harm).
+    /// </summary>
+    public const byte ButtonEvent = 0x1C;
 
     /// <summary>
     /// A click as console input: <see cref="ClickEvent"/>, x as 3 and y as 2 hex digits. One mouse request
@@ -53,6 +62,7 @@ public static class GfxProtocol
         Text => -1,
         Bitmap => -1,
         Mouse => 1,
+        Show => 0,
         _ => null,
     };
 
@@ -70,7 +80,7 @@ public static class GfxProtocol
     {
         Ship => "SHIP", Clear => "CLEAR", Pixel => "PIXEL", Line => "LINE", Rect => "RECT", FillRect => "FILLRECT",
         Circle => "CIRCLE", FillCircle => "FILLCIRCLE", Triangle => "TRIANGLE", FillTriangle => "FILLTRIANGLE",
-        Text => "TEXT", Bitmap => "BITMAP", Mouse => "MOUSE", _ => $"{command:X2}h",
+        Text => "TEXT", Bitmap => "BITMAP", Mouse => "MOUSE", Show => "SHOW", _ => $"{command:X2}h",
     };
 
     /// <summary>RGB565 from 8-bit components.</summary>
@@ -121,7 +131,7 @@ public sealed class GfxDecoder
 
     /// <summary>
     /// An unfinished frame start after a quiet moment was text after all (e.g. a backspace the user
-    /// typed): returns those bytes as text. Call when no data came for ~100 ms.
+    /// typed): returns those bytes as text. Call when no data came for <see cref="PatienceMs(bool)"/>.
     /// </summary>
     public byte[] Flush()
     {
@@ -132,6 +142,13 @@ public sealed class GfxDecoder
     }
 
     public bool HasPending => _pending.Count > 0;
+
+    /// <summary>
+    /// How long to wait for the rest before <see cref="Flush"/>. When length and command fit it is a frame. A single
+    /// 08h may be a typed backspace, but not in a running picture: the driver of a USB adapter delivers a long
+    /// burst in lumps, up to 0.7 s late (4 KB at 57600 baud), and a lump may end anywhere in a frame.
+    /// </summary>
+    public double PatienceMs(bool drawing) => drawing || _pending.Count > 2 ? 3000 : 150;
 
     private void Push(byte b)
     {

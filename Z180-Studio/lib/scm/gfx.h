@@ -62,4 +62,18 @@ void gfx_bitmap(int16_t x, int16_t y, uint8_t w, uint8_t h, const uint8_t *bits,
 void gfx_mouse(uint8_t on);
 void gfx_get_click(int16_t *x, int16_t *y);
 
+/* Button mode: after gfx_buttons(1) the console input contains the state of two buttons whenever it
+   changes: GFX_BUTTONS + 1 (A) + 2 (B). A = left mouse button or left arrow key, B = right, the space
+   key is both. A held button is repeated every 100 ms. gfx_buttons(0) ends it. See game.h. */
+#define GFX_BUTTONS  0x1C
+
+void gfx_buttons(uint8_t on);
+
+/* The picture is complete. From the first gfx_show on Z180 Studio shows only complete pictures (no
+   flicker); without gfx_show for 0.4 s it shows everything at once again. */
+void gfx_show(void);
+
+/* Bytes sent so far, for programs that need a steady picture rate. */
+extern uint16_t gfx_count;
+
 #endif

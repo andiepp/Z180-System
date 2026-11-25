@@ -57,6 +57,7 @@ private:
             case 0x17: case 0x18: return 14;              // TRIANGLE FILLTRIANGLE
             case 0x19: case 0x1A: return -1;              // TEXT BITMAP
             case 0x1B: return 1;                          // MOUSE (Z180 Studio only: nothing to do here)
+            case 0x1C: return 0;                          // SHOW (the CYD draws at once)
             default: return -2;
         }
     }

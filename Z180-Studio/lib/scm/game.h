@@ -1,0 +1,214 @@
+/*
+ * Z180 Studio - small games on the 320 x 240 display (SC126 and aZ80).
+ *
+ * Two buttons, a steady picture rate, random numbers, numbers as text, title screen. Everything is in
+ * this header: #include "scm.h", "gfx.h" and "game.h" in the one C file of the game.
+ *
+ *   game_start();
+ *   while (game_title("MY GAME", "Hold a button to rise", "")) {
+ *       ...
+ *       while (alive) {
+ *           if (game_held) ...           buttons held: GAME_A, GAME_B or both
+ *           ... move and draw ...
+ *           game_frame();                shows the picture, waits for the next one
+ *       }
+ *   }
+ *   game_end();
+ *
+ * Buttons: A = left mouse button on the display, Left key, joystick left; B = the right ones; both =
+ * Space or Up key, joystick up or fire. The keys need the console or the display window in front.
+ * In another terminal: a = A, d = B, space = both (for a short time). Q or Esc leaves the game.
+ */
+#ifndef GAME_H
+#define GAME_H
+
+#include <stdint.h>
+
+#define GAME_A     1
+#define GAME_B     2
+#define GAME_BOTH  3
+
+/* Time of a picture in ms: 25 pictures per second. A picture can send about 400 bytes on the SC126 and
+   200 on the aZ80 (57600 baud); more take longer. */
+#ifndef GAME_MS
+#define GAME_MS    40
+#endif
+
+/* aZ80 (no timer): the time of the program's own work in a picture in ms, without sending the frames. */
+#ifndef GAME_WORK
+#define GAME_WORK  3
+#endif
+
+static uint8_t game_held;        /* buttons held now */
+static uint8_t game_pressed;     /* buttons pressed since the last picture */
+static uint8_t game_quit;        /* Q or Esc was typed */
+static uint16_t game_seed = 1;
+
+static uint8_t game_pad, game_tap, game_taps;
+
+/* Reads everything that has arrived. Called by game_frame; call it in long calculations as well. */
+static void game_poll(void)
+{
+    static uint8_t c, now;
+
+    game_seed++;
+    while (scm_kbhit()) {
+        c = (uint8_t)scm_getc();
+        if ((c & 0xFC) == GFX_BUTTONS) game_pad = c & 3;
+        else if (c == 'q' || c == 'Q' || c == 27) game_quit = 1;
+        else {
+            now = 0;
+            if (c == ' ') now = GAME_BOTH;
+            else if (c == 'a') now = GAME_A;
+            else if (c == 'd') now = GAME_B;
+            if (now) {
+                game_tap = now;
+                game_taps = 5;
+                game_pressed |= now;
+            }
+        }
+    }
+    now = game_pad;
+    if (game_taps) now |= game_tap;
+#ifdef __AZ80__
+    c = BUTTONS;
+    if (c & 0x04) now |= GAME_A;                /* left */
+    if (c & 0x08) now |= GAME_B;                /* right */
+    if (c & 0x71) now |= GAME_BOTH;             /* up, fire */
+#endif
+    game_pressed |= now & ~game_held;
+    game_held = now;
+}
+
+static uint16_t game_random(void)
+{
+    game_seed ^= game_seed << 7;
+    game_seed ^= game_seed >> 9;
+    game_seed ^= game_seed << 8;
+    if (!game_seed) game_seed = 0xACE1;
+    return game_seed;
+}
+
+/* 0 .. n - 1, n up to 255 */
+static uint8_t game_dice(uint8_t n)
+{
+    return (uint8_t)((game_random() >> 4) % n);
+}
+
+#ifndef __AZ80__
+/* Timer 1 of the Z180 counts down at 18.432 MHz / 20; SCM uses timer 0 only. */
+static uint16_t game_last;
+
+static uint16_t game_clock(void)
+{
+    uint8_t low = z180_in(0x14);
+
+    return (uint16_t)z180_in(0x15) << 8 | low;
+}
+#endif
+
+static void game_start(void)
+{
+#ifndef __AZ80__
+    z180_out(0x10, z180_in(0x10) & 0xFD);       /* stop timer 1, load FFFFh, start */
+    z180_out(0x14, 0xFF);
+    z180_out(0x15, 0xFF);
+    z180_out(0x16, 0xFF);
+    z180_out(0x17, 0xFF);
+    z180_out(0x10, z180_in(0x10) | 0x02);
+    game_last = game_clock();
+#endif
+    gfx_device(GFX_CONSOLE);
+    gfx_buttons(1);
+    game_held = game_pressed = game_quit = game_pad = game_taps = 0;
+}
+
+static void game_end(void)
+{
+    gfx_buttons(0);
+    gfx_clear(GFX_BLACK);
+    gfx_show();
+    LEDS = 0;
+}
+
+/* Shows the picture, waits until it has lasted GAME_MS and reads the buttons. */
+static void game_frame(void)
+{
+#ifdef __AZ80__
+    static uint8_t spent, i;
+#else
+    static uint16_t now;
+#endif
+
+    gfx_show();
+    game_pressed = 0;
+    if (game_taps) game_taps--;
+#ifdef __AZ80__
+    spent = GAME_WORK + (uint8_t)((gfx_count * 3) >> 4);   /* 0.174 ms per byte */
+    if (gfx_count > 400) spent = GAME_MS;
+    gfx_count = 0;
+    game_poll();
+    for (i = spent; i < GAME_MS; i += 2) {
+        scm_delay(1);                           /* takes 2 ms on the aZ80 */
+        game_poll();
+    }
+#else
+    gfx_count = 0;
+    do {
+        game_poll();
+        now = game_clock();
+    } while ((uint16_t)(game_last - now) < (uint16_t)(GAME_MS * 921UL));
+    game_last = now;
+#endif
+}
+
+/* Waits some pictures. */
+static void game_wait(uint8_t frames)
+{
+    while (frames--) game_frame();
+}
+
+/* A number with 5 digits (leading blanks) at x, y. */
+static void game_number(int16_t x, int16_t y, uint16_t n, uint16_t fg, uint16_t bg)
+{
+    static char text[6];
+    uint8_t i = 5;
+
+    do {
+        text[--i] = '0' + n % 10;
+        n /= 10;
+    } while (n);
+    while (i) text[--i] = ' ';
+    gfx_text(x, y, text, fg, bg, 1);
+}
+
+/* Text in the middle of the display. */
+static void game_centre(int16_t y, const char *text, uint16_t fg, uint16_t bg, uint8_t size)
+{
+    uint8_t n = 0;
+
+    while (text[n]) n++;
+    gfx_text(160 - n * size * 3, y, text, fg, bg, size);
+}
+
+/* Waits until a button is pressed; 0 = the player wants to leave. */
+static uint8_t game_button(void)
+{
+    while (game_held && !game_quit) game_frame();       /* the buttons of the last game */
+    do game_frame(); while (!game_pressed && !game_quit);
+    return !game_quit;
+}
+
+/* Title screen; 0 = the player wants to leave. */
+static uint8_t game_title(const char *name, const char *line1, const char *line2)
+{
+    gfx_clear(GFX_BLACK);
+    game_centre(60, name, GFX_YELLOW, GFX_BLACK, 4);
+    game_centre(125, line1, GFX_WHITE, GFX_BLACK, 1);
+    game_centre(140, line2, GFX_WHITE, GFX_BLACK, 1);
+    game_centre(185, "Press a button", GFX_CYAN, GFX_BLACK, 2);
+    game_centre(222, "Q = quit", GFX_GREY, GFX_BLACK, 1);
+    return game_button();
+}
+
+#endif

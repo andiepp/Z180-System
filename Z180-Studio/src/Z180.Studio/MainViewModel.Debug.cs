@@ -366,7 +366,7 @@ public sealed partial class MainViewModel
         if (state == TargetState.Stopped && Target.State == TargetState.Running) return;
         TargetState = Target.State;
         // the program that waited for a click is gone
-        if (reason is StopReason.Reset or StopReason.Exited or StopReason.Trap) Display.TakeMouseRequest();
+        if (reason is StopReason.Reset or StopReason.Exited or StopReason.Trap) Display.ClearMouse();
         // Running -> Running (reset, then G) changes BoardProgramRunning but not TargetState
         CommandManager.InvalidateRequerySuggested();
         if (TargetState == TargetState.Running)

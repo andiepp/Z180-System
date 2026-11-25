@@ -43,6 +43,19 @@ public sealed class WifiBoardTests : IDisposable
     private string Console { get { lock (_console) return _console.ToString(); } }
 
     [Fact]
+    public async Task Lander_frames_arrive_intact()
+    {
+        Assert.Equal("", await GameTests.WatchLander(_target, await ScmTargetTests.Build(Path.Combine("c", "lander", "lander.c")), 90, _output.WriteLine));
+    }
+
+    [Fact]
+    public async Task Glider_is_played_by_the_bot()
+    {
+        double seconds = await GameTests.PlayGlider(_target, await ScmTargetTests.Build(Path.Combine("c", "glider", "glider.c")), 40, _output.WriteLine);
+        Assert.True(seconds > 15, $"{seconds:F1} s");
+    }
+
+    [Fact]
     public async Task Reset_switches_the_console_to_wifi_and_downloads()
     {
         var sw = System.Diagnostics.Stopwatch.StartNew();

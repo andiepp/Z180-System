@@ -18,7 +18,9 @@
 ;   GfxText           HL = zero-terminated text; gfx_x0 gfx_y0 gfx_c gfx_bg gfx_size
 ;                     (gfx_c = gfx_bg: transparent)
 ;   GfxMouse          A = 1: Z180 Studio sends the next click on its display as console input:
-;                     GFX_CLICK, x as 3 hex digits, y as 2; A = 0: no click any more
+;                     GFX_CLICK, x as 3 hex digits, y as 2; A = 2: button mode, the state of two
+;                     buttons as GFX_BUTTONS + 1 (A) + 2 (B); A = 0: off
+;   GfxShow           the picture is complete, show it
 
 GFX_BLACK   .EQU 0000h
 GFX_WHITE   .EQU 0FFFFh
@@ -31,6 +33,7 @@ GFX_MAGENTA .EQU 0F81Fh
 GFX_ORANGE  .EQU 0FD20h
 GFX_GREY    .EQU 8410h
 GFX_CLICK   .EQU 1Dh            ; console input: a click (GfxMouse)
+GFX_BUTTONS .EQU 1Ch            ; console input: buttons held, + 1 A + 2 B (GfxMouse, A = 2)
 
 gfx_dev:    .DB  0              ; output device: 0 = console, 1 = serial A, 2 = serial B
 gfx_x0:     .DW  0
@@ -113,6 +116,10 @@ GfxMouse:   push af
             call GfxHead
             pop  af
             jp   GfxPut
+
+GfxShow:    ld   a,1Ch
+            ld   b,0
+            jp   GfxHead
 
 GfxClear:   ld   a,10h
             ld   b,2

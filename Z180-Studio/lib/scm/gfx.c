@@ -9,8 +9,11 @@ void gfx_device(uint8_t device)
     gfx_dev = device;
 }
 
+uint16_t gfx_count;
+
 static void put(uint8_t b)
 {
+    gfx_count++;
     if (gfx_dev == GFX_CONSOLE) scm_put_raw(b);      /* the current console */
     else scm_putc_dev(gfx_dev, (char)b);             /* SCM API 11h: device 1..6 */
 }
@@ -97,6 +100,16 @@ void gfx_mouse(uint8_t on)
 {
     head(0x1B, 1);
     put(on);
+}
+
+void gfx_buttons(uint8_t on)
+{
+    gfx_mouse(on ? 2 : 0);
+}
+
+void gfx_show(void)
+{
+    head(0x1C, 0);
 }
 
 /* The 5 characters after GFX_CLICK: x (3 hex digits), y (2 hex digits). */
