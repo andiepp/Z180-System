@@ -92,6 +92,8 @@ The board target talks to SCM S6 1.3.1 on serial A (USB, 115200):
 EX AF,AF' load them), unlike the Z80. The Z180 model does the same; a 150-instruction trace through the
 C startup and printf is now identical on board and simulator.
 
+Appendix A of the manual explains the implementation for readers; this file keeps the notes for developers.
+
 ## Graphics (Z180.Core.Graphics, lib/scm/gfx.*)
 
 ![Graphics example on the board](docs/images/main-window-graphics.png)

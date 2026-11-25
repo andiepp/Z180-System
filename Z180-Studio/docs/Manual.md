@@ -25,10 +25,10 @@ so; otherwise everything applies to both:
 | Reset by the IDE | DTR of the USB adapter, or WiFi bridge | SCM's RESET command, or the button |
 | SCM delay of 500 | 500 ms | 998 ms |
 
-This manual describes Z180 Studio 1.2 and the WiFi bridge firmware 1.2. Chapters 1 to 8 explain the
+This manual describes Z180 Studio 1.3 and the WiFi bridge firmware 1.2. Chapters 1 to 8 explain the
 system and the program; chapter 9 is the reference: every instruction, monitor command, API function,
 register, port and library function. The help window of the program (F2) shows the same reference,
-entry by entry.
+entry by entry. Appendix A explains how the program works inside.
 
 ## 1. The system
 
@@ -347,7 +347,8 @@ The SC126 searches about 850 positions per second, the aZ80 about 160. The rules
 passant, all promotions, stalemate, the 50 moves rule, a position for the third time, not enough material.
 
 The program shows techniques for larger programs: aligned tables at fixed addresses (`__at`), short assembler
-routines in C (`__naked`, `__asm`), and a check in the tests that the program stays below its tables.
+routines in C (`__naked`, `__asm`), and a check in the tests that the program stays below its tables. Appendix
+A.3 explains how it works. The times for the aZ80 come from the simulator.
 
 ## 5. The simulator
 
@@ -618,7 +619,8 @@ does something else; the program asks again when it wants the next one. `gfx_mou
     }
 ```
 
-Typed keys arrive as before. Clicks need Z180 Studio and the console (device 0); the CYD ignores the request.
+Typed keys arrive as before. Clicks need Z180 Studio and the console (device 0); the CYD ignores the request. Appendix
+A.2 explains the details and shows a program with two buttons.
 
 ### 8.5 Speed
 
@@ -1049,3 +1051,223 @@ RGB565).
 | aZ80: no answer over USB | the right COM port? Clock card on full speed (not 4-20 Hz); VDP switch on "PC"; press RESET |
 | aZ80: delays twice as long | SCM 1.0 R1 counts for 7.3728 MHz (1.5): pass half the time to scm_delay / API 0Ah |
 | aZ80: "Invalid Z-80 instruction" | a Z180 instruction (MLT, IN0, OUT0, TST, SLP ...): the aZ80 has a Z80 |
+
+## Appendix A. Implementation details
+
+This appendix explains how Z180 Studio works inside. It is not needed for using it, but helps when a program
+draws or uses the mouse, when something behaves in an unexpected way, or when the source code is changed.
+
+### A.1 The parts of the program
+
+| Part | Content |
+|---|---|
+| `src/Z180.Core/Cpu`, `Machine` | the simulated computers: CPU, MMU, serial channels, PIO, CTC, ACIA, the two boards |
+| `src/Z180.Core/Build` | starts zmac and z88dk, reads their output, makes the line map |
+| `src/Z180.Core/Debugging` | the debug targets: simulator and real board, USB and WiFi connection |
+| `src/Z180.Core/Graphics` | frame decoder and the 320 x 240 display |
+| `src/Z180.Studio` | the window (WPF): editor, cards, console, help |
+| `lib/scm` | what is compiled into programs: SCM API, C runtime, graphics library |
+| `firmware` | ESP32-C3 WiFi bridge and CYD display |
+| `tests` | automatic tests of all this, partly on the real boards |
+
+Z180.Core has no user interface, so the tests use the same code as the window. The window knows only one
+interface, `IDebugTarget` (load, start, step, registers, memory, console); the simulator and the real board are
+two implementations of it. This is why the keys, the cards and the display behave the same in both cases.
+
+### A.2 Display and interaction
+
+**The display knows nothing about the program.** The program on the Z180 decides what is drawn, and sends drawing
+commands. Z180 Studio draws them, and on request it sends back where the mouse was clicked. There is nothing
+about chess in Z180 Studio: buttons, squares and menus of a program are only pixels for the PC.
+
+```
+   Z180 (program)                            PC (Z180 Studio)
+
+   gfx_fill_rect, gfx_bitmap,   ------>      GfxDecoder --- text ----> console
+   gfx_text, gfx_mouse(1)       serial          |
+                                or WiFi         +--- frames --> GfxDisplay (320 x 240)
+                                                                   |
+                                                      20 times per second: picture
+
+   scm_getc, gfx_get_click      <------      typed keys; for a click:  1Dh X X X Y Y
+```
+
+| Z180 | PC |
+|---|---|
+| contents and state of the program | the picture memory, 320 x 240 pixels |
+| positions and sizes of everything drawn | drawing lines, rectangles, circles, bitmaps |
+| shapes of its own pictures (bitmaps) | the font of the texts |
+| colours, highlighting | scaling, larger window, hand cursor |
+| what a click at (x, y) means | turning the mouse position into (x, y) |
+
+The Z180 keeps no copy of the picture: at 16 bits per pixel it would take 150 KB. A program keeps its own
+data and draws from it what has changed. The three icons above the display (save, clear, larger window) belong to
+Z180 Studio and work on the picture only; the program is not told. After "clear", the display stays empty
+until the program draws again.
+
+**From the Z180 to the PC.** Both directions use the normal console connection. The decoder looks at every byte:
+08h may start a frame (9.12). As 08h is also Backspace, a frame is accepted only if the command is known and its
+length fits; otherwise the bytes are text. If the rest of a frame does not come within 150 ms, the bytes received
+so far become text too. The frames are executed at once, the window shows the new picture up to 20 times
+per second. On the real board the debugger also looks for SCM's stop reports in the same bytes; it does this in
+the text without the frames, so that a picture can never look like a breakpoint.
+
+**The byte 05h.** SCM's console output (API 02h) makes a new line (CR LF) of 05h, which would damage a frame. The
+graphics libraries therefore send this one byte with API 11h to the device that is the console (API 27h). Use
+`scm_put_raw` for your own binary data. `scm_putc` and printf are for text.
+
+**From the PC to the Z180.** Typed keys are sent as they are. A click goes through these steps:
+
+1. The program sends the MOUSE frame 08h 02h 1Bh 01h (`gfx_mouse(1)`): "send me the next click".
+2. Z180 Studio notes the request and shows the hand cursor over the display.
+3. On a click it scales the position to 320 x 240 (also in the larger window) and deletes the request.
+4. It sends six characters: 1Dh, x as three and y as two hexadecimal digits. A click at x = 134, y = 183 is
+   1Dh `086` `B7`.
+5. The program reads 1Dh (`GFX_CLICK`), then the position with `gfx_get_click`, works out what is at this
+   place, and sends the next request when it wants another click.
+
+A click is **not** always sent: one request is answered with one click. Without a request Z180 Studio ignores it.
+The reason is the serial input of the boards: the Z180's channel holds four characters and the aZ80's ACIA one, and
+programs read them by polling. Clicks during a long calculation would be lost or disturb the next input. With
+the request, a click comes only while the program waits for it. For the same reason the six characters are
+sent one by one with a short pause.
+
+- The request is deleted when the program ends, when the board is reset, after a TRAP and when the target is
+  changed. While the program is stopped in the debugger, clicks are ignored. So a click does not arrive at SCM
+  as a command.
+- Only the press of the left button is reported: no movement, no dragging, no release.
+- Only the console is answered: a MOUSE frame on the simulator's serial B (device 2) is ignored.
+
+**Simulator, USB, WiFi.** For the program there is no difference; only the way of the bytes changes: the simulated
+serial channel, the USB adapter, or the WiFi bridge, which passes them unchanged. The simulator makes the PC wait
+while the serial input is full; the boards do not, there a program that reads too slowly loses characters.
+
+This program shows the pattern: draw, ask, wait, decide, ask again. It has two buttons.
+
+```
+#include "scm.h"
+#include "gfx.h"
+
+int main(void)
+{
+    int16_t x, y;
+    uint8_t count = 0;
+
+    gfx_clear(GFX_NAVY);
+    gfx_fill_rect(20, 100, 80, 30, GFX_GREEN);          /* button 1: 20..99 */
+    gfx_text(45, 111, "Count", GFX_BLACK, GFX_GREEN, 1);
+    gfx_fill_rect(120, 100, 80, 30, GFX_RED);           /* button 2: 120..199 */
+    gfx_text(148, 111, "Quit", GFX_WHITE, GFX_RED, 1);
+    for (;;) {
+        gfx_mouse(1);                                   /* ask for one click */
+        if (scm_getc() != GFX_CLICK) continue;          /* a key */
+        gfx_get_click(&x, &y);
+        if (y < 100 || y >= 130) continue;              /* above or below the buttons */
+        if (x >= 20 && x < 100) LEDS = ++count;
+        if (x >= 120 && x < 200) break;
+    }
+    return 0;
+}
+```
+
+### A.3 The chess program
+
+**Division of work.** The whole game runs on the Z180: position, legal moves, search, end of the game, and the layout
+of the display. The squares are 28 pixels wide, the board starts at x = 8, y = 3. A click at (134, 183) is
+file (134 - 8) / 28 = 4, the e file, and row (183 - 3) / 28 = 6 from the top, the second rank: e2. Right of
+x = 238 are the buttons, which are told apart by dividing x by 27 and looking at y.
+
+| Drawing | Frames | Bytes | SC126 | aZ80 |
+|---|---|---|---|---|
+| a square | FILLRECT | 13 | 1.1 ms | 2.3 ms |
+| a piece on it | BITMAP 24 x 24 | 85 | 7.4 ms | 14.8 ms |
+| a line of the panel | TEXT, 13 characters | 25 | 2.2 ms | 4.3 ms |
+| the whole display | about 140 frames | about 4000 | 0.4 s | 0.8 s |
+
+After a move only the marked squares, the squares of the move, the list and the state are drawn again. The times follow
+from the line speed; the whole display was measured on the SC126.
+
+**Memory.** The program and its variables start at 8000h, the tables are at fixed addresses:
+
+| Address | Content |
+|---|---|
+| 8000h-E565h | program, constants and variables (moves of the game, move stack of the search) |
+| E900h-EEFFh | value of each square for each piece: one page per piece, White in the lower half, Black in the upper |
+| EF00h-EFFFh | which pieces attack along a difference of two squares |
+| F000h-F0FFh | board, and the two piece lists |
+| F100h-F1FFh | direction of one step for a difference of two squares |
+| FAE6h-FC7Fh | stack (lowest address measured in a level 6 search) |
+
+The tables start at page boundaries: the high byte of an address selects the table and the low byte is the square,
+which is fast on a Z80. The program must end below E900h; a test checks this.
+
+**Board.** A square is file + 16 x rank (a1 = 00h, h8 = 77h). A step that leaves the board sets bit 7 or bit 3, so one
+`AND 88h` finds it. The free places between the ranks hold the number of the piece in its piece list, so
+a captured piece is removed from the list without searching.
+
+**Search.** Alpha-beta search with increasing depth: each depth begins with the best move of the one before. At the
+end of a line only captures and promotions are searched, until the position is quiet. Good captures and moves that
+refuted other lines come first; a side in check is searched one half-move deeper; late quiet moves are first
+searched one half-move shallower; and a position that is too good even after passing is left early. A level is
+a number of positions, not a time: the search stops there, and starts no new depth after half of them.
+
+**Evaluation.** The search only adds and subtracts the values of pieces and squares, when a move is made. What depends on
+the position as a whole - pawn structure, passed pawns, king safety or an active king in the endgame, open files - is
+put into the square values once, before the search. A position that was on the board before counts as a draw.
+
+**Speed.** Generating the moves of the pieces and choosing the next move took half of the time in C. These two
+are assembler routines (`piece_moves`, `pick`) in the C file; the search became about 1.45 times faster.
+
+**Tests.** The engine part also compiles on a PC (`CHESS_NATIVE`). The test of a move generator is the number of
+positions after n half-moves: `perft 3` from the start must give 8902. The tests compare five such numbers on the
+simulated SC126; on the real one `perft 3` takes 3.1 s, as in the simulator.
+
+### A.4 The simulator
+
+The simulated computer runs on its own thread, in slices of 2 ms of board time. After each slice the console output
+is passed on; in real time the thread then sleeps until the board time has come. A PC that is more than 0.2 s late does
+not try to catch up. Each instruction returns its clock states, and serial channels, timers and the CTC count
+the same states: a character at 115200 baud takes as long as on the board, and so does a delay of SCM.
+
+Breakpoints are compared with the PC before each instruction; memory is not changed. When no program is debugged, SCM
+runs on, so the console always works. Because the simulator boots the real ROM, the SCM API, its messages and
+also its peculiarities (the byte 05h above) are the same as on the board.
+
+### A.5 Building and the line map
+
+z88dk and zmac run as separate programs in the folder `build`. The **line map** connects addresses and source lines:
+
+| | Source of the line map | Code without lines |
+|---|---|---|
+| assembler | zmac's debug file (`.bds`), which follows `include` | - |
+| C | the listing of each C file, moved to its final address with the linker map | library, runtime |
+
+Breakpoints, line steps, the amber arrow and the disassembly use this map. Constants, strings and variables are marked
+as data, so that the disassembly shows them as DB, not as instructions. A C program is one block from 8000h with
+code, constants and variables; it is downloaded as a whole, so a large array makes the download longer.
+
+### A.6 Debugging on the board
+
+Section 7.2 lists the SCM commands. Three rules make it work:
+
+- **Planted breakpoints are never left.** Z180 Studio writes RST 28h (EFh) at the breakpoints just before `G`, and puts the
+  original bytes back at every stop. Memory, disassembly and SCM's own single step see the real program.
+- **One exchange at a time.** While Z180 Studio talks to SCM, the replies are collected and not shown, and typed
+  keys are not sent. A reply counts as complete when the echo of the command is followed by the prompt.
+- **Stops are found in the text.** SCM reports a planted breakpoint with "Trap" and the registers. Output of the program is
+  shown at once, except when it could be the beginning of such a report.
+
+To go on from a breakpoint, the instruction there is first executed with SCM's single step, then the breakpoint is planted
+again. At the end of a program SCM shows its bare prompt. If SCM restarts with its banner, bit 7 of the Z180's ITC
+register tells whether an undefined opcode (TRAP) was the reason.
+
+### A.7 The WiFi bridge
+
+| TCP port | Purpose |
+|---|---|
+| 2323 | the serial port, bytes unchanged in both directions; one client, a new one replaces the old one |
+| 2324 | control: `?`, `RESET`, `TEST`, `UNWIRED`, one line with the answer |
+
+Z180 Studio keeps the first connection open, and asks the second one for the reset. For the bridge, frames, HEX records and clicks are
+only bytes. It looks at them only during a reset, to see SCM's banner and prompt: they prove that the reset
+wiring works, and this result is kept in the bridge's flash memory (`reset=1`).
