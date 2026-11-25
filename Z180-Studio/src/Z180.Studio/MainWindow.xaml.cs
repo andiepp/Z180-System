@@ -141,7 +141,13 @@ public partial class MainWindow : Window
                     for (int n = int.Parse(Next(), CultureInfo.InvariantCulture); n > 0; n--) { _vm.StepOverCommand.Execute(null); await Task.Delay(300); }
                     break;
                 case "--wait": await Task.Delay(int.Parse(Next(), CultureInfo.InvariantCulture)); break;
-                case "--type": _vm.Target.SendConsole(System.Text.Encoding.ASCII.GetBytes(Next().Replace("\\r", "\r"))); break;
+                case "--type":   // as typed by hand: the boards have no handshake and hold 1 to 4 characters
+                    foreach (byte b in System.Text.Encoding.ASCII.GetBytes(Next().Replace("\\r", "\r")))
+                    {
+                        _vm.Target.SendConsole(new[] { b });
+                        await Task.Delay(5);
+                    }
+                    break;
                 case "--click": _vm.DisplayClick(int.Parse(Next(), CultureInfo.InvariantCulture), int.Parse(Next(), CultureInfo.InvariantCulture)); break;
                 case "--pio":
                     {

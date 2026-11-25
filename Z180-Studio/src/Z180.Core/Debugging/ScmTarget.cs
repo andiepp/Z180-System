@@ -218,7 +218,7 @@ public sealed partial class ScmTarget : IDebugTarget
                 {
                     var left = end - DateTime.UtcNow;
                     if (left <= TimeSpan.Zero)
-                        throw new TimeoutException($"No reply from SCM to '{command.Trim()}': '{Visible(_capture.ToString())}'");
+                        throw new TimeoutException($"No reply from SCM to '{Short(command.Trim())}': '{Short(_capture.ToString())}'");
                     Monitor.Wait(_rxLock, left);
                 }
                 return _capture.ToString();
@@ -231,6 +231,9 @@ public sealed partial class ScmTarget : IDebugTarget
     }
 
     private static string Visible(string s) => s.Replace("\r", "\\r").Replace("\n", "\\n").Replace("\x1B", "<ESC>");
+
+    /// <summary>For messages: one line, not a whole download.</summary>
+    internal static string Short(string s) => Visible(s.Length <= 60 ? s : s[..60] + "...");
 
     private static bool EndsWithPrompt(string s) => s.EndsWith("\r\n*", StringComparison.Ordinal) || s == "*";
 
@@ -397,7 +400,7 @@ public sealed partial class ScmTarget : IDebugTarget
         string reply = Exchange(hex, s => s.Contains("Ready", StringComparison.Ordinal) && EndsWithPrompt(s.TrimEnd()) || s.Contains("rror", StringComparison.Ordinal),
             TimeSpan.FromSeconds(2 + hex.Length * 10.0 / Baud * 2));
         if (!reply.Contains("Ready", StringComparison.Ordinal))
-            throw new InvalidOperationException($"SCM rejected the download: {Visible(reply)}");
+            throw new InvalidOperationException($"SCM rejected the download: {Short(reply)}");
         _ = bytesTotal;
     }
 

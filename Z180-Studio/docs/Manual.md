@@ -336,19 +336,20 @@ a pawn) and the positions searched; the first moves come from a small opening li
 | Level | Positions | SC126 up to about | aZ80 up to about |
 |---|---|---|---|
 | 1 | one half-move and captures | below 1 s | 2 s |
-| 2 | 250 | below 1 s | 2 s |
-| 3 | 800 | 1 s | 5 s |
-| 4 | 2500 | 3 s | 16 s |
-| 5 | 7000 | 8 s | 45 s |
-| 6 | 20000 | 24 s | 2 minutes |
-| 7 | 60000 | 70 s | 6 minutes |
+| 2 | 250 | below 1 s | 3 s |
+| 3 | 800 | 1 s | 8 s |
+| 4 | 2500 | 4 s | 25 s |
+| 5 | 7000 | 10 s | 70 s |
+| 6 | 20000 | 28 s | 3 minutes |
+| 7 | 60000 | 85 s | 10 minutes |
 
-The SC126 searches about 850 positions per second, the aZ80 about 160. The rules are complete: castling, en
+The SC126 searches about 700 to 850 positions per second, the aZ80 100 to 160, depending on the position. The rules are complete: castling, en
 passant, all promotions, stalemate, the 50 moves rule, a position for the third time, not enough material.
 
 The program shows techniques for larger programs: aligned tables at fixed addresses (`__at`), short assembler
 routines in C (`__naked`, `__asm`), and a check in the tests that the program stays below its tables. Appendix
-A.3 explains how it works. The times for the aZ80 come from the simulator.
+A.3 explains how it works. Both boards play it; on the aZ80 the start takes about 47 s, as 26 KB are downloaded (12 s)
+and read back (33 s) at 57600 baud.
 
 ## 5. The simulator
 
@@ -1140,7 +1141,8 @@ sent one by one with a short pause.
 
 **Simulator, USB, WiFi.** For the program there is no difference; only the way of the bytes changes: the simulated
 serial channel, the USB adapter, or the WiFi bridge, which passes them unchanged. The simulator makes the PC wait
-while the serial input is full; the boards do not, there a program that reads too slowly loses characters.
+while the serial input is full; the boards do not, there a program that reads too slowly loses
+characters. Typing by hand is slow enough; a text pasted into a running program may not be.
 
 This program shows the pattern: draw, ask, wait, decide, ask again. It has two buttons.
 
@@ -1220,7 +1222,8 @@ are assembler routines (`piece_moves`, `pick`) in the C file; the search became 
 
 **Tests.** The engine part also compiles on a PC (`CHESS_NATIVE`). The test of a move generator is the number of
 positions after n half-moves: `perft 3` from the start must give 8902. The tests compare five such numbers on the
-simulated SC126; on the real one `perft 3` takes 3.1 s, as in the simulator.
+simulated SC126; on the real boards `perft 3` takes
+3.1 s (SC126) and 18.3 s (aZ80), as in the simulator (3.1 and 18.1 s).
 
 ### A.4 The simulator
 

@@ -70,6 +70,9 @@ can be set as `ToolchainRoot` in the settings file. `tools/make_toolchain.py` ma
 
 ## The real board (Z180.Core.Debugging.ScmTarget)
 
+Serial writes go out in pieces of 1 KB (since 1.3.2): a single write longer than the 5 s WriteTimeout was cut off
+without an error, so programs above 10 KB (aZ80) or 20 KB (SC126 over USB) did not start.
+
 ![Debugging hello.c on the SC126](docs/images/main-window-board.png)
 
 The board target talks to SCM S6 1.3.1 on serial A (USB, 115200):
@@ -125,7 +128,7 @@ Programs draw on a 320 x 240 RGB565 screen by sending frames on a serial device:
 - SCM's console output turns the byte 05h into CR LF; the libraries send that byte with API 11h to the console's
   device (`scm_put_raw`), so frames may contain it (since 1.3).
 - `examples/c/chess`: a chess program for both systems with the mouse (manual 4.5). 2050 lines of C, two loops
-  in assembler; about 850 positions/s on the SC126 (measured on the board), 160 on the aZ80 (simulator). The engine
+  in assembler; 700-850 positions/s on the SC126, 100-160 on the aZ80 (both measured on the boards). The engine
   part also compiles on a PC (`CHESS_NATIVE`); `ChessTests` checks perft counts, rules, clicks and memory.
 - `firmware/Z180Display`: CYD (ESP32-2432S028R) firmware 2.0 with the same frames (TFT_eSPI with the
   CYD setup in History/.../Display/libraries); input serial 35/22 and USB. Not flashed yet (postponed).

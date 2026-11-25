@@ -75,6 +75,70 @@ public sealed class Az80BoardTests : IDisposable
         _output.WriteLine($"download + verify of {build.Size} bytes: {sw.Elapsed.TotalSeconds:F2} s");
     }
 
+    /// <summary>26 KB: a download longer than one serial write, moves typed and clicked, perft and search speed.</summary>
+    [Fact]
+    public async Task Chess_plays_on_the_board()
+    {
+        var build = await Build(Path.Combine("c", "chess", "chess.c"));
+        var display = new Graphics.GfxDisplay();
+        var decoder = new Graphics.GfxDecoder();
+        var text = new StringBuilder();
+        decoder.Frame += f => display.Execute(f);
+        _target.ConsoleOutput += b => { lock (text) text.Append(Encoding.Latin1.GetString(decoder.Feed(b))); };
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        _ = _target.StartAsync(build, stopAtEntry: false);
+
+        async Task<string> Wait(string end, double seconds)
+        {
+            var limit = DateTime.UtcNow.AddSeconds(seconds);
+            while (true)
+            {
+                string s;
+                lock (text) s = text.ToString();
+                if (s.EndsWith(end, StringComparison.Ordinal) && display.MouseRequested) { lock (text) text.Clear(); return s; }
+                Assert.True(DateTime.UtcNow < limit, $"no '{end}': {s}");
+                await Task.Delay(10);
+            }
+        }
+        async Task<string> Send(string line, string end = "White> ", double seconds = 60)
+        {
+            display.TakeMouseRequest();
+            sw.Restart();
+            foreach (char c in line) { _target.SendConsole(new[] { (byte)c }); await Task.Delay(3); }
+            return await Wait(end, seconds);
+        }
+        async Task Click(int x, int y)
+        {
+            Assert.True(display.TakeMouseRequest());
+            foreach (byte b in Graphics.GfxProtocol.Click(x, y)) { _target.SendConsole(new[] { b }); await Task.Delay(5); }
+        }
+
+        await Wait("White> ", 120);
+        _output.WriteLine($"download, verify, start and first picture: {sw.Elapsed.TotalSeconds:F1} s");
+        Assert.Equal(0x1905, display.GetPixel(234, 100));       // the panel colour contains the byte 05h
+        Assert.Equal(0xFFFF, display.GetPixel(8 + 4 * 28 + 14, 3 + 6 * 28 + 23));    // pawn e2
+        Assert.Contains("nodes 8902\r", await Send("perft 3\r"));
+        _output.WriteLine($"perft 3: {sw.Elapsed.TotalSeconds:F1} s");
+        Assert.Contains("Z80: ", await Send("e2e4\r"));
+        await Click(8 + 6 * 28 + 14, 3 + 7 * 28 + 14);          // g1
+        for (int i = 0; i < 300 && !display.MouseRequested; i++) await Task.Delay(10);
+        await Click(8 + 5 * 28 + 14, 3 + 5 * 28 + 14);          // f3
+        string reply = await Wait("White> ", 60);
+        Assert.Contains("g1f3", reply);
+        Assert.Contains("Z80: ", reply);
+        await Send("fen r4rk1/1pp1qppp/p1np1n2/2b1p1B1/2B1P1b1/P1NP1N2/1PP1QPPP/R4RK1 w - -\r");
+        foreach (int level in new[] { 3, 4 })
+        {
+            await Send($"level {level}\r");
+            reply = await Send("hint\r");
+            _output.WriteLine($"level {level}: {sw.Elapsed.TotalSeconds:F1} s: {reply.Trim().Replace("\r\n", " ")}");
+            Assert.Contains("hint: ", reply);
+        }
+        foreach (char c in "quit\r") { _target.SendConsole(new[] { (byte)c }); await Task.Delay(3); }
+        for (int i = 0; i < 300 && _target.LastStop != StopReason.Exited; i++) await Task.Delay(10);
+        Assert.Equal(StopReason.Exited, _target.LastStop);
+    }
+
     [Fact]
     public async Task Assembler_entry_steps_breakpoints_registers()
     {

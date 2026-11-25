@@ -108,6 +108,19 @@ public class ChessTests(ITestOutputHelper output)
         output.WriteLine(g.Send("hint\r", "White> ") + $" {g.Machine.Seconds - t:F1} s");
         g.Click("d2");
         g.Click("d4", "White> ");
+        // as Az80BoardTests.Chess_plays_on_the_board: the same times on the real board
+        g.Send("new\r", "White> ");
+        t = g.Machine.Seconds;
+        Assert.Contains("nodes 8902\r", g.Send("perft 3\r", "White> "));
+        output.WriteLine($"perft 3: {g.Machine.Seconds - t:F1} s");
+        g.Send("fen r4rk1/1pp1qppp/p1np1n2/2b1p1B1/2B1P1b1/P1NP1N2/1PP1QPPP/R4RK1 w - -\r", "White> ");
+        foreach (int level in new[] { 3, 4 })
+        {
+            g.Send($"level {level}\r", "White> ");
+            t = g.Machine.Seconds;
+            g.Send("hint\r", "White> ");
+            output.WriteLine($"level {level}: {g.Machine.Seconds - t:F1} s");
+        }
         Assert.Contains("White> d2d4", g.Text.ToString());
         g.Send("quit\r", "*");
     }

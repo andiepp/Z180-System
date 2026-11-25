@@ -62,7 +62,16 @@ public sealed class SerialPortLink : ISerialLink
     public string Description { get; }
     public event Action<byte[]>? Received;
 
-    public void Write(ReadOnlySpan<byte> data) => _port.BaseStream.Write(data);
+    /// <summary>
+    /// In pieces: when one write takes longer than WriteTimeout, Windows ends it without an error and the
+    /// rest is lost (5 s are 29 KB at 57600 baud - a program of about 10 KB as Intel HEX).
+    /// </summary>
+    public void Write(ReadOnlySpan<byte> data)
+    {
+        const int piece = 1024;
+        for (int i = 0; i < data.Length; i += piece)
+            _port.BaseStream.Write(data.Slice(i, Math.Min(piece, data.Length - i)));
+    }
 
     public bool CanReset => _resetLine;
 

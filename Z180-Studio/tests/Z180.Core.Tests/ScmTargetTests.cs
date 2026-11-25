@@ -35,6 +35,14 @@ public sealed class ScmTargetTests : IDisposable
 
     private string Console { get { lock (_console) return _console.ToString(); } }
 
+    [Fact]
+    public void Messages_do_not_contain_a_whole_download()
+    {
+        Assert.Equal("M 8000\\r", ScmTarget.Short("M 8000\r"));
+        Assert.True(ScmTarget.Short(new string('A', 70000)).Length < 70);
+        Assert.DoesNotContain('\n', ScmTarget.Short(":10\r\n:10"));
+    }
+
     internal static async Task<BuildResult> Build(string example, Machine.SystemKind system = Machine.SystemKind.Sc126)
     {
         string studio = AppContext.BaseDirectory;
