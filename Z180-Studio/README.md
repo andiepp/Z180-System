@@ -135,7 +135,7 @@ Programs draw on a 320 x 240 RGB565 screen by sending frames on a serial device:
 - `firmware/Z180Display`: CYD (ESP32-2432S028R) firmware 2.0 with the same frames (TFT_eSPI with the
   CYD setup in History/.../Display/libraries); input serial 35/22 and USB. Not flashed yet (postponed).
 
-- `examples/c/lander`, `glider`, `tower`, `orbit`: games with one or two buttons, 25 pictures/s on both boards (`lib/scm/game.h`:
+- `examples/c/lander`, `glider`, `tower`, `orbit`, `bits`, `trail`: games with one or two buttons, 25 pictures/s on both boards (`lib/scm/game.h`:
   PRT1 of the Z180 as the clock, on the aZ80 the time is calculated from the bytes sent). `GameTests`: bots play them in the
   simulators by reading their variables; on the real boards (`Az80BoardTests`, `WifiBoardTests`) a bot plays the glider by
   looking at the picture.

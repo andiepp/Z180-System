@@ -305,6 +305,150 @@ public class GameTests(ITestOutputHelper output)
         await Quit(g);
     }
 
+    /// <summary>Catches every bit of three words with the right button, then always presses the wrong one.</summary>
+    [Theory]
+    [InlineData(SystemKind.Sc126)]
+    [InlineData(SystemKind.Az80)]
+    public async Task Bit_catcher_bot_spells_words(SystemKind system)
+    {
+        var g = await Start("bits", system);
+        for (int i = 0; i < 4; i++) g.Picture(1);
+        for (int i = 0; i < 6; i++) g.Picture(0);
+        double t0 = g.Machine.Seconds, last = t0;
+        var times = new List<double>();
+        var spelled = new StringBuilder();
+        int letters = 0, score = 0, release = 0, count = 0;
+        byte leds = 0;
+        bool pictured = false;
+        while (g.Byte("words_done") < 3 && g.Byte("lives") > 0 && g.Machine.Seconds - t0 < 240)
+        {
+            int buttons = 0;
+            if (release > 0) release--;
+            else if (g.Byte("falling") > 0 && g.Word("bit_y") / 16 > 156 && g.Word("bit_y") / 16 < 178)
+            {
+                buttons = (g.Byte("letter") >> g.Byte("bit_no") & 1) != 0 ? 2 : 1;
+                release = 3;
+            }
+            Assert.True(g.Picture(buttons, 8));
+            if (count == g.Byte("falling") && count > 0) times.Add((g.Machine.Seconds - last) * 1000);
+            count = g.Byte("falling");
+            last = g.Machine.Seconds;
+            byte leds1 = system == SystemKind.Az80 ? ((Az80Board)g.Machine).Leds : ((Sc126Board)g.Machine).Leds;
+            if (leds1 != 0) leds = leds1;
+            if (g.Byte("letters") > letters) { letters = g.Byte("letters"); spelled.Append((char)leds); }
+            if (g.Byte("letters") < letters) { letters = 0; spelled.Append(' '); }
+            score = Math.Max(score, g.Word("score"));
+            if (!pictured && g.Byte("falling") == 3 && g.Byte("letters") > 0 && g.Byte("caught") != 0)
+            {
+                pictured = true;
+                output.WriteLine(GraphicsTests.SaveScreenshot(g.Display, $"bits-{system}.ppm"));
+            }
+        }
+        var t = Times(times);
+        output.WriteLine($"{g.Byte("words_done")} words, {g.Byte("lives")} lives, score {g.Word("score")} in {g.Machine.Seconds - t0:F0} s: \"{spelled}\"; {t.Median:F1} ms per picture ({t.Low:F1}..{t.High:F1})");
+        Assert.Equal(3, g.Byte("words_done"));
+        Assert.Equal(5, g.Byte("lives"));
+        Assert.All(spelled.ToString().Split(' ', StringSplitOptions.RemoveEmptyEntries), w => Assert.Contains(w, new[] { "BIT", "Z80", "CPU", "RAM", "ROM" }));
+        // always the wrong button
+        for (int i = 0; i < 3000 && g.Byte("lives") > 0; i++)
+        {
+            bool zone = g.Byte("falling") > 0 && g.Word("bit_y") / 16 > 156;
+            g.Picture(!zone || i % 8 > 3 ? 0 : (g.Byte("letter") >> g.Byte("bit_no") & 1) != 0 ? 1 : 2, 8);
+        }
+        Assert.Equal(0, g.Byte("lives"));
+        for (int i = 0; i < 40; i++) g.Picture(0, 8);
+        output.WriteLine(GraphicsTests.SaveScreenshot(g.Display, $"bits-{system}-end.ppm"));
+        await Quit(g);
+    }
+
+    /// <summary>Plays against the computer, going where the most free cells can be reached.</summary>
+    [Theory]
+    [InlineData(SystemKind.Sc126)]
+    [InlineData(SystemKind.Az80)]
+    public async Task Light_trail_bot_beats_the_computer(SystemKind system)
+    {
+        var g = await Start("trail", system);
+        for (int i = 0; i < 4; i++) g.Picture(1);
+        for (int i = 0; i < 6; i++) g.Picture(0);
+        Assert.Equal(0, g.Byte("two_players"));
+        double t0 = g.Machine.Seconds, last = t0;
+        var times = new List<double>();
+        int[] dx = { 0, 1, 0, -1 }, dy = { -1, 0, 1, 0 };
+        // how many cells the bot reaches before the computer, minus the other way round, when it moves to x, y
+        int Ground(bool[] free, int x, int y)
+        {
+            if (x is < 0 or >= 80 || y is < 0 or >= 56 || !free[y * 80 + x]) return -9999;
+            var owner = new byte[80 * 56];
+            int other = g.Byte("light", 11) * 80 + g.Byte("light", 10), balance = 0;
+            var queue = new Queue<int>();
+            owner[y * 80 + x] = 1;
+            queue.Enqueue(y * 80 + x);
+            if (g.Byte("light", 10) < 80 && g.Byte("light", 11) < 56) { owner[other] = 2; queue.Enqueue(other); }
+            while (queue.Count > 0)
+            {
+                int c = queue.Dequeue();
+                balance += owner[c] == 1 ? 1 : -1;
+                for (int d = 0; d < 4; d++)
+                {
+                    int nx = c % 80 + dx[d], ny = c / 80 + dy[d], n = ny * 80 + nx;
+                    if (nx is < 0 or >= 80 || ny is < 0 or >= 56 || !free[n] || owner[n] != 0) continue;
+                    owner[n] = owner[c];
+                    queue.Enqueue(n);
+                }
+            }
+            return balance;
+        }
+        int release = 0, cell = -1, crashes = 0;
+        bool pictured = false;
+        // light_t: at(2) x y dir turn turn2 crashed
+        while (g.Word("score") < 2 && g.Byte("lives") > 0 && g.Machine.Seconds - t0 < 400)
+        {
+            int buttons = 0;
+            int x = g.Byte("light", 2), y = g.Byte("light", 3), dir = g.Byte("light", 4), turn = g.Byte("light", 5);
+            if (release > 0) release--;
+            else if (turn == 0 && y * 80 + x != cell && g.Byte("light", 7) == 0)
+            {
+                cell = y * 80 + x;
+                var free = new bool[80 * 56];
+                for (int k = 0; k < free.Length; k++) free[k] = g.Machine.Peek((ushort)(0xC000 + (k / 80 + 1) * 82 + k % 80 + 1)) == 0;
+                int ahead = Ground(free, x + dx[dir], y + dy[dir]), l = Ground(free, x + dx[(dir + 3) & 3], y + dy[(dir + 3) & 3]), r = Ground(free, x + dx[(dir + 1) & 3], y + dy[(dir + 1) & 3]);
+                if (Math.Max(l, r) > ahead + 8)
+                {
+                    buttons = l > r ? 1 : 2;
+                    release = 1;
+                }
+            }
+            Assert.True(g.Picture(buttons, 8));
+            if (g.Byte("phase") != 0 && g.Byte("light", 7) == 0 && g.Byte("light", 15) == 0) times.Add((g.Machine.Seconds - last) * 1000);
+            last = g.Machine.Seconds;
+            if (!pictured && g.Word("score") == 1 && g.Byte("light", 7) == 0 && Enumerable.Range(0, 82 * 58).Count(i => g.Machine.Peek((ushort)(0xC000 + i)) is 1 or 2) > 160)
+            {
+                pictured = true;
+                output.WriteLine(GraphicsTests.SaveScreenshot(g.Display, $"trail-{system}.ppm"));
+            }
+            crashes = 3 - g.Byte("lives");
+        }
+        var t = Times(times);
+        output.WriteLine($"{g.Word("score")} rounds won, {crashes} lost in {g.Machine.Seconds - t0:F0} s; {t.Median:F1} ms per picture ({t.Low:F1}..{t.High:F1})");
+        Assert.True(g.Word("score") >= 1, $"score {g.Word("score")}");
+        // straight on: the computer wins the rest
+        for (int i = 0; i < 6000 && g.Byte("lives") > 0; i++) g.Picture(0, 8);
+        Assert.Equal(0, g.Byte("lives"));
+        for (int i = 0; i < 70; i++) g.Picture(0, 8);
+        output.WriteLine(GraphicsTests.SaveScreenshot(g.Display, $"trail-{system}-end.ppm"));
+        // back to the title, two players: only the left one presses and turns into its own trail
+        for (int i = 0; i < 4; i++) g.Picture(1);
+        for (int i = 0; i < 20; i++) g.Picture(0);
+        for (int i = 0; i < 4; i++) g.Picture(2);
+        for (int i = 0; i < 6; i++) g.Picture(0);
+        Assert.Equal(1, g.Byte("two_players"));
+        for (int i = 0; i < 3000 && g.Byte("wins", 1) < 5; i++) g.Picture(i % 8 < 4 ? 1 : 0, 8);
+        Assert.Equal(5, g.Byte("wins", 1));
+        Assert.Equal(0, g.Byte("wins", 0));
+        for (int i = 0; i < 60; i++) g.Picture(0, 8);
+        await Quit(g);
+    }
+
     /// <summary>
     /// For the real boards: plays the glider by looking at the picture (colours of the glider and the rocks),
     /// as memory cannot be read while a program runs. Returns the seconds it flew.

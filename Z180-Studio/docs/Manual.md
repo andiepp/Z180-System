@@ -25,7 +25,7 @@ so; otherwise everything applies to both:
 | Reset by the IDE | DTR of the USB adapter, or WiFi bridge | SCM's RESET command, or the button |
 | SCM delay of 500 | 500 ms | 998 ms |
 
-This manual describes Z180 Studio 1.5 and the WiFi bridge firmware 1.2. Chapters 1 to 8 explain the
+This manual describes Z180 Studio 1.6 and the WiFi bridge firmware 1.2. Chapters 1 to 8 explain the
 system and the program; chapter 9 is the reference: every instruction, monitor command, API function,
 register, port and library function. The help window of the program (F2) shows the same reference,
 entry by entry. Appendix A explains how the program works inside.
@@ -49,7 +49,7 @@ debugging on the board through SCM, a graphics protocol with libraries and a dis
 bridge. The simulator was checked against the board: register read-back after power-up and a
 150-instruction trace through the C library are identical. Version 1.1 added the aZ80, with the ROM read
 from the board, Z80 clock states and SCM debugging over USB; version 1.2 the reset over WiFi for the SC126; version 1.3 clicks on the display
-and the chess program; versions 1.4 and 1.5 games with one and two
+and the chess program; versions 1.4 to 1.6 games with one and two
 buttons.
 
 ![The SC126 Z180 system: SC126 motherboard, PIO and CTC cards (left), ESP32-C3 WiFi bridge (green), USB adapter (red), SD card module (blue)](images/sc126-system.jpg)
@@ -304,6 +304,8 @@ File > Examples opens the examples (installed with the program):
 | c/glider/glider.c | both: fly through a cave, one button (4.6) |
 | c/tower/tower.c | both: build a tower, one button (4.6) |
 | c/orbit/orbit.c | both: hop from planet to planet, one button (4.6) |
+| c/bits/bits.c | both: catch falling bits, two buttons (4.6) |
+| c/trail/trail.c | both: light trails, one or two players (4.6) |
 | aZ80/asm/counter/counter.z | aZ80: binary counter on the DIO LEDs; a pressed button is shown instead |
 | aZ80/c/leds/leds.c | aZ80: running light on the DIO LEDs, buttons stop it |
 
@@ -358,9 +360,10 @@ and read back (33 s) at 57600 baud.
 
 ### 4.6 Games with one and two buttons
 
-![Lander and Cave Glider (above), Tower and Orbit Hopper (below)](images/games.png)
+![Lander, Cave Glider and Tower (above), Orbit Hopper, Bit Catcher and Light Trail (below)](images/games.png)
 
-File > Examples > c\lander, c\glider, c\tower or c\orbit, then F5. All run at 25 pictures per second on both systems.
+File > Examples > c\lander, c\glider, c\tower, c\orbit, c\bits or c\trail, then F5. All run at 25 pictures per second on both
+systems.
 
 | Button | Mouse on the display | Keys | aZ80 joystick and buttons |
 |---|---|---|---|
@@ -387,6 +390,15 @@ The blocks become faster up to height 40; the LEDs show the height.
 planet with the green ring. A hop counts 15 points when it comes soon, later 10 or 5, a planet jumped over 10 more, a star
 5, a system reached 20. From level 3 there are rocks; the planets become smaller and the ship faster. Three ships. Every
 system can be solved from planet to planet.
+
+**Bit Catcher.** The bits of a byte fall, the highest one first. Catch each between the two green lines: button A catches a 0,
+button B a 1. Eight bits are a letter in ASCII, the letters make a word; the LEDs show the byte as it grows. A wrong button or
+a missed bit costs one of five lives, and the bit comes again. A bit counts 1 point, a letter 5 more, a word 20. The bits become
+faster with every word; after four words both values have the same colour.
+
+**Light Trail.** Your light runs on and leaves a wall behind it; do not hit a wall. On the title screen, button A starts a game
+against the computer (A turns left, B turns right; three lives, every win makes the lights faster and the computer see farther),
+button B a game for two players with one button each: a press turns to the right, five wins end the game.
 
 **Own games.** The games use `game.h` (9.14a): buttons, a steady picture rate, random numbers, title screen. A game is
 one C file:

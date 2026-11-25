@@ -31,7 +31,7 @@ function Step($text) { Write-Host "`n=== $text" -ForegroundColor Cyan }
 
 if (-not $SkipTests) {
     Step 'Tests'
-    dotnet test (Join-Path $root 'tests\Z180.Core.Tests') --nologo -v quiet --filter 'Category!=Long&Category!=Board&Category!=BoardWifi&Category!=Az80Board'
+    dotnet test (Join-Path $root 'tests\Z180.Core.Tests') -c Release --nologo -v quiet --filter 'Category!=Long&Category!=Board&Category!=BoardWifi&Category!=Az80Board'
     if ($LASTEXITCODE -ne 0) { throw 'Tests failed; nothing published.' }
 }
 
