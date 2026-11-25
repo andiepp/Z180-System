@@ -56,6 +56,7 @@ private:
             case 0x15: case 0x16: return 8;               // CIRCLE FILLCIRCLE
             case 0x17: case 0x18: return 14;              // TRIANGLE FILLTRIANGLE
             case 0x19: case 0x1A: return -1;              // TEXT BITMAP
+            case 0x1B: return 1;                          // MOUSE (Z180 Studio only: nothing to do here)
             default: return -2;
         }
     }

@@ -48,7 +48,8 @@ SCM ROM, a build pipeline for assembler and C with source-line maps, the IDE wit
 debugging on the board through SCM, a graphics protocol with libraries and a display, and the WiFi
 bridge. The simulator was checked against the board: register read-back after power-up and a
 150-instruction trace through the C library are identical. Version 1.1 added the aZ80, with the ROM read
-from the board, Z80 clock states and SCM debugging over USB; version 1.2 the reset over WiFi for the SC126.
+from the board, Z80 clock states and SCM debugging over USB; version 1.2 the reset over WiFi for the SC126; version 1.3 clicks on the display
+and the chess program.
 
 ![The SC126 Z180 system: SC126 motherboard, PIO and CTC cards (left), ESP32-C3 WiFi bridge (green), USB adapter (red), SD card module (blue)](images/sc126-system.jpg)
 
@@ -188,7 +189,7 @@ next F5 builds the program for that system.
 | Toolbar | new, open, save; system SC126 (Z180) / aZ80 (Z80); target Simulator / board with the port (COM port of the USB adapter, or z180.local for the SC126); build; run, pause, step into, step over, step out, run to cursor, breakpoint, reset; real time (simulator only); instruction steps; the 8 LEDs of the board (SC126 port 0Dh, aZ80 DIO port 00h; bit 7 left as on the board); state |
 | Editor | one tab per file; colours for Z180 assembler and C; breakpoint margin (click), the line where the CPU stopped (amber arrow), lines with build errors (red) |
 | Z8S180 CPU / Z80 CPU | PC SP AF BC DE HL IX IY, flags, alternate registers, I and R; values that changed since the last stop in amber; editable while stopped (Enter); the source line and symbol of PC; in the simulator clock and MMU (SC126) or clock, interrupt mode and ACIA (aZ80) |
-| Display 320 x 240 | the graphics of the program (chapter 8); save as PNG, clear, larger window |
+| Display 320 x 240 | the graphics of the program (chapter 8); with a hand cursor the program waits for a click; save as PNG, clear, larger window |
 | I/O | simulator: SC126 - LEDs, PIO A and B (outputs as LEDs, inputs as switches), CTC channels; aZ80 - LEDs and the 8 buttons of the Digital I/O card (click to press) |
 | Memory | 128 bytes from an address or symbol; edit the hex and press Enter to write |
 | Console | SCM's console (SC126: ASCI0, or ASCI1 with the WiFi bridge on serial B; aZ80: ACIA): type commands, paste HEX files |
@@ -297,11 +298,56 @@ File > Examples opens the examples (installed with the program):
 | c/hello/hello.c | both: printf, a loop, a global variable (for breakpoints and steps) |
 | c/leds/leds.c | SC126: LEDs, PIO port A, a Z180 register from C |
 | c/graphics/graphics.c | both: a graphics scene, a bitmap and a bouncing ball |
+| c/chess/chess.c | both: a chess program on the display, with the mouse (4.5) |
 | aZ80/asm/counter/counter.z | aZ80: binary counter on the DIO LEDs; a pressed button is shown instead |
 | aZ80/c/leds/leds.c | aZ80: running light on the DIO LEDs, buttons stop it |
 
-The menu lists the examples of the selected system; hello.c and the two graphics examples (first line
-"(SC126 and aZ80)") are listed for both.
+The menu lists the examples of the selected system; hello.c, chess.c and the two graphics examples (first
+line "(SC126 and aZ80)") are listed for both.
+
+### 4.5 The chess program
+
+![The chess program: the knight was clicked, its squares are marked](images/chess.png)
+
+File > Examples > c\chess\chess.c, then F5. The build takes about 20 s, as the compiler works long on the
+engine. You play White against the computer:
+
+- **Mouse:** click a piece on the Display card; its squares get a green mark. Click one of them to move, the
+  piece again to leave it. A pawn on the last rank becomes a queen. The larger window works the same way.
+- **Console:** type the move: `e2e4`, `e7e8n` for another piece than a queen, `o-o` and `o-o-o` to castle.
+
+| Button | Command | Function |
+|---|---|---|
+| New | `new` | new game with the same colours |
+| Undo | `undo` | takes back your last move and the answer |
+| Flip | `flip` | turns the board |
+| Go | `go` | the computer plays the side to move, you the other one |
+| L - / L + | `level n` | level 1 (fast) to 7 (strong) |
+| | `hint` | a move for you, with the depth and the number of positions searched |
+| | `moves` | all legal moves |
+| | `fen ...` | sets up a position in FEN; you play the side to move |
+| | `perft n` | counts the positions n half-moves deep (test of the move generator) |
+| | `quit` | back to SCM |
+
+While the computer thinks, the LEDs show the count of positions (one step per 256), and a key makes it play the
+best move found so far. The panel shows the depth in half-moves, the value (positive = good for White, 1.00 =
+a pawn) and the positions searched; the first moves come from a small opening list.
+
+| Level | Positions | SC126 up to about | aZ80 up to about |
+|---|---|---|---|
+| 1 | one half-move and captures | below 1 s | 2 s |
+| 2 | 250 | below 1 s | 2 s |
+| 3 | 800 | 1 s | 5 s |
+| 4 | 2500 | 3 s | 16 s |
+| 5 | 7000 | 8 s | 45 s |
+| 6 | 20000 | 24 s | 2 minutes |
+| 7 | 60000 | 70 s | 6 minutes |
+
+The SC126 searches about 850 positions per second, the aZ80 about 160. The rules are complete: castling, en
+passant, all promotions, stalemate, the 50 moves rule, a position for the third time, not enough material.
+
+The program shows techniques for larger programs: aligned tables at fixed addresses (`__at`), short assembler
+routines in C (`__naked`, `__asm`), and a check in the tests that the program stays below its tables.
 
 ## 5. The simulator
 
@@ -553,7 +599,28 @@ Including `gfx.h` is enough: Z180 Studio adds gfx.c to the build. The functions 
 
 The routines take their parameters from the variables of gfx.inc (reference 9.14).
 
-### 8.4 Speed
+### 8.4 Mouse
+
+A program can ask for a click: `gfx_mouse(1)` in C, `GfxMouse` in assembler. Z180 Studio then shows the hand
+cursor over the Display card and sends the next click as console input: the character 1Dh (`GFX_CLICK`), x as
+3 and y as 2 hex digits. One request is answered with one click, so a click never arrives while the program
+does something else; the program asks again when it wants the next one. `gfx_mouse(0)` takes the request back.
+
+```
+    char c;
+    int16_t x, y;
+
+    gfx_mouse(1);
+    c = scm_getc();
+    if (c == GFX_CLICK) {
+        gfx_get_click(&x, &y);
+        gfx_fill_circle(x, y, 5, GFX_RED);
+    }
+```
+
+Typed keys arrive as before. Clicks need Z180 Studio and the console (device 0); the CYD ignores the request.
+
+### 8.5 Speed
 
 Every byte goes through SCM's console output at 115200 baud (87 us per byte): a filled rectangle
 (13 bytes) takes about 1.2 ms, a text of 20 characters about 2.6 ms. The example c/graphics sends
@@ -770,7 +837,7 @@ kept.
 |---|---|---|
 | `API 00h` | system reset | A = 0 cold start, 1 warm start |
 | `API 01h` | input character | waits for a character from the console; returns A |
-| `API 02h` | output character | A = character to the console; waits until sent |
+| `API 02h` | output character | A = character to the console; waits until sent. 05h is a new line (CR LF) |
 | `API 03h` | input status | NZ if a character is waiting |
 | `API 04h` | input line | DE = buffer, A = size; returns the line, A = length |
 | `API 05h` | input line default | input line with the default buffer; returns DE |
@@ -816,7 +883,8 @@ kept.
 | Name | Code | Description |
 |---|---|---|
 | `scm_delay` | void scm_delay(uint16_t ms) | wait ms milliseconds (SCM API 0Ah); on the aZ80 twice as long, pass half the time |
-| `scm_putc` | void scm_putc(char c) | character to the console (API 02h) |
+| `scm_putc` | void scm_putc(char c) | character to the console (API 02h); 05h is a new line |
+| `scm_put_raw` | void scm_put_raw(uint8_t b) | any byte to the console, 05h as well (binary data) |
 | `scm_getc` | char scm_getc(void) | wait for a character from the console (API 01h) |
 | `scm_kbhit` | uint8_t scm_kbhit(void) | 1 if a character is waiting (API 03h) |
 | `scm_set_baud` | void scm_set_baud(uint8_t device, uint8_t rate) | baud rate of a serial device (API 21h) |
@@ -895,6 +963,7 @@ RGB565).
 | `FILLTRIANGLE` | 18h x0 y0 x1 y1 x2 y2 c | filled triangle |
 | `TEXT` | 19h x y fg bg size text | text in the 5x7 font, cell 6 x 8 times size; fg = bg: transparent |
 | `BITMAP` | 1Ah x y w(1) h(1) fg bg bits | 1 bit per pixel, MSB left, rows padded to whole bytes; fg = bg: transparent |
+| `MOUSE` | 1Bh on(1) | 1: send the next click on the display as console input (1Dh, x as 3 and y as 2 hex digits), 0: do not |
 
 ### 9.13 Graphics in C (gfx.h)
 
@@ -912,6 +981,8 @@ RGB565).
 | `gfx_fill_triangle` | gfx_fill_triangle(x0, y0, x1, y1, x2, y2, color) | FILLTRIANGLE |
 | `gfx_text` | gfx_text(x, y, text, fg, bg, size) | TEXT (up to 240 characters) |
 | `gfx_bitmap` | gfx_bitmap(x, y, w, h, bits, fg, bg) | BITMAP (w * h / 8 up to 244 bytes) |
+| `gfx_mouse` | gfx_mouse(on) | MOUSE: 1 asks for the next click (8.4) |
+| `gfx_get_click` | gfx_get_click(&x, &y) | the position, after GFX_CLICK was read with scm_getc |
 | `GFX_RGB` | GFX_RGB(r, g, b) | RGB565 colour from 8-bit components |
 | `GFX_BLACK` | GFX_BLACK GFX_WHITE GFX_RED ... | colours: BLACK WHITE RED GREEN BLUE YELLOW CYAN MAGENTA ORANGE GREY DARKGREY NAVY |
 
@@ -929,6 +1000,7 @@ RGB565).
 | `GfxTriangle` | gfx_x0 ... gfx_y2 gfx_c | TRIANGLE |
 | `GfxFillTriangle` | as GfxTriangle | FILLTRIANGLE |
 | `GfxText` | HL = text; gfx_x0 gfx_y0 gfx_c gfx_bg gfx_size | TEXT (zero-terminated) |
+| `GfxMouse` | A = 1 or 0 | MOUSE (8.4) |
 | `GfxPut` | A = byte | one byte to gfx_dev (0 = console, 1 = serial A, 2 = serial B) |
 | `gfx_dev` | .DB 0 | output device of the graphics routines |
 

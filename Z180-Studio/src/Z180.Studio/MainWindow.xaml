@@ -387,7 +387,8 @@
                             </DockPanel>
                             <Border BorderBrush="{StaticResource CardBorder}" BorderThickness="1" Background="Black">
                                 <Image Source="{Binding DisplayBitmap}" Stretch="Uniform" RenderOptions.BitmapScalingMode="NearestNeighbor"
-                                       ToolTip="Graphics frames (08h LEN CMD ...) from the console and the simulator's serial B"/>
+                                       MouseLeftButtonDown="Display_MouseDown" Cursor="{Binding DisplayCursor}"
+                                       ToolTip="Graphics frames (08h LEN CMD ...) from the console and the simulator's serial B; hand cursor: the program waits for a click"/>
                             </Border>
                         </StackPanel>
                     </Border>

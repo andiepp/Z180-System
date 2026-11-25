@@ -57,6 +57,7 @@ _getk:
 
         PUBLIC  _scm_delay
         PUBLIC  _scm_putc
+        PUBLIC  _scm_put_raw
         PUBLIC  _scm_getc
         PUBLIC  _scm_kbhit
         PUBLIC  _scm_set_baud
@@ -77,6 +78,20 @@ _scm_putc:
         ld      c,2
         rst     30h
         ret
+
+; void scm_put_raw(uint8_t b) __z88dk_fastcall - any byte to the console. SCM's API 02h makes a new
+; line (CR LF) of 05h: that byte goes to the console's output device (API 27h) with API 11h.
+_scm_put_raw:
+        ld      a,l
+        ld      c,2
+        cp      5
+        jr      z,raw5
+        rst     30h
+        ret
+raw5:   ld      c,0x27
+        rst     30h             ; E = output device
+        ld      b,5
+        jr      putdev
 
 ; char scm_getc(void)
 _scm_getc:

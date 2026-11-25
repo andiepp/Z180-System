@@ -26,6 +26,16 @@ public static class GfxProtocol
     public const byte FillTriangle = 0x18;  // x0 y0 x1 y1 x2 y2 c
     public const byte Text = 0x19;          // x y fg bg size(1) chars...   (fg == bg: transparent)
     public const byte Bitmap = 0x1A;        // x y w(1) h(1) fg bg rows...  1 bit per pixel, MSB left, rows padded to bytes
+    public const byte Mouse = 0x1B;         // on(1)                        1: send the next click on the display to the program, 0: do not
+
+    /// <summary>
+    /// A click as console input: <see cref="ClickEvent"/>, x as 3 and y as 2 hex digits. One mouse request
+    /// of the program is answered with one click.
+    /// </summary>
+    public const byte ClickEvent = 0x1D;
+
+    public static byte[] Click(int x, int y) =>
+        System.Text.Encoding.ASCII.GetBytes($"{(char)ClickEvent}{Math.Clamp(x, 0, Width - 1):X3}{Math.Clamp(y, 0, Height - 1):X2}");
 
     /// <summary>Parameter bytes of the fixed-size commands, -1 for variable ones, null if unknown.</summary>
     public static int? ParameterBytes(byte command) => command switch
@@ -42,6 +52,7 @@ public static class GfxProtocol
         FillTriangle => 14,
         Text => -1,
         Bitmap => -1,
+        Mouse => 1,
         _ => null,
     };
 
@@ -59,7 +70,7 @@ public static class GfxProtocol
     {
         Ship => "SHIP", Clear => "CLEAR", Pixel => "PIXEL", Line => "LINE", Rect => "RECT", FillRect => "FILLRECT",
         Circle => "CIRCLE", FillCircle => "FILLCIRCLE", Triangle => "TRIANGLE", FillTriangle => "FILLTRIANGLE",
-        Text => "TEXT", Bitmap => "BITMAP", _ => $"{command:X2}h",
+        Text => "TEXT", Bitmap => "BITMAP", Mouse => "MOUSE", _ => $"{command:X2}h",
     };
 
     /// <summary>RGB565 from 8-bit components.</summary>

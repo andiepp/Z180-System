@@ -365,6 +365,8 @@ public sealed partial class MainViewModel
         // a stop immediately followed by the next run (e.g. load) is not shown
         if (state == TargetState.Stopped && Target.State == TargetState.Running) return;
         TargetState = Target.State;
+        // the program that waited for a click is gone
+        if (reason is StopReason.Reset or StopReason.Exited or StopReason.Trap) Display.TakeMouseRequest();
         // Running -> Running (reset, then G) changes BoardProgramRunning but not TargetState
         CommandManager.InvalidateRequerySuggested();
         if (TargetState == TargetState.Running)

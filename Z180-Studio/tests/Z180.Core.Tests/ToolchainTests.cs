@@ -68,7 +68,7 @@ public class ToolchainTests(ITestOutputHelper output)
         var r = await new Builder(new ToolchainSettings(root)).BuildAsync(new BuildProject(file) { System = SystemKind.Sc126 });
         output.WriteLine(r.Log);
         Assert.True(r.Success, string.Join("\n", r.Messages));
-        Assert.Equal(2173, r.Size);
+        Assert.Equal(2189, r.Size);
         Directory.Delete(Path.GetDirectoryName(root)!, true);
     }
 }

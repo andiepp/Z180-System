@@ -101,7 +101,7 @@ public partial class MainWindow : Window
     /// Command-line script for checks without mouse or keyboard:
     /// --bp N (breakpoint at line N of the active file), --build, --start, --entry, --continue,
     /// --step N, --over N, --wait MS, --type TEXT (console), --pio A|B HEX, --shot FILE.png, --exit,
-    /// --system sc126|az80, --buttons HEX (aZ80 DIO buttons).
+    /// --system sc126|az80, --buttons HEX (aZ80 DIO buttons), --click X Y (display).
     /// </summary>
     private async Task RunScriptAsync(string[] args)
     {
@@ -142,6 +142,7 @@ public partial class MainWindow : Window
                     break;
                 case "--wait": await Task.Delay(int.Parse(Next(), CultureInfo.InvariantCulture)); break;
                 case "--type": _vm.Target.SendConsole(System.Text.Encoding.ASCII.GetBytes(Next().Replace("\\r", "\r"))); break;
+                case "--click": _vm.DisplayClick(int.Parse(Next(), CultureInfo.InvariantCulture), int.Parse(Next(), CultureInfo.InvariantCulture)); break;
                 case "--pio":
                     {
                         var port = Next() == "A" ? _vm.Io.PioA : _vm.Io.PioB;
@@ -296,6 +297,8 @@ public partial class MainWindow : Window
     {
         var image = new Image { Source = _vm.DisplayBitmap, Stretch = Stretch.Uniform };
         RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.NearestNeighbor);
+        image.MouseLeftButtonDown += Display_MouseDown;
+        image.SetBinding(CursorProperty, new Binding(nameof(MainViewModel.DisplayCursor)) { Source = _vm });
         var w = new Window
         {
             Title = "Z180 Studio - Display",
@@ -307,6 +310,14 @@ public partial class MainWindow : Window
             ThemeMode = ThemeMode.Dark,
         };
         w.Show();
+    }
+
+    private void Display_MouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is not Image { ActualWidth: > 0, ActualHeight: > 0 } image) return;
+        Point p = e.GetPosition(image);
+        _vm.DisplayClick((int)(p.X * 320 / image.ActualWidth), (int)(p.Y * 240 / image.ActualHeight));
+        e.Handled = true;
     }
 
     private void OutputBox_TextChanged(object sender, TextChangedEventArgs e) => OutputBox.ScrollToEnd();

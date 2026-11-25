@@ -35,6 +35,23 @@ public class GraphicsTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void Mouse_request_is_taken_once_and_draws_nothing()
+    {
+        var g = new GfxDisplay();
+        int version = g.Version;
+        Assert.False(g.TakeMouseRequest());
+        Assert.True(g.Execute(new byte[] { GfxProtocol.Mouse, 1 }));
+        Assert.True(g.MouseRequested);
+        Assert.True(g.TakeMouseRequest());
+        Assert.False(g.TakeMouseRequest());
+        g.Execute(new byte[] { GfxProtocol.Mouse, 1 });
+        g.Execute(new byte[] { GfxProtocol.Mouse, 0 });
+        Assert.False(g.MouseRequested);
+        Assert.Equal(version, g.Version);
+        Assert.Equal(new byte[] { 0x1D, 0x30, 0x41, 0x30, 0x45, 0x46 }, GfxProtocol.Click(160, 300));   // y limited to 239
+    }
+
+    [Fact]
     public void Display_draws_primitives_and_text()
     {
         var g = new GfxDisplay();

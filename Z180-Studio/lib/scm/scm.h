@@ -22,6 +22,9 @@ extern void scm_putc(char c) __z88dk_fastcall;
 extern char scm_getc(void);
 extern uint8_t scm_kbhit(void);
 
+/* Any byte to the console, for binary data: scm_putc(5) is SCM's new line (CR LF). */
+extern void scm_put_raw(uint8_t b) __z88dk_fastcall;
+
 /* Sets the baud rate of a serial device (SCM API 21h): device 1 = A, 2 = B;
    rate code: 1 = 230400, 2 = 115200, 3 = 57600, ... (see the SCM user guide). */
 extern void scm_set_baud(uint8_t device, uint8_t rate);

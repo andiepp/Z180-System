@@ -1,6 +1,8 @@
 using System.Windows;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using Z180.Core.Debugging;
 using Z180.Core.Graphics;
 
 namespace Z180.Studio;
@@ -32,7 +34,8 @@ public sealed partial class MainViewModel
     private void InitDisplay()
     {
         _consoleDecoder.Frame += f => Display.Execute(f);
-        _serialBDecoder.Frame += f => Display.Execute(f);
+        // clicks are answered on the console: a mouse request on serial B is not for us
+        _serialBDecoder.Frame += f => { if (f[0] != GfxProtocol.Mouse) Display.Execute(f); };
         // serial B of the simulated board (the bridge to the CYD on the real one)
         _sc126.Chip.Asci1.Transmitted += b =>
         {
@@ -70,11 +73,34 @@ public sealed partial class MainViewModel
 
     private void RefreshDisplay()
     {
+        DisplayCursor = ClickPossible ? Cursors.Hand : Cursors.Arrow;
         if (Display.Version == _shownVersion) return;
         _shownVersion = Display.Version;
         Display.CopyBgra(_pixels);
         DisplayBitmap.WritePixels(new Int32Rect(0, 0, GfxDisplay.Width, GfxDisplay.Height), _pixels, GfxDisplay.Width * 4, 0);
         DisplayInfo = Display.FramesExecuted == 0 ? "no frames yet" : $"{Display.FramesExecuted} frames, last {Display.LastCommand}";
+    }
+
+    // ---- mouse ----------------------------------------------------------------------------
+
+    private Cursor _displayCursor = Cursors.Arrow;
+
+    /// <summary>The hand while the program waits for a click on the display.</summary>
+    public Cursor DisplayCursor { get => _displayCursor; private set => Set(ref _displayCursor, value); }
+
+    private bool ClickPossible => Display.MouseRequested && Target.State == TargetState.Running;
+
+    /// <summary>A click on the display: console input for the program that asked for it (MOUSE frame).</summary>
+    public async void DisplayClick(int x, int y)
+    {
+        if (!ClickPossible || !Display.TakeMouseRequest()) return;
+        var target = Target;
+        foreach (byte b in GfxProtocol.Click(x, y))
+        {
+            // one by one: the program reads them by polling, on the boards without handshake
+            target.SendConsole(new[] { b });
+            await Task.Delay(5);
+        }
     }
 
     private void SaveDisplay()

@@ -17,6 +17,8 @@
 ;   GfxFillTriangle   as GfxTriangle
 ;   GfxText           HL = zero-terminated text; gfx_x0 gfx_y0 gfx_c gfx_bg gfx_size
 ;                     (gfx_c = gfx_bg: transparent)
+;   GfxMouse          A = 1: Z180 Studio sends the next click on its display as console input:
+;                     GFX_CLICK, x as 3 hex digits, y as 2; A = 0: no click any more
 
 GFX_BLACK   .EQU 0000h
 GFX_WHITE   .EQU 0FFFFh
@@ -28,6 +30,7 @@ GFX_CYAN    .EQU 07FFh
 GFX_MAGENTA .EQU 0F81Fh
 GFX_ORANGE  .EQU 0FD20h
 GFX_GREY    .EQU 8410h
+GFX_CLICK   .EQU 1Dh            ; console input: a click (GfxMouse)
 
 gfx_dev:    .DB  0              ; output device: 0 = console, 1 = serial A, 2 = serial B
 gfx_x0:     .DW  0
@@ -41,6 +44,7 @@ gfx_bg:     .DW  GFX_BLACK      ; text background
 gfx_size:   .DB  1              ; text size
 
 gfx_ch:     .DB  0
+gfx_dv:     .DB  0
 
 ; A -> device (SCM API 11h, repeated while the device is busy; the API changes BC DE HL)
 GfxPut:     push bc
@@ -51,6 +55,8 @@ GfxPut:     push bc
             or   a
             jr   nz,gfxput1
             ld   a,(gfx_ch)     ; device 0: SCM API 02h, current console (waits until sent)
+            cp   05h            ; 05h is SCM's new line: straight to the console's device
+            jr   z,gfxput3
             ld   c,02h
             rst  30h
             jr   gfxput2
@@ -65,6 +71,17 @@ gfxput2:
             pop  de
             pop  bc
             ret
+gfxput3:    ld   c,27h          ; E = the console's output device
+            rst  30h
+            ld   a,e
+            ld   (gfx_dv),a
+gfxput4:    ld   a,(gfx_dv)
+            ld   e,a
+            ld   a,05h
+            ld   c,11h
+            rst  30h
+            jr   z,gfxput4
+            jr   gfxput2
 
 ; header: A = command, B = parameter bytes
 GfxHead:    push af
@@ -89,6 +106,13 @@ GfxWords:   ld   a,(hl)
 GfxColor:   ld   hl,gfx_c
             ld   b,1
             jr   GfxWords
+
+GfxMouse:   push af
+            ld   a,1Bh
+            ld   b,1
+            call GfxHead
+            pop  af
+            jp   GfxPut
 
 GfxClear:   ld   a,10h
             ld   b,2

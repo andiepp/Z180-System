@@ -3684,7 +3684,7 @@
  {
   "name": "API 02h",
   "code": "output character",
-  "text": "A = character to the console; waits until sent",
+  "text": "A = character to the console; waits until sent. 05h is a new line (CR LF)",
   "section": "9.6 SCM API (RST 30h)",
   "area": "SCM API (RST 30h)",
   "related": [
@@ -4729,6 +4729,7 @@
   "area": "C runtime (scm.h)",
   "related": [
    "scm_putc",
+   "scm_put_raw",
    "scm_getc",
    "scm_kbhit",
    "scm_set_baud",
@@ -4745,11 +4746,34 @@
  {
   "name": "scm_putc",
   "code": "void scm_putc(char c)",
-  "text": "character to the console (API 02h)",
+  "text": "character to the console (API 02h); 05h is a new line",
   "section": "9.7 C runtime (scm.h)",
   "area": "C runtime (scm.h)",
   "related": [
    "scm_delay",
+   "scm_put_raw",
+   "scm_getc",
+   "scm_kbhit",
+   "scm_set_baud",
+   "scm_putc_dev",
+   "z180_in",
+   "z180_out",
+   "printf",
+   "__sfr",
+   "SCM_SYSTEM",
+   "BUTTONS"
+  ],
+  "examples": []
+ },
+ {
+  "name": "scm_put_raw",
+  "code": "void scm_put_raw(uint8_t b)",
+  "text": "any byte to the console, 05h as well (binary data)",
+  "section": "9.7 C runtime (scm.h)",
+  "area": "C runtime (scm.h)",
+  "related": [
+   "scm_delay",
+   "scm_putc",
    "scm_getc",
    "scm_kbhit",
    "scm_set_baud",
@@ -4772,6 +4796,7 @@
   "related": [
    "scm_delay",
    "scm_putc",
+   "scm_put_raw",
    "scm_kbhit",
    "scm_set_baud",
    "scm_putc_dev",
@@ -4793,6 +4818,7 @@
   "related": [
    "scm_delay",
    "scm_putc",
+   "scm_put_raw",
    "scm_getc",
    "scm_set_baud",
    "scm_putc_dev",
@@ -4814,6 +4840,7 @@
   "related": [
    "scm_delay",
    "scm_putc",
+   "scm_put_raw",
    "scm_getc",
    "scm_kbhit",
    "scm_putc_dev",
@@ -4835,6 +4862,7 @@
   "related": [
    "scm_delay",
    "scm_putc",
+   "scm_put_raw",
    "scm_getc",
    "scm_kbhit",
    "scm_set_baud",
@@ -4856,6 +4884,7 @@
   "related": [
    "scm_delay",
    "scm_putc",
+   "scm_put_raw",
    "scm_getc",
    "scm_kbhit",
    "scm_set_baud",
@@ -4877,6 +4906,7 @@
   "related": [
    "scm_delay",
    "scm_putc",
+   "scm_put_raw",
    "scm_getc",
    "scm_kbhit",
    "scm_set_baud",
@@ -4898,6 +4928,7 @@
   "related": [
    "scm_delay",
    "scm_putc",
+   "scm_put_raw",
    "scm_getc",
    "scm_kbhit",
    "scm_set_baud",
@@ -4919,6 +4950,7 @@
   "related": [
    "scm_delay",
    "scm_putc",
+   "scm_put_raw",
    "scm_getc",
    "scm_kbhit",
    "scm_set_baud",
@@ -4940,6 +4972,7 @@
   "related": [
    "scm_delay",
    "scm_putc",
+   "scm_put_raw",
    "scm_getc",
    "scm_kbhit",
    "scm_set_baud",
@@ -4961,6 +4994,7 @@
   "related": [
    "scm_delay",
    "scm_putc",
+   "scm_put_raw",
    "scm_getc",
    "scm_kbhit",
    "scm_set_baud",
@@ -5444,7 +5478,8 @@
    "TRIANGLE",
    "FILLTRIANGLE",
    "TEXT",
-   "BITMAP"
+   "BITMAP",
+   "MOUSE"
   ],
   "examples": []
  },
@@ -5465,7 +5500,8 @@
    "TRIANGLE",
    "FILLTRIANGLE",
    "TEXT",
-   "BITMAP"
+   "BITMAP",
+   "MOUSE"
   ],
   "examples": []
  },
@@ -5486,7 +5522,8 @@
    "TRIANGLE",
    "FILLTRIANGLE",
    "TEXT",
-   "BITMAP"
+   "BITMAP",
+   "MOUSE"
   ],
   "examples": []
  },
@@ -5507,7 +5544,8 @@
    "TRIANGLE",
    "FILLTRIANGLE",
    "TEXT",
-   "BITMAP"
+   "BITMAP",
+   "MOUSE"
   ],
   "examples": []
  },
@@ -5528,7 +5566,8 @@
    "TRIANGLE",
    "FILLTRIANGLE",
    "TEXT",
-   "BITMAP"
+   "BITMAP",
+   "MOUSE"
   ],
   "examples": []
  },
@@ -5549,7 +5588,8 @@
    "TRIANGLE",
    "FILLTRIANGLE",
    "TEXT",
-   "BITMAP"
+   "BITMAP",
+   "MOUSE"
   ],
   "examples": []
  },
@@ -5570,7 +5610,8 @@
    "TRIANGLE",
    "FILLTRIANGLE",
    "TEXT",
-   "BITMAP"
+   "BITMAP",
+   "MOUSE"
   ],
   "examples": []
  },
@@ -5591,7 +5632,8 @@
    "TRIANGLE",
    "FILLTRIANGLE",
    "TEXT",
-   "BITMAP"
+   "BITMAP",
+   "MOUSE"
   ],
   "examples": []
  },
@@ -5612,7 +5654,8 @@
    "FILLCIRCLE",
    "FILLTRIANGLE",
    "TEXT",
-   "BITMAP"
+   "BITMAP",
+   "MOUSE"
   ],
   "examples": []
  },
@@ -5633,7 +5676,8 @@
    "FILLCIRCLE",
    "TRIANGLE",
    "TEXT",
-   "BITMAP"
+   "BITMAP",
+   "MOUSE"
   ],
   "examples": []
  },
@@ -5654,7 +5698,8 @@
    "FILLCIRCLE",
    "TRIANGLE",
    "FILLTRIANGLE",
-   "BITMAP"
+   "BITMAP",
+   "MOUSE"
   ],
   "examples": []
  },
@@ -5675,7 +5720,30 @@
    "FILLCIRCLE",
    "TRIANGLE",
    "FILLTRIANGLE",
-   "TEXT"
+   "TEXT",
+   "MOUSE"
+  ],
+  "examples": []
+ },
+ {
+  "name": "MOUSE",
+  "code": "1Bh on(1)",
+  "text": "1: send the next click on the display as console input (1Dh, x as 3 and y as 2 hex digits), 0: do not",
+  "section": "9.12 Graphics frames",
+  "area": "Graphics frames",
+  "related": [
+   "SHIP",
+   "CLEAR",
+   "PIXEL",
+   "LINE",
+   "RECT",
+   "FILLRECT",
+   "CIRCLE",
+   "FILLCIRCLE",
+   "TRIANGLE",
+   "FILLTRIANGLE",
+   "TEXT",
+   "BITMAP"
   ],
   "examples": []
  },
@@ -5697,6 +5765,8 @@
    "gfx_fill_triangle",
    "gfx_text",
    "gfx_bitmap",
+   "gfx_mouse",
+   "gfx_get_click",
    "GFX_RGB",
    "GFX_BLACK"
   ],
@@ -5720,6 +5790,8 @@
    "gfx_fill_triangle",
    "gfx_text",
    "gfx_bitmap",
+   "gfx_mouse",
+   "gfx_get_click",
    "GFX_RGB",
    "GFX_BLACK"
   ],
@@ -5743,6 +5815,8 @@
    "gfx_fill_triangle",
    "gfx_text",
    "gfx_bitmap",
+   "gfx_mouse",
+   "gfx_get_click",
    "GFX_RGB",
    "GFX_BLACK"
   ],
@@ -5766,6 +5840,8 @@
    "gfx_fill_triangle",
    "gfx_text",
    "gfx_bitmap",
+   "gfx_mouse",
+   "gfx_get_click",
    "GFX_RGB",
    "GFX_BLACK"
   ],
@@ -5789,6 +5865,8 @@
    "gfx_fill_triangle",
    "gfx_text",
    "gfx_bitmap",
+   "gfx_mouse",
+   "gfx_get_click",
    "GFX_RGB",
    "GFX_BLACK"
   ],
@@ -5812,6 +5890,8 @@
    "gfx_fill_triangle",
    "gfx_text",
    "gfx_bitmap",
+   "gfx_mouse",
+   "gfx_get_click",
    "GFX_RGB",
    "GFX_BLACK"
   ],
@@ -5835,6 +5915,8 @@
    "gfx_fill_triangle",
    "gfx_text",
    "gfx_bitmap",
+   "gfx_mouse",
+   "gfx_get_click",
    "GFX_RGB",
    "GFX_BLACK"
   ],
@@ -5858,6 +5940,8 @@
    "gfx_fill_triangle",
    "gfx_text",
    "gfx_bitmap",
+   "gfx_mouse",
+   "gfx_get_click",
    "GFX_RGB",
    "GFX_BLACK"
   ],
@@ -5881,6 +5965,8 @@
    "gfx_fill_triangle",
    "gfx_text",
    "gfx_bitmap",
+   "gfx_mouse",
+   "gfx_get_click",
    "GFX_RGB",
    "GFX_BLACK"
   ],
@@ -5904,6 +5990,8 @@
    "gfx_triangle",
    "gfx_text",
    "gfx_bitmap",
+   "gfx_mouse",
+   "gfx_get_click",
    "GFX_RGB",
    "GFX_BLACK"
   ],
@@ -5927,6 +6015,8 @@
    "gfx_triangle",
    "gfx_fill_triangle",
    "gfx_bitmap",
+   "gfx_mouse",
+   "gfx_get_click",
    "GFX_RGB",
    "GFX_BLACK"
   ],
@@ -5950,6 +6040,58 @@
    "gfx_triangle",
    "gfx_fill_triangle",
    "gfx_text",
+   "gfx_mouse",
+   "gfx_get_click",
+   "GFX_RGB",
+   "GFX_BLACK"
+  ],
+  "examples": []
+ },
+ {
+  "name": "gfx_mouse",
+  "code": "gfx_mouse(on)",
+  "text": "MOUSE: 1 asks for the next click (8.4)",
+  "section": "9.13 Graphics in C (gfx.h)",
+  "area": "Graphics in C (gfx.h)",
+  "related": [
+   "gfx_device",
+   "gfx_clear",
+   "gfx_pixel",
+   "gfx_line",
+   "gfx_rect",
+   "gfx_fill_rect",
+   "gfx_circle",
+   "gfx_fill_circle",
+   "gfx_triangle",
+   "gfx_fill_triangle",
+   "gfx_text",
+   "gfx_bitmap",
+   "gfx_get_click",
+   "GFX_RGB",
+   "GFX_BLACK"
+  ],
+  "examples": []
+ },
+ {
+  "name": "gfx_get_click",
+  "code": "gfx_get_click(&x, &y)",
+  "text": "the position, after GFX_CLICK was read with scm_getc",
+  "section": "9.13 Graphics in C (gfx.h)",
+  "area": "Graphics in C (gfx.h)",
+  "related": [
+   "gfx_device",
+   "gfx_clear",
+   "gfx_pixel",
+   "gfx_line",
+   "gfx_rect",
+   "gfx_fill_rect",
+   "gfx_circle",
+   "gfx_fill_circle",
+   "gfx_triangle",
+   "gfx_fill_triangle",
+   "gfx_text",
+   "gfx_bitmap",
+   "gfx_mouse",
    "GFX_RGB",
    "GFX_BLACK"
   ],
@@ -5974,6 +6116,8 @@
    "gfx_fill_triangle",
    "gfx_text",
    "gfx_bitmap",
+   "gfx_mouse",
+   "gfx_get_click",
    "GFX_BLACK"
   ],
   "examples": []
@@ -5997,6 +6141,8 @@
    "gfx_fill_triangle",
    "gfx_text",
    "gfx_bitmap",
+   "gfx_mouse",
+   "gfx_get_click",
    "GFX_RGB"
   ],
   "examples": []
@@ -6017,6 +6163,7 @@
    "GfxTriangle",
    "GfxFillTriangle",
    "GfxText",
+   "GfxMouse",
    "GfxPut",
    "gfx_dev"
   ],
@@ -6038,6 +6185,7 @@
    "GfxTriangle",
    "GfxFillTriangle",
    "GfxText",
+   "GfxMouse",
    "GfxPut",
    "gfx_dev"
   ],
@@ -6059,6 +6207,7 @@
    "GfxTriangle",
    "GfxFillTriangle",
    "GfxText",
+   "GfxMouse",
    "GfxPut",
    "gfx_dev"
   ],
@@ -6080,6 +6229,7 @@
    "GfxTriangle",
    "GfxFillTriangle",
    "GfxText",
+   "GfxMouse",
    "GfxPut",
    "gfx_dev"
   ],
@@ -6101,6 +6251,7 @@
    "GfxTriangle",
    "GfxFillTriangle",
    "GfxText",
+   "GfxMouse",
    "GfxPut",
    "gfx_dev"
   ],
@@ -6122,6 +6273,7 @@
    "GfxTriangle",
    "GfxFillTriangle",
    "GfxText",
+   "GfxMouse",
    "GfxPut",
    "gfx_dev"
   ],
@@ -6143,6 +6295,7 @@
    "GfxTriangle",
    "GfxFillTriangle",
    "GfxText",
+   "GfxMouse",
    "GfxPut",
    "gfx_dev"
   ],
@@ -6164,6 +6317,7 @@
    "GfxFillCircle",
    "GfxFillTriangle",
    "GfxText",
+   "GfxMouse",
    "GfxPut",
    "gfx_dev"
   ],
@@ -6185,6 +6339,7 @@
    "GfxFillCircle",
    "GfxTriangle",
    "GfxText",
+   "GfxMouse",
    "GfxPut",
    "gfx_dev"
   ],
@@ -6206,6 +6361,29 @@
    "GfxFillCircle",
    "GfxTriangle",
    "GfxFillTriangle",
+   "GfxMouse",
+   "GfxPut",
+   "gfx_dev"
+  ],
+  "examples": []
+ },
+ {
+  "name": "GfxMouse",
+  "code": "A = 1 or 0",
+  "text": "MOUSE (8.4)",
+  "section": "9.14 Graphics in assembler (gfx.inc)",
+  "area": "Graphics in assembler (gfx.inc)",
+  "related": [
+   "GfxClear",
+   "GfxPixel",
+   "GfxLine",
+   "GfxRect",
+   "GfxFillRect",
+   "GfxCircle",
+   "GfxFillCircle",
+   "GfxTriangle",
+   "GfxFillTriangle",
+   "GfxText",
    "GfxPut",
    "gfx_dev"
   ],
@@ -6228,6 +6406,7 @@
    "GfxTriangle",
    "GfxFillTriangle",
    "GfxText",
+   "GfxMouse",
    "gfx_dev"
   ],
   "examples": []
@@ -6249,6 +6428,7 @@
    "GfxTriangle",
    "GfxFillTriangle",
    "GfxText",
+   "GfxMouse",
    "GfxPut"
   ],
   "examples": []

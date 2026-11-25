@@ -111,6 +111,7 @@ Programs draw on a 320 x 240 RGB565 screen by sending frames on a serial device:
 | 17h / 18h | TRIANGLE / FILLTRIANGLE | x0 y0 x1 y1 x2 y2 colour |
 | 19h | TEXT | x y fg bg size(1) chars... (5x7 font in a 6x8 cell; fg = bg: transparent) |
 | 1Ah | BITMAP | x y w(1) h(1) fg bg rows... (1 bit per pixel, MSB left, rows padded) |
+| 1Bh | MOUSE | on(1) - 1: the next click on the Display card is sent as console input (1Dh, x 3 and y 2 hex digits) |
 
 - 08h is also Backspace: a frame is only accepted when LEN fits the command (SCM's `08 20 08` stays text);
   an unfinished frame start becomes text after 150 ms of silence.
@@ -119,6 +120,11 @@ Programs draw on a 320 x 240 RGB565 screen by sending frames on a serial device:
   Devices 1 / 2 = serial A / B explicitly (API 11h); serial B = the WiFi bridge / CYD.
 - C: `#include "gfx.h"` (Z180 Studio adds gfx.c to the build); assembler: `include gfx.inc` (zmac finds
   it in lib/scm). Examples: examples/c/graphics, examples/asm/graphics.
+- SCM's console output turns the byte 05h into CR LF; the libraries send that byte with API 11h to the console's
+  device (`scm_put_raw`), so frames may contain it (since 1.3).
+- `examples/c/chess`: a chess program for both systems with the mouse (manual 4.5). 2050 lines of C, two loops
+  in assembler; about 850 positions/s on the SC126 (measured on the board), 160 on the aZ80 (simulator). The engine
+  part also compiles on a PC (`CHESS_NATIVE`); `ChessTests` checks perft counts, rules, clicks and memory.
 - `firmware/Z180Display`: CYD (ESP32-2432S028R) firmware 2.0 with the same frames (TFT_eSPI with the
   CYD setup in History/.../Display/libraries); input serial 35/22 and USB. Not flashed yet (postponed).
 

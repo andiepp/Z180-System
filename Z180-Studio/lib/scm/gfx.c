@@ -11,7 +11,7 @@ void gfx_device(uint8_t device)
 
 static void put(uint8_t b)
 {
-    if (gfx_dev == GFX_CONSOLE) scm_putc((char)b);   /* SCM API 02h: current console */
+    if (gfx_dev == GFX_CONSOLE) scm_put_raw(b);      /* the current console */
     else scm_putc_dev(gfx_dev, (char)b);             /* SCM API 11h: device 1..6 */
 }
 
@@ -91,4 +91,28 @@ void gfx_bitmap(int16_t x, int16_t y, uint8_t w, uint8_t h, const uint8_t *bits,
     head(0x1A, 10 + n);
     word(x); word(y); put(w); put(h); word(fg); word(bg);
     while (n--) put(*bits++);
+}
+
+void gfx_mouse(uint8_t on)
+{
+    head(0x1B, 1);
+    put(on);
+}
+
+/* The 5 characters after GFX_CLICK: x (3 hex digits), y (2 hex digits). */
+void gfx_get_click(int16_t *x, int16_t *y)
+{
+    uint8_t i, c;
+    int16_t v = 0;
+
+    for (i = 0; i < 5; i++) {
+        if (i == 3) {
+            *x = v;
+            v = 0;
+        }
+        c = (uint8_t)scm_getc() - '0';
+        if (c > 9) c -= 7;
+        v = (v << 4) + (c & 15);
+    }
+    *y = v;
 }

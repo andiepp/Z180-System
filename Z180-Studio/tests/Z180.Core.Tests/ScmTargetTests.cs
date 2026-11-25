@@ -35,7 +35,7 @@ public sealed class ScmTargetTests : IDisposable
 
     private string Console { get { lock (_console) return _console.ToString(); } }
 
-    internal static async Task<BuildResult> Build(string example)
+    internal static async Task<BuildResult> Build(string example, Machine.SystemKind system = Machine.SystemKind.Sc126)
     {
         string studio = AppContext.BaseDirectory;
         while (!File.Exists(Path.Combine(studio, "Z180Studio.slnx"))) studio = Path.GetDirectoryName(studio)!;
@@ -44,7 +44,7 @@ public sealed class ScmTargetTests : IDisposable
         Directory.CreateDirectory(dir);
         string file = Path.Combine(dir, Path.GetFileName(src));
         File.Copy(src, file);
-        var r = await new Builder(new ToolchainSettings()).BuildAsync(new BuildProject(file));
+        var r = await new Builder(new ToolchainSettings()).BuildAsync(new BuildProject(file) { System = system });
         Assert.True(r.Success, string.Join("\n", r.Messages));
         return r;
     }

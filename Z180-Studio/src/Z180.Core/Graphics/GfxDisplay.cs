@@ -62,6 +62,9 @@ public sealed class GfxDisplay
                     if (f.Length < 12) return false;
                     DrawBitmap(W(1), W(3), f[5], f[6], C(7), C(9), f.AsSpan(11));
                     break;
+                case GfxProtocol.Mouse:             // draws nothing
+                    _mouseRequested = f.Length > 1 && f[1] != 0;
+                    return true;
                 default:
                     return false;
             }
@@ -70,6 +73,22 @@ public sealed class GfxDisplay
             Version++;
         }
         return true;
+    }
+
+    private bool _mouseRequested;
+
+    /// <summary>The program waits for a click on the display (MOUSE frame).</summary>
+    public bool MouseRequested { get { lock (_lock) return _mouseRequested; } }
+
+    /// <summary>Takes the program's request for a click, or says there is none.</summary>
+    public bool TakeMouseRequest()
+    {
+        lock (_lock)
+        {
+            bool was = _mouseRequested;
+            _mouseRequested = false;
+            return was;
+        }
     }
 
     public ushort GetPixel(int x, int y) => (uint)x < Width && (uint)y < Height ? Pixels[y * Width + x] : (ushort)0;

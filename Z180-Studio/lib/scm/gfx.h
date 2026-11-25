@@ -54,4 +54,12 @@ void gfx_text(int16_t x, int16_t y, const char *text, uint16_t fg, uint16_t bg, 
 /* 1 bit per pixel, MSB = left pixel, each row padded to whole bytes; w * h / 8 <= 244 bytes */
 void gfx_bitmap(int16_t x, int16_t y, uint8_t w, uint8_t h, const uint8_t *bits, uint16_t fg, uint16_t bg);
 
+/* Mouse: after gfx_mouse(1) the next click on Z180 Studio's Display card arrives as console input:
+   the character GFX_CLICK, then the position (read it with gfx_get_click at once). One call reports
+   one click; gfx_mouse(0) takes the request back, for example before the program ends. */
+#define GFX_CLICK  0x1D
+
+void gfx_mouse(uint8_t on);
+void gfx_get_click(int16_t *x, int16_t *y);
+
 #endif

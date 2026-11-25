@@ -69,6 +69,7 @@ public sealed partial class MainViewModel
 
     private void DetachTarget(IDebugTarget target)
     {
+        Display.TakeMouseRequest();
         target.ConsoleOutput -= OnTargetConsole;
         target.StateChanged -= OnTargetState;
         if (target is ScmTarget scm) scm.Log -= OnTargetLog;
