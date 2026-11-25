@@ -9,17 +9,11 @@ dist/
 /Z180-Studio/examples/**/build/
 TestResults/
 
-# third-party toolchains and installers (copied to I:\Z180-Toolchain)
-History/Z88DK/
-History/C_Compiler_SDCC/*.exe
-History/SC126_Z180_Motherboard/ZASMO/ZASMO_Application/SDCC/SDCC/
-History/SC126_Z180_Motherboard/ZASMO/ZASMO_Application/SDCC/*.exe
+# earlier work, toolchains, installers, old bridge firmware (with WiFi credentials): local only
+/History/
 
 # WiFi credentials of the bridge firmware
 Z180-Studio/firmware/**/secrets.h
 
 # flash backups (may contain WiFi credentials)
 Z180-Studio/firmware/backup/
-
-# WiFi credentials of the old bridge firmware
-History/SC126_Z180_Motherboard/SerialToWiFiHHB/include/secrets.h
