@@ -144,3 +144,13 @@ Verified: simulator tests (boot banner, Z80 timing, ACIA, delay factor, builds a
 the SCM board protocol against the simulated SCM 1.0) and `Category=Az80Board` tests on the real aZ80
 (reset, download/verify, entry, steps, breakpoints, registers, C line steps, exit), plus the IDE in
 script mode on the real board.
+
+## 7. Reset over WiFi (Z180 Studio 1.2, bridge firmware 1.1, 2026-11-25)
+
+Replaces decision D3 as an option: the ESP32-C3 pulls /RESET (GPIO 3) and types `CONSOLE 2` on serial A
+(GPIO 4, inverted UART), each through an NPN transistor; control port TCP 2324 (`?`, `RESET`, `TEST`,
+`UNWIRED`). `TEST` resets twice - after the first round SCM is on serial B, so only a real reset gives the
+second prompt - and stores the result; without it Z180 Studio behaves as in 1.1.1. Considered and rejected:
+ROM byte 0040h = 2 (USB console silent after every reset), SCM's `RESET` (cold start, back to serial A).
+Checked: simulated wired bridge (reset of a running program, F5, errors), the firmware's pins on the C3,
+normal WiFi debugging with firmware 1.1 on the board. Open: the wiring itself.

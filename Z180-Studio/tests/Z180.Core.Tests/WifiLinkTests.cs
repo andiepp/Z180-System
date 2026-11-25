@@ -18,17 +18,80 @@ internal sealed class SimulatedBridge : IDisposable
     private readonly SimulatorSession _session;
     private readonly BlockingCollection<byte> _toClient = new();
     private TcpClient? _client;
+    private readonly TcpListener _control = new(IPAddress.Loopback, 0);
+    private volatile StringBuilder? _swallow;    // serial B during a reset: not passed on (as the firmware)
+
+    /// <summary>Firmware 1.1: reset wiring tested / answer to RESET other than doing it.</summary>
+    public bool Wired { get; set; }
+    public string? ResetError { get; set; }
+    public int ControlPort { get; }
+    public int Resets { get; private set; }
 
     public SimulatedBridge(SimulatorSession session)
     {
+        _control.Start();
+        ControlPort = ((IPEndPoint)_control.LocalEndpoint).Port;
+        new Thread(ServeControl) { IsBackground = true }.Start();
         _session = session;
         _listener.Start();
         Port = ((IPEndPoint)_listener.LocalEndpoint).Port;
-        session.Board!.Chip.Asci1.Transmitted += _toClient.Add;
+        session.Board!.Chip.Asci1.Transmitted += b =>
+        {
+            var swallow = _swallow;
+            if (swallow != null) lock (swallow) swallow.Append((char)b);
+            else if (!_toClient.IsAddingCompleted) _toClient.Add(b);
+        };
         new Thread(Serve) { IsBackground = true }.Start();
     }
 
     public int Port { get; }
+
+    private void ServeControl()
+    {
+        try
+        {
+            while (true)
+            {
+                using var client = _control.AcceptTcpClient();
+                using var stream = client.GetStream();
+                string line = "";
+                int b;
+                while ((b = stream.ReadByte()) >= 0 && b != '\n') line += (char)b;
+                string answer = line.Trim() switch
+                {
+                    "?" => $"Z180 WiFi bridge 1.1 reset={(Wired ? 1 : 0)}",
+                    "RESET" => !Wired ? "ERR the reset wiring has not been tested (TEST)" : ResetError ?? Reset(),
+                    _ => "ERR unknown command",
+                };
+                stream.Write(Encoding.ASCII.GetBytes(answer + "\r\n"));
+            }
+        }
+        catch (Exception) { }
+    }
+
+    /// <summary>What the firmware does: reset, CONSOLE 2 on serial A, SCM's prompt on serial B.</summary>
+    private string Reset()
+    {
+        Resets++;
+        var b = new StringBuilder();
+        _swallow = b;
+        try
+        {
+            _session.ResetAsync().Wait(10000);
+            lock (b) b.Clear();
+            _session.SendConsole("\rCONSOLE 2\r"u8);
+            for (int i = 0; i < 200; i++)
+            {
+                lock (b) if (b.ToString().TrimEnd().EndsWith('*')) return "OK";
+                Thread.Sleep(10);
+            }
+            return "ERR no SCM prompt on serial B";
+        }
+        finally
+        {
+            _swallow = null;
+        }
+    }
 
     private void Serve()
     {
@@ -68,6 +131,7 @@ internal sealed class SimulatedBridge : IDisposable
         _toClient.CompleteAdding();
         _client?.Dispose();
         _listener.Stop();
+        _control.Stop();
     }
 }
 
@@ -97,9 +161,10 @@ public sealed class WifiLinkTests : IDisposable
 
     private string Console { get { lock (_console) return _console.ToString(); } }
 
-    private ScmTarget Connect(bool usb = true)
+    private ScmTarget Connect(bool usb = true, bool control = false)
     {
-        var target = new ScmTarget(new TcpLink("127.0.0.1", _bridge.Port, usb ? new SimulatorLink(_session) : null), "SC126 over WiFi");
+        var target = new ScmTarget(new TcpLink("127.0.0.1", _bridge.Port, usb ? new SimulatorLink(_session) : null,
+            controlPort: control ? _bridge.ControlPort : 0), "SC126 over WiFi");
         target.ConsoleOutput += b => { lock (_console) _console.Append(Encoding.Latin1.GetString(b)); };
         target.Log += s => _output.WriteLine("log: " + s);
         return target;
@@ -163,6 +228,68 @@ public sealed class WifiLinkTests : IDisposable
         target.SendConsole("x"u8);
         await run.WaitAsync(TimeSpan.FromSeconds(10));
         Assert.Equal(StopReason.Exited, target.LastStop);
+    }
+
+    private static BuildResult EndlessLoop() => new()
+    {
+        Success = true, EntryPoint = 0x8000,
+        Image = new[] { new IntelHex.Segment(0x8000, new byte[] { 0x18, 0xFE }) },   // JR $
+    };
+
+    [Fact]
+    public async Task The_bridge_resets_a_running_program_without_usb()
+    {
+        await _session.ResetAsync();
+        _bridge.Wired = true;
+        using var target = Connect(usb: false, control: true);
+        Assert.False(await target.ProbeAsync());     // console still on serial A
+        await target.ResetAsync();
+        Assert.Equal(1, _bridge.Resets);
+        Assert.True(await target.ProbeAsync());
+
+        var run = target.StartAsync(EndlessLoop(), stopAtEntry: false);
+        for (int i = 0; i < 400 && !target.ProgramRunning; i++) await Task.Delay(20);
+        Assert.True(target.ProgramRunning);
+        await target.ResetAsync();
+        await run.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.False(target.ProgramRunning);
+        Assert.True(await target.ProbeAsync());
+
+        // and F5 from the running state: reset, load, start
+        _ = target.StartAsync(EndlessLoop(), stopAtEntry: false);
+        for (int i = 0; i < 400 && !target.ProgramRunning; i++) await Task.Delay(20);
+        var build = await ScmTargetTests.Build(Path.Combine("c", "hello", "hello.c"));
+        await target.StartAsync(build, stopAtEntry: true).WaitAsync(TimeSpan.FromSeconds(30));
+        Assert.Equal(StopReason.Entry, target.LastStop);
+        Assert.Equal(StopReason.Exited, await target.ContinueAsync().WaitAsync(TimeSpan.FromSeconds(30)));
+        Assert.Contains("counter = 3", Console);
+    }
+
+    [Fact]
+    public async Task Untested_wiring_changes_nothing()
+    {
+        await _session.ResetAsync();
+        _bridge.Wired = false;
+        using (var target = Connect(usb: true, control: true))
+        {
+            await target.ResetAsync();               // over "USB", as with firmware 1.0
+            Assert.Equal(0, _bridge.Resets);
+            Assert.True(await target.ProbeAsync());
+        }
+    }
+
+    [Fact]
+    public async Task A_failed_bridge_reset_is_reported()
+    {
+        await _session.ResetAsync();
+        _bridge.Wired = true;
+        _bridge.ResetError = "ERR no SCM prompt on serial B";
+        using var target = Connect(usb: false, control: true);
+        var e = await Assert.ThrowsAsync<IOException>(() => target.ResetAsync());
+        Assert.Contains("no SCM prompt", e.Message);
+        _bridge.ResetError = null;
+        await target.ResetAsync();                   // works again afterwards
+        Assert.True(await target.ProbeAsync());
     }
 
     [Fact]

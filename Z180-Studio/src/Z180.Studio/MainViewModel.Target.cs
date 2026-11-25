@@ -157,7 +157,7 @@ public sealed partial class MainViewModel
                 AttachTarget(target);
                 ConsoleOutput?.Invoke(System.Text.Encoding.ASCII.GetBytes($"\n--- {system.ShortName} board on {BoardPort} ---\n"));
                 bool answers = await target.ProbeAsync();
-                if (!answers && tcp is { HasUsb: true })
+                if (!answers && tcp is { HasUsb: true, BridgeReset: false })
                 {
                     // SCM listens on serial A after a reset: move it to serial B (WiFi)
                     await Task.Run(tcp.SwitchConsoleToSerialB);
@@ -167,7 +167,7 @@ public sealed partial class MainViewModel
                 Status = answers
                     ? $"Connected to the {system.ShortName} on {BoardPort} (SCM prompt) - F5 resets the board, loads and starts the program"
                     : wifi
-                        ? $"{BoardPort} is connected but SCM does not answer on serial B - plug in the USB cable ({_settings.ResetPort}) and press Shift+F5, or type CONSOLE 2 on serial A"
+                        ? tcp is { BridgeReset: true } ? $"{BoardPort} is connected but SCM does not answer on serial B - Shift+F5 resets the board over WiFi" : $"{BoardPort} is connected but SCM does not answer on serial B - plug in the USB cable ({_settings.ResetPort}) and press Shift+F5, or type CONSOLE 2 on serial A"
                         : system.ResetLine
                             ? $"{BoardPort} is open but SCM does not answer - Shift+F5 resets the board (DTR)"
                             : $"{BoardPort} is open but SCM does not answer - press the RESET button of the {system.ShortName}";

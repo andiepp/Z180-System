@@ -6,21 +6,27 @@ namespace Z180.Core.Debugging;
 /// <summary>
 /// WiFi link: a TCP connection to the ESP32-C3 bridge, which passes bytes to and from the Z180's
 /// serial B. SCM starts with its console on serial A after every reset, so reset and the console
-/// switch go through the USB link (DTR, then "CONSOLE 2" typed on serial A) when one is given.
+/// switch go through the bridge's reset wiring (control port, firmware 1.1 with tested wiring), else
+/// through the USB link (DTR, then "CONSOLE 2" typed on serial A) when one is given.
 /// </summary>
 public sealed class TcpLink : ISerialLink
 {
-    public const int DefaultPort = 2323;
+    public const int DefaultPort = 2323, DefaultControlPort = 2324;
 
     private readonly TcpClient _client;
     private readonly NetworkStream _stream;
     private readonly ISerialLink? _usb;
+    private readonly string _host;
+    private readonly int _controlPort;
     private readonly CancellationTokenSource _stop = new();
     private readonly object _usbLock = new();
     private StringBuilder? _usbCapture;
 
-    public TcpLink(string host, int port = DefaultPort, ISerialLink? usb = null, int timeoutMs = 4000)
+    /// <param name="controlPort">Control port of the bridge; null: 2324 with the default port, else none.</param>
+    public TcpLink(string host, int port = DefaultPort, ISerialLink? usb = null, int timeoutMs = 4000, int? controlPort = null)
     {
+        _host = host;
+        _controlPort = controlPort ?? (port == DefaultPort ? DefaultControlPort : 0);
         _client = new TcpClient { NoDelay = true };
         if (!_client.ConnectAsync(host, port).Wait(timeoutMs))
         {
@@ -30,7 +36,16 @@ public sealed class TcpLink : ISerialLink
         _stream = _client.GetStream();
         _usb = usb;
         if (_usb != null) _usb.Received += OnUsb;
-        Description = $"{host}:{port}" + (usb != null ? $" (reset via {usb.Description})" : "");
+        if (_controlPort != 0)
+        {
+            try
+            {
+                string status = Control("?", 1500);
+                BridgeReset = status.Contains("reset=1", StringComparison.Ordinal);
+            }
+            catch (Exception e) when (e is IOException or SocketException or AggregateException) { /* firmware 1.0: no control port */ }
+        }
+        Description = $"{host}:{port}" + (BridgeReset ? " (reset over WiFi)" : usb != null ? $" (reset via {usb.Description})" : "");
         new Thread(ReadLoop) { IsBackground = true, Name = "Z180 WiFi link" }.Start();
     }
 
@@ -39,7 +54,25 @@ public sealed class TcpLink : ISerialLink
 
     public bool HasUsb => _usb != null;
 
-    public bool CanReset => _usb is { CanReset: true };
+    /// <summary>The bridge can reset the Z180 itself (its reset wiring passed the bridge's TEST).</summary>
+    public bool BridgeReset { get; }
+
+    public bool CanReset => BridgeReset || _usb is { CanReset: true };
+
+    /// <summary>One command line to the bridge's control port, its answer line.</summary>
+    private string Control(string command, int timeoutMs)
+    {
+        using var client = new TcpClient { NoDelay = true };
+        if (!client.ConnectAsync(_host, _controlPort).Wait(Math.Min(timeoutMs, 2000)))
+            throw new IOException($"No connection to the control port {_host}:{_controlPort}");
+        using var stream = client.GetStream();
+        stream.ReadTimeout = timeoutMs;
+        stream.Write(Encoding.ASCII.GetBytes(command + "\r\n"));
+        var answer = new StringBuilder();
+        int b;
+        while ((b = stream.ReadByte()) >= 0 && b != '\n') answer.Append((char)b);
+        return answer.ToString().Trim();
+    }
 
     private void ReadLoop()
     {
@@ -72,11 +105,21 @@ public sealed class TcpLink : ISerialLink
     }
 
     /// <summary>
-    /// Reset over USB (DTR). On release: wait for SCM's banner on serial A, switch the console to
-    /// serial B with CONSOLE 2, and pass the banner on as if it came over WiFi.
+    /// Reset by the bridge, else over USB (DTR): on release wait for SCM's banner on serial A, switch
+    /// the console to serial B with CONSOLE 2, and pass the banner on as if it came over WiFi.
     /// </summary>
     public bool SetReset(bool asserted)
     {
+        if (BridgeReset)
+        {
+            if (asserted) return true;   // the bridge times the whole reset
+            string answer = Control("RESET", 8000);
+            if (answer != "OK")
+                throw new IOException($"The bridge could not reset the Z180: {(answer.Length > 0 ? answer : "no answer")}");
+            // SCM's banner went to serial A
+            Received?.Invoke(Encoding.ASCII.GetBytes("\r\n\r\nSmall Computer Monitor (reset over WiFi)\r\n*"));
+            return true;
+        }
         if (_usb == null) return false;
         if (asserted)
         {

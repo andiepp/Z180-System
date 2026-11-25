@@ -11,7 +11,7 @@ Since version 1.1 Z180 Studio also works with the **aZ80**, a Z80 system (Attrak
 with SCM 1.0.0 on COM33: the system box in the toolbar switches the simulator, the board link, the builds,
 the I/O card and the examples between the two computers (section 1.5).
 
-This manual describes Z180 Studio 1.1 and the WiFi bridge firmware 1.0. Chapters 1 to 8 explain the
+This manual describes Z180 Studio 1.2 and the WiFi bridge firmware 1.1. Chapters 1 to 8 explain the
 system and the program; chapter 9 is the reference: every instruction, monitor command, API function,
 register, port and library function. The help window of the program (F2) shows the same reference,
 entry by entry.
@@ -46,7 +46,7 @@ bridge. The simulator was checked against the board: register read-back after po
 | RAM | 512 KB (physical 80000h-FFFFFh) |
 | LEDs | 8 diagnostic LEDs, output port 0Dh |
 | Serial A | Z180 ASCI0 at C0h, USB adapter (FTDI) on COM30, 115200 8N1; DTR resets the Z180 |
-| Serial B | Z180 ASCI1, ESP32-C3 WiFi bridge (GPIO 9/10), 115200 8N1 |
+| Serial B | Z180 ASCI1, ESP32-C3 WiFi bridge (GPIO 9/10; GPIO 3/4 for the optional reset wiring, 7.3), 115200 8N1 |
 | PIO | SC717: Z80 PIO at 68h-6Bh (A data, B data, A control, B control) |
 | CTC | SC718: Z80 CTC at 88h-8Bh, clocked at 18.432 MHz |
 | RTC, SD | DS1302 clock with CR2032, SD card module (used by RomWBW, not by SCM or the simulator) |
@@ -342,11 +342,47 @@ the board through the USB adapter (DTR), waits for SCM's banner on serial A and 
 from then on SCM's console is serial B and everything else runs over WiFi. When connecting, a silent SCM
 is switched the same way.
 
-Without the USB cable the board cannot be reset over WiFi. As long as SCM answers on serial B, F5 loads
+Without the USB cable and without the reset wiring below, the board cannot be reset over WiFi. As long as SCM answers on serial B, F5 loads
 and starts the program without a reset (`G` with an address sets up a new user stack). Shift+F5, and F5
 while a program runs, are refused with a message and nothing is sent to the program. SCM's own `RESET`
 command must not be typed over WiFi: it restarts SCM with its console on serial A. If SCM does not answer,
 press the reset button and type `CONSOLE 2` on serial A, or plug in the USB cable.
+
+**Reset over WiFi (optional wiring).** Two NPN transistors (BC547 or similar) let the ESP32-C3 reset the
+Z180 and type `CONSOLE 2` on serial A, so WiFi debugging needs no USB cable and a running program can be
+stopped:
+
+```
+  C3 GPIO 3 --- 10k ---+--- base          collector --- P8 /RESET
+                      10k        BC547
+                      GND        emitter ------------- GND
+
+  C3 GPIO 4 --- 4k7 ---+--- base          collector --- RXA (RCBus pin RX)
+                      10k        BC547
+                      GND        emitter ------------- GND
+```
+
+- The transistors keep the 5 V lines away from the C3's 3.3 V pins; the resistors to GND keep them off
+  while the C3 starts. The reset supervisor (DS1233) lengthens the 100 ms pulse of the bridge.
+- RXA is the Z180's side of the 2.2 k series resistor (R2) of the serial A header, so the transistor does
+  not fight the USB adapter. The schematic was read as text only: check R2 and the RX pin with a meter.
+- A USB adapter that stays on the header without power can hold RXA or the reset line low: without USB,
+  take it off the serial A header. If RXA then floats, add 47 k from RXA to +5 V.
+- A Schottky diode in the DTR wire (cathode to DTR, anode to /RESET) lets the adapter pull the reset line
+  low but not drive it high against the transistor.
+
+Before connecting the collectors, send `p` on the bridge's USB serial (115200): both pins must be idle 0
+and the UART test must show 79 or 80 pulses near 115200 baud. After the wiring, test it once:
+
+```
+& H:\Z180-System\Z180-Studio\tools\Test-WifiReset.ps1
+```
+
+The bridge resets the Z180 twice; only if SCM's prompt appears on serial B both times does it answer
+`OK` and remember the wiring (`reset=1`). Connect Z180 Studio again: Shift+F5 and F5 now reset over WiFi.
+SCM's banner itself goes to serial A; the console shows "Small Computer Monitor (reset over WiFi)".
+With `-Off` the script makes the bridge forget the wiring, and the reset goes over USB again. Until the
+test has passed, nothing changes.
 
 Measured over WiFi: reset and console switch 1.1-2.1 s, 2 KB download and verify 1.6 s, a line step
 about 70 ms, an instruction step about 60 ms.
@@ -356,7 +392,8 @@ about 70 ms, an instruction step about 60 ms.
 **WiFi bridge** (`firmware/Z180WiFiBridge`, ESP32-C3 Super Mini): the WiFi networks are in `secrets.h`
 (copy `secrets.example.h`; never committed): `WIFI_SSID`/`WIFI_PASSWORD`, and `WIFI_SSID_AUX`/
 `WIFI_PASSWORD_AUX` used when the regular network does not connect within 12 s. Over its USB serial,
-`?` shows the network, IP address, signal and byte counts. Build and flash with the Arduino CLI
+`?` shows the network, IP address, signal and byte counts, `p` checks the two reset pins. TCP port 2324
+takes the commands `?`, `RESET`, `TEST` and `UNWIRED` (one line each; section 7.3). Build and flash with the Arduino CLI
 (board `esp32:esp32:esp32c3:CDCOnBoot=cdc`).
 
 **CYD display** (`firmware/Z180Display` 2.0, ESP32-2432S028R): draws the graphics frames of chapter 8 on
@@ -813,6 +850,7 @@ RGB565).
 | zmac or z88dk not found | the toolchains must be in I:\Z180-Toolchain (or ToolchainRoot in the settings) |
 | the board does not answer on COM30 | jumper P3 removed? Power on? No other program (terminal) using COM30; Shift+F5 resets |
 | over WiFi: "cannot reset the board" | no USB cable (7.3): at the SCM prompt F5 starts without a reset; a running program needs the USB cable or the reset button |
+| over WiFi: "The bridge could not reset the Z180" | the bridge's reason follows: wiring, an unpowered USB adapter on the serial A header, or P3 fitted; `Test-WifiReset.ps1` tests it, `-Off` goes back to USB |
 | no SCM banner after reset | P3 fitted (RomWBW starts), or the DTR reset wire is missing |
 | over WiFi: "SCM does not answer on serial B" | plug in the USB adapter and press Shift+F5, or type CONSOLE 2 on serial A |
 | z180.local not found | the bridge's USB serial shows its IP (`?`); enter the IP in the port box |
