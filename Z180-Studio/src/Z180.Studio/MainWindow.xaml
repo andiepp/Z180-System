@@ -188,79 +188,8 @@
 
         <!-- toolbar -->
         <Border Grid.Row="1" Padding="10,4" BorderBrush="{StaticResource CardBorder}" BorderThickness="0,0,0,1">
-            <DockPanel LastChildFill="False">
-                <StackPanel Orientation="Horizontal" DockPanel.Dock="Left">
-                    <Button Style="{StaticResource ToolButton}" Command="{Binding NewCCommand}" ToolTip="New C program (Ctrl+N)">
-                        <TextBlock Style="{StaticResource Glyph}" Text="&#xE7C3;"/></Button>
-                    <Button Style="{StaticResource ToolButton}" Command="{Binding OpenCommand}" ToolTip="Open (Ctrl+O)">
-                        <TextBlock Style="{StaticResource Glyph}" Text="&#xE8E5;"/></Button>
-                    <Button Style="{StaticResource ToolButton}" Command="{Binding SaveCommand}" ToolTip="Save (Ctrl+S)">
-                        <TextBlock Style="{StaticResource Glyph}" Text="&#xE74E;"/></Button>
-                    <Border Style="{StaticResource ToolSeparator}"/>
-                    <ComboBox ItemsSource="{Binding Systems}" SelectedItem="{Binding SelectedSystem}" DisplayMemberPath="ShortName" Width="90" Margin="0,0,6,0" VerticalAlignment="Center"
-                              ToolTip="System: SC126 (Z8S180, SCM 1.3.1) or aZ80 (Z80, SCM 1.0.0). Simulator, board link, builds, I/O card and examples follow it"/>
-                    <Border CornerRadius="6" Background="{StaticResource PanelBackground}" Padding="2">
-                        <StackPanel Orientation="Horizontal">
-                            <RadioButton Style="{StaticResource Segment}" GroupName="target" IsChecked="{Binding IsSimulator, Mode=OneWay}"
-                                         ToolTip="{Binding SimulatorToolTip}">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Style="{StaticResource Glyph}" Text="&#xE7F8;" Margin="0,0,6,0"/>
-                                    <TextBlock Text="Simulator"/>
-                                </StackPanel>
-                            </RadioButton>
-                            <RadioButton Style="{StaticResource Segment}" GroupName="target" IsChecked="{Binding UseBoard}"
-                                         ToolTip="{Binding BoardToolTip}">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Style="{StaticResource Glyph}" Text="&#xE964;" Margin="0,0,6,0"/>
-                                    <TextBlock Text="{Binding BoardLabel}"/>
-                                </StackPanel>
-                            </RadioButton>
-                        </StackPanel>
-                    </Border>
-                    <ComboBox ItemsSource="{Binding Ports}" Text="{Binding BoardPort, UpdateSourceTrigger=LostFocus}" IsEditable="True"
-                              Width="128" Margin="6,0,0,0" VerticalAlignment="Center" IsEnabled="{Binding IsSimulator}"
-                              ToolTip="{Binding PortToolTip}" DropDownOpened="Ports_DropDownOpened"/>
-                    <TextBlock Text="{Binding Connection}" Foreground="{StaticResource Teal}" VerticalAlignment="Center" Margin="8,0,0,0" FontSize="12"/>
-                    <Border Style="{StaticResource ToolSeparator}"/>
-                    <Button Style="{StaticResource ToolButton}" Command="{Binding BuildCommand}" ToolTip="Build (F7)">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Style="{StaticResource Glyph}" Text="&#xE90F;" Margin="0,0,6,0"/>
-                            <TextBlock Text="Build"/>
-                        </StackPanel>
-                    </Button>
-                    <Button Style="{StaticResource AccentToolButton}" Command="{Binding StartCommand}" ToolTip="Start / continue (F5)">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Style="{StaticResource Glyph}" Text="&#xE768;" Margin="0,0,6,0"/>
-                            <TextBlock Text="Run"/>
-                        </StackPanel>
-                    </Button>
-                    <Button Style="{StaticResource ToolButton}" Command="{Binding PauseCommand}" ToolTipService.ShowOnDisabled="True"
-                            ToolTip="Pause (F6) - simulator only: the boards have no NMI, a program on the board stops at a breakpoint or with a reset">
-                        <TextBlock Style="{StaticResource Glyph}" Text="&#xE769;"/></Button>
-                    <Button Style="{StaticResource ToolButton}" Command="{Binding StepIntoCommand}" ToolTipService.ShowOnDisabled="True"
-                            ToolTip="Step into (F11) - when no program runs: start and stop at the first instruction. Not while a program runs on the board">
-                        <TextBlock Style="{StaticResource Glyph}" Text="&#xE896;"/></Button>
-                    <Button Style="{StaticResource ToolButton}" Command="{Binding StepOverCommand}" ToolTip="Step over (F10)">
-                        <TextBlock Style="{StaticResource Glyph}" Text="&#xE7A6;"/></Button>
-                    <Button Style="{StaticResource ToolButton}" Command="{Binding StepOutCommand}" ToolTip="Step out (Shift+F11)">
-                        <TextBlock Style="{StaticResource Glyph}" Text="&#xE898;"/></Button>
-                    <Button Style="{StaticResource ToolButton}" Command="{Binding RunToCursorCommand}" ToolTip="Run to cursor (Ctrl+F10)">
-                        <TextBlock Style="{StaticResource Glyph}" Text="&#xE8B0;"/></Button>
-                    <Button Style="{StaticResource ToolButton}" Command="{Binding ToggleBreakpointCommand}" ToolTip="Toggle breakpoint (F9)">
-                        <TextBlock Text="&#x25CF;" Foreground="{StaticResource BreakpointBrush}" FontSize="14" VerticalAlignment="Center"/></Button>
-                    <Button Style="{StaticResource ToolButton}" Command="{Binding ResetCommand}" ToolTip="Reset: SCM restarts (Shift+F5). SC126: USB (DTR) or WiFi bridge. aZ80: SCM's RESET command, or the reset button while a program runs">
-                        <TextBlock Style="{StaticResource Glyph}" Text="&#xE72C;"/></Button>
-                    <Border Style="{StaticResource ToolSeparator}"/>
-                    <ToggleButton IsChecked="{Binding RealTime}" Padding="10,4" VerticalAlignment="Center" Visibility="{Binding IsSimulator, Converter={StaticResource Visible}}"
-                                  ToolTip="{Binding RealTimeToolTip}">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Style="{StaticResource Glyph}" Text="&#xE823;" Margin="0,0,6,0"/>
-                            <TextBlock Text="Real time"/>
-                        </StackPanel>
-                    </ToggleButton>
-                    <CheckBox IsChecked="{Binding InstructionSteps}" Content="Instr. steps" VerticalAlignment="Center" Margin="12,0,0,0"
-                              ToolTip="F10/F11 step machine instructions instead of source lines"/>
-                </StackPanel>
+            <!-- state and LEDs keep their size at the right; the tools shrink in a narrow window -->
+            <DockPanel>
                 <Border DockPanel.Dock="Right" CornerRadius="12" Padding="12,4" VerticalAlignment="Center" Background="{StaticResource CardBackground}">
                     <StackPanel Orientation="Horizontal">
                         <Ellipse Width="8" Height="8" Margin="0,0,8,0" VerticalAlignment="Center"
@@ -286,6 +215,80 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
                 </Border>
+                <Viewbox HorizontalAlignment="Left" VerticalAlignment="Center" StretchDirection="DownOnly" MaxHeight="40">
+                    <StackPanel Orientation="Horizontal">
+                        <Button Style="{StaticResource ToolButton}" Command="{Binding NewCCommand}" ToolTip="New C program (Ctrl+N)">
+                            <TextBlock Style="{StaticResource Glyph}" Text="&#xE7C3;"/></Button>
+                        <Button Style="{StaticResource ToolButton}" Command="{Binding OpenCommand}" ToolTip="Open (Ctrl+O)">
+                            <TextBlock Style="{StaticResource Glyph}" Text="&#xE8E5;"/></Button>
+                        <Button Style="{StaticResource ToolButton}" Command="{Binding SaveCommand}" ToolTip="Save (Ctrl+S)">
+                            <TextBlock Style="{StaticResource Glyph}" Text="&#xE74E;"/></Button>
+                        <Border Style="{StaticResource ToolSeparator}"/>
+                        <ComboBox ItemsSource="{Binding Systems}" SelectedItem="{Binding SelectedSystem}" DisplayMemberPath="ShortName" Width="90" Margin="0,0,6,0" VerticalAlignment="Center"
+                                  ToolTip="System: SC126 (Z8S180, SCM 1.3.1) or aZ80 (Z80, SCM 1.0.0). Simulator, board link, builds, I/O card and examples follow it"/>
+                        <Border CornerRadius="6" Background="{StaticResource PanelBackground}" Padding="2">
+                            <StackPanel Orientation="Horizontal">
+                                <RadioButton Style="{StaticResource Segment}" GroupName="target" IsChecked="{Binding IsSimulator, Mode=OneWay}"
+                                             ToolTip="{Binding SimulatorToolTip}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Style="{StaticResource Glyph}" Text="&#xE7F8;" Margin="0,0,6,0"/>
+                                        <TextBlock Text="Simulator"/>
+                                    </StackPanel>
+                                </RadioButton>
+                                <RadioButton Style="{StaticResource Segment}" GroupName="target" IsChecked="{Binding UseBoard}"
+                                             ToolTip="{Binding BoardToolTip}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Style="{StaticResource Glyph}" Text="&#xE964;" Margin="0,0,6,0"/>
+                                        <TextBlock Text="{Binding BoardLabel}"/>
+                                    </StackPanel>
+                                </RadioButton>
+                            </StackPanel>
+                        </Border>
+                        <ComboBox ItemsSource="{Binding Ports}" Text="{Binding BoardPort, UpdateSourceTrigger=LostFocus}" IsEditable="True"
+                                  Width="128" Margin="6,0,0,0" VerticalAlignment="Center" IsEnabled="{Binding IsSimulator}"
+                                  ToolTip="{Binding PortToolTip}" DropDownOpened="Ports_DropDownOpened"/>
+                        <TextBlock Text="{Binding Connection}" Foreground="{StaticResource Teal}" VerticalAlignment="Center" Margin="8,0,0,0" FontSize="12"/>
+                        <Border Style="{StaticResource ToolSeparator}"/>
+                        <Button Style="{StaticResource ToolButton}" Command="{Binding BuildCommand}" ToolTip="Build (F7)">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource Glyph}" Text="&#xE90F;" Margin="0,0,6,0"/>
+                                <TextBlock Text="Build"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource AccentToolButton}" Command="{Binding StartCommand}" ToolTip="Start / continue (F5)">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource Glyph}" Text="&#xE768;" Margin="0,0,6,0"/>
+                                <TextBlock Text="Run"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource ToolButton}" Command="{Binding PauseCommand}" ToolTipService.ShowOnDisabled="True"
+                                ToolTip="Pause (F6) - simulator only: the boards have no NMI, a program on the board stops at a breakpoint or with a reset">
+                            <TextBlock Style="{StaticResource Glyph}" Text="&#xE769;"/></Button>
+                        <Button Style="{StaticResource ToolButton}" Command="{Binding StepIntoCommand}" ToolTipService.ShowOnDisabled="True"
+                                ToolTip="Step into (F11) - when no program runs: start and stop at the first instruction. Not while a program runs on the board">
+                            <TextBlock Style="{StaticResource Glyph}" Text="&#xE896;"/></Button>
+                        <Button Style="{StaticResource ToolButton}" Command="{Binding StepOverCommand}" ToolTip="Step over (F10)">
+                            <TextBlock Style="{StaticResource Glyph}" Text="&#xE7A6;"/></Button>
+                        <Button Style="{StaticResource ToolButton}" Command="{Binding StepOutCommand}" ToolTip="Step out (Shift+F11)">
+                            <TextBlock Style="{StaticResource Glyph}" Text="&#xE898;"/></Button>
+                        <Button Style="{StaticResource ToolButton}" Command="{Binding RunToCursorCommand}" ToolTip="Run to cursor (Ctrl+F10)">
+                            <TextBlock Style="{StaticResource Glyph}" Text="&#xE8B0;"/></Button>
+                        <Button Style="{StaticResource ToolButton}" Command="{Binding ToggleBreakpointCommand}" ToolTip="Toggle breakpoint (F9)">
+                            <TextBlock Text="&#x25CF;" Foreground="{StaticResource BreakpointBrush}" FontSize="14" VerticalAlignment="Center"/></Button>
+                        <Button Style="{StaticResource ToolButton}" Command="{Binding ResetCommand}" ToolTip="Reset: SCM restarts (Shift+F5). SC126: USB (DTR) or WiFi bridge. aZ80: SCM's RESET command, or the reset button while a program runs">
+                            <TextBlock Style="{StaticResource Glyph}" Text="&#xE72C;"/></Button>
+                        <Border Style="{StaticResource ToolSeparator}"/>
+                        <ToggleButton IsChecked="{Binding RealTime}" Padding="10,4" VerticalAlignment="Center" Visibility="{Binding IsSimulator, Converter={StaticResource Visible}}"
+                                      ToolTip="{Binding RealTimeToolTip}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource Glyph}" Text="&#xE823;" Margin="0,0,6,0"/>
+                                <TextBlock Text="Real time"/>
+                            </StackPanel>
+                        </ToggleButton>
+                        <CheckBox IsChecked="{Binding InstructionSteps}" Content="Instr. steps" VerticalAlignment="Center" Margin="12,0,0,0"
+                                  ToolTip="F10/F11 step machine instructions instead of source lines"/>
+                    </StackPanel>
+                </Viewbox>
             </DockPanel>
         </Border>
 

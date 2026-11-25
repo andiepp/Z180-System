@@ -25,7 +25,7 @@ so; otherwise everything applies to both:
 | Reset by the IDE | DTR of the USB adapter, or WiFi bridge | SCM's RESET command, or the button |
 | SCM delay of 500 | 500 ms | 998 ms |
 
-This manual describes Z180 Studio 1.4 and the WiFi bridge firmware 1.2. Chapters 1 to 8 explain the
+This manual describes Z180 Studio 1.5 and the WiFi bridge firmware 1.2. Chapters 1 to 8 explain the
 system and the program; chapter 9 is the reference: every instruction, monitor command, API function,
 register, port and library function. The help window of the program (F2) shows the same reference,
 entry by entry. Appendix A explains how the program works inside.
@@ -49,7 +49,8 @@ debugging on the board through SCM, a graphics protocol with libraries and a dis
 bridge. The simulator was checked against the board: register read-back after power-up and a
 150-instruction trace through the C library are identical. Version 1.1 added the aZ80, with the ROM read
 from the board, Z80 clock states and SCM debugging over USB; version 1.2 the reset over WiFi for the SC126; version 1.3 clicks on the display
-and the chess program; version 1.4 games with one and two buttons.
+and the chess program; versions 1.4 and 1.5 games with one and two
+buttons.
 
 ![The SC126 Z180 system: SC126 motherboard, PIO and CTC cards (left), ESP32-C3 WiFi bridge (green), USB adapter (red), SD card module (blue)](images/sc126-system.jpg)
 
@@ -186,7 +187,7 @@ next F5 builds the program for that system.
 
 | Area | Content |
 |---|---|
-| Toolbar | new, open, save; system SC126 (Z180) / aZ80 (Z80); target Simulator / board with the port (COM port of the USB adapter, or z180.local for the SC126); build; run, pause, step into, step over, step out, run to cursor, breakpoint, reset; real time (simulator only); instruction steps; the 8 LEDs of the board (SC126 port 0Dh, aZ80 DIO port 00h; bit 7 left as on the board); state |
+| Toolbar (shrinks in a narrow window) | new, open, save; system SC126 (Z180) / aZ80 (Z80); target Simulator / board with the port (COM port of the USB adapter, or z180.local for the SC126); build; run, pause, step into, step over, step out, run to cursor, breakpoint, reset; real time (simulator only); instruction steps; the 8 LEDs of the board (SC126 port 0Dh, aZ80 DIO port 00h; bit 7 left as on the board); state |
 | Editor | one tab per file; colours for Z180 assembler and C; breakpoint margin (click), the line where the CPU stopped (amber arrow), lines with build errors (red) |
 | Z8S180 CPU / Z80 CPU | PC SP AF BC DE HL IX IY, flags, alternate registers, I and R; values that changed since the last stop in amber; editable while stopped (Enter); the source line and symbol of PC; in the simulator clock and MMU (SC126) or clock, interrupt mode and ACIA (aZ80) |
 | Display 320 x 240 | the graphics of the program (chapter 8); with a hand cursor the program waits for a click; save as PNG, clear, larger window |
@@ -301,6 +302,8 @@ File > Examples opens the examples (installed with the program):
 | c/chess/chess.c | both: a chess program on the display, with the mouse (4.5) |
 | c/lander/lander.c | both: land a ship with two engines, two buttons (4.6) |
 | c/glider/glider.c | both: fly through a cave, one button (4.6) |
+| c/tower/tower.c | both: build a tower, one button (4.6) |
+| c/orbit/orbit.c | both: hop from planet to planet, one button (4.6) |
 | aZ80/asm/counter/counter.z | aZ80: binary counter on the DIO LEDs; a pressed button is shown instead |
 | aZ80/c/leds/leds.c | aZ80: running light on the DIO LEDs, buttons stop it |
 
@@ -355,9 +358,9 @@ and read back (33 s) at 57600 baud.
 
 ### 4.6 Games with one and two buttons
 
-![Lander (left) and Cave Glider (right)](images/games.png)
+![Lander and Cave Glider (above), Tower and Orbit Hopper (below)](images/games.png)
 
-File > Examples > c\lander or c\glider, then F5. Both run at 25 pictures per second on both systems.
+File > Examples > c\lander, c\glider, c\tower or c\orbit, then F5. All run at 25 pictures per second on both systems.
 
 | Button | Mouse on the display | Keys | aZ80 joystick and buttons |
 |---|---|---|---|
@@ -375,6 +378,15 @@ the narrow one 100, plus the remaining fuel. Every landing makes the ground roug
 
 **Cave Glider.** Hold a button to rise, let it go to sink. Every rock passed counts one point, a crystal three. The
 gap becomes narrower with every point, the speed grows every 16 points. The LEDs show the points.
+
+**Tower.** A block swings from side to side; a press drops it on the tower. What overhangs falls off, and the next block is
+only as wide as the rest. A hit within two pixels is exact and costs nothing, three exact hits in a row make the block wider.
+The blocks become faster up to height 40; the LEDs show the height.
+
+**Orbit Hopper.** The ship circles a planet; a press lets it fly off straight ahead, and the next planet catches it. Reach the
+planet with the green ring. A hop counts 15 points when it comes soon, later 10 or 5, a planet jumped over 10 more, a star
+5, a system reached 20. From level 3 there are rocks; the planets become smaller and the ship faster. Three ships. Every
+system can be solved from planet to planet.
 
 **Own games.** The games use `game.h` (9.14a): buttons, a steady picture rate, random numbers, title screen. A game is
 one C file:
@@ -395,7 +407,7 @@ static void play(void)
         if (game_held & GAME_B && x < 300) x += 4;
         gfx_fill_rect(old, 200, 16, 16, GFX_NAVY);
         gfx_fill_rect(x, 200, 16, 16, GFX_YELLOW);
-        game_frame();                          /* shows the picture, waits 40 ms, reads the buttons */
+        game_frame();              /* show the picture, wait, read the buttons */
     }
 }
 

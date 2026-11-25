@@ -181,6 +181,130 @@ public class GameTests(ITestOutputHelper output)
         Assert.True(g.RunUntil(() => g.Text.ToString().TrimEnd().EndsWith('*') && !g.Display.ButtonMode, 5));
     }
 
+    private static (double Median, double Low, double High) Times(List<double> ms)
+    {
+        var o = ms.Order().ToList();
+        return (o[o.Count / 2], o[o.Count / 20], o[o.Count * 19 / 20]);
+    }
+
+    private async Task Quit(Game g)
+    {
+        g.Machine.ConsoleReceive(Encoding.ASCII.GetBytes("q"));
+        Assert.True(g.RunUntil(() => g.Text.ToString().TrimEnd().EndsWith('*') && !g.Display.ButtonMode, 5));
+        await Task.CompletedTask;
+    }
+
+    /// <summary>Drops each block when it is above the tower (with a small error now and then), then misses on purpose.</summary>
+    [Theory]
+    [InlineData(SystemKind.Sc126)]
+    [InlineData(SystemKind.Az80)]
+    public async Task Tower_bot_builds(SystemKind system)
+    {
+        var g = await Start("tower", system);
+        for (int i = 0; i < 4; i++) g.Picture(3);
+        for (int i = 0; i < 8; i++) g.Picture(0);
+        Assert.Equal(1, g.Byte("rows"));
+        double t0 = g.Machine.Seconds, last = t0;
+        var times = new List<double>();
+        int cuts = 0, lastWidth = g.Word("w"), narrowest = 999;
+        bool pictured = false;
+        while (g.Word("height") < 30 && g.Byte("over") == 0 && g.Machine.Seconds - t0 < 120)
+        {
+            int rows = g.Byte("rows"), target = g.Word("left", rows - 1), before = g.Word("height");
+            int x = g.Word("x"), old = x;
+            // the press counts one picture later: drop when the next step crosses the target
+            g.Picture(0);
+            x = g.Word("x");
+            int step = x - old;
+            times.Add((g.Machine.Seconds - last) * 1000);
+            last = g.Machine.Seconds;
+            if (step == 0 || Math.Abs(step) > 20) continue;
+            if (Math.Abs(x + step - target) <= Math.Abs(step) / 2 + 1 && rows < 9)
+            {
+                for (int i = 0; i < 40 && g.Word("height") == before && g.Byte("over") == 0; i++) g.Picture(1);
+                for (int i = 0; i < 3; i++) g.Picture(0);
+                if (g.Word("w") < lastWidth) cuts++;
+                lastWidth = g.Word("w");
+                narrowest = Math.Min(narrowest, lastWidth);
+            }
+            if (!pictured && g.Word("height") == 14)
+            {
+                pictured = true;
+                output.WriteLine(GraphicsTests.SaveScreenshot(g.Display, $"tower-{system}.ppm"));
+            }
+        }
+        var t = Times(times);
+        output.WriteLine($"height {g.Word("height")} in {g.Machine.Seconds - t0:F0} s, {cuts} cuts, width now {g.Word("w")}, narrowest {narrowest}; swinging {t.Median:F1} ms per picture ({t.Low:F1}..{t.High:F1})");
+        Assert.True(g.Word("height") >= 15, $"height {g.Word("height")}");
+        Assert.True(cuts > 0);
+        // press at once, at the edge: beside the tower sooner or later
+        for (int i = 0; i < 400 && g.Byte("over") == 0; i++) g.Picture(i % 8 < 4 ? 1 : 0);
+        Assert.Equal(1, g.Byte("over"));
+        for (int i = 0; i < 70; i++) g.Picture(0);
+        output.WriteLine(GraphicsTests.SaveScreenshot(g.Display, $"tower-{system}-end.ppm"));
+        await Quit(g);
+    }
+
+    /// <summary>Leaves the orbit when the straight line ahead meets the next planet.</summary>
+    [Theory]
+    [InlineData(SystemKind.Sc126)]
+    [InlineData(SystemKind.Az80)]
+    public async Task Orbit_bot_hops(SystemKind system)
+    {
+        var g = await Start("orbit", system);
+        for (int i = 0; i < 4; i++) g.Picture(3);
+        for (int i = 0; i < 6; i++) g.Picture(0);
+        double t0 = g.Machine.Seconds, last = t0;
+        var times = new List<double>();
+        double sinceHop = t0;
+        int level = 1, hops = 0, lostShips = 0, ships = 3, home = 0;
+        bool pictured = false;
+        while (g.Byte("level") < 16 && g.Byte("ships") > 0 && g.Machine.Seconds - t0 < 400)
+        {
+            int buttons = 0;
+            if (g.Byte("flying") == 0 && g.Byte("home") < 3)
+            {
+                home = g.Byte("home");
+                double a = (ushort)g.Word("angle") / 65536.0 * 2 * Math.PI, turn = g.Word("turn") / 65536.0 * 2 * Math.PI;
+                a += 1 * turn;       // the press counts one picture later
+                double r = g.Byte("orbit"), px = g.Word("planet_x", home) + r * Math.Cos(a), py = g.Byte("planet_y", home) + r * Math.Sin(a);
+                double ux = -Math.Sin(a) * Math.Sign(turn), uy = Math.Cos(a) * Math.Sign(turn);
+                double tx = g.Word("planet_x", home + 1) - px, ty = g.Byte("planet_y", home + 1) - py;
+                double along = tx * ux + ty * uy, across = Math.Abs(tx * uy - ty * ux);
+                bool rock = false;
+                for (int i = 0; i < g.Byte("rock_count"); i++)
+                {
+                    double kx = g.Word("rock_x", i) - px, ky = g.Byte("rock_y", i) - py, k = kx * ux + ky * uy;
+                    if (k > 0 && k < along && Math.Abs(kx * uy - ky * ux) < 11) rock = true;
+                }
+                if (along > 0 && across < g.Byte("ring", home + 1) * 0.6 && !rock) buttons = 1;
+            }
+            bool was = g.Byte("flying") == 1;
+            Assert.True(g.Picture(buttons, 8));
+            if (was && g.Byte("flying") == 0 && g.Byte("lost") == 0 && g.Byte("home") != home) { hops++; sinceHop = g.Machine.Seconds; }
+            if (g.Byte("ships") < ships) sinceHop = g.Machine.Seconds;
+            Assert.True(g.Machine.Seconds - sinceHop < 30, $"no way out of planet {home} in level {level}");
+            if (g.Byte("ships") < ships) { lostShips++; ships = g.Byte("ships"); }
+            if (g.Byte("level") != level) { level = g.Byte("level"); sinceHop = g.Machine.Seconds; }
+            else times.Add((g.Machine.Seconds - last) * 1000);
+            last = g.Machine.Seconds;
+            if (!pictured && level == 3 && g.Byte("flying") == 1 && g.Byte("trail_n") > 8)
+            {
+                pictured = true;
+                output.WriteLine(GraphicsTests.SaveScreenshot(g.Display, $"orbit-{system}.ppm"));
+            }
+        }
+        var t = Times(times);
+        output.WriteLine($"level {g.Byte("level")}, {hops} hops, {lostShips} ships lost, score {g.Word("score")} in {g.Machine.Seconds - t0:F0} s; {t.Median:F1} ms per picture ({t.Low:F1}..{t.High:F1})");
+        Assert.True(g.Byte("level") >= 8, $"level {g.Byte("level")}");
+        // launch at once again and again: the ships get lost
+        for (int i = 0; i < 4000 && g.Byte("ships") > 0; i++) g.Picture(i % 8 < 4 ? 1 : 0, 8);
+        Assert.Equal(0, g.Byte("ships"));
+        for (int i = 0; i < 50; i++) g.Picture(0, 8);
+        output.WriteLine(GraphicsTests.SaveScreenshot(g.Display, $"orbit-{system}-end.ppm"));
+        await Quit(g);
+    }
+
     /// <summary>
     /// For the real boards: plays the glider by looking at the picture (colours of the glider and the rocks),
     /// as memory cannot be read while a program runs. Returns the seconds it flew.

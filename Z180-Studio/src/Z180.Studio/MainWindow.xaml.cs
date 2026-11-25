@@ -103,7 +103,7 @@ public partial class MainWindow : Window
     /// --bp N (breakpoint at line N of the active file), --build, --start, --entry, --continue,
     /// --step N, --over N, --wait MS, --type TEXT (console), --pio A|B HEX, --shot FILE.png, --exit,
     /// --system sc126|az80, --buttons HEX (aZ80 DIO buttons), --click X Y (display),
-    /// --pad N (button mode: 1 = A, 2 = B, 3 = both, 0 = none).
+    /// --pad N (button mode: 1 = A, 2 = B, 3 = both, 0 = none), --width N (window).
     /// </summary>
     private async Task RunScriptAsync(string[] args)
     {
@@ -151,6 +151,7 @@ public partial class MainWindow : Window
                     }
                     break;
                 case "--click": _vm.DisplayClick(int.Parse(Next(), CultureInfo.InvariantCulture), int.Parse(Next(), CultureInfo.InvariantCulture)); break;
+                case "--width": WindowState = WindowState.Normal; Width = int.Parse(Next(), CultureInfo.InvariantCulture); break;
                 case "--pad": _vm.ScriptButtons = int.Parse(Next(), CultureInfo.InvariantCulture); break;
                 case "--pio":
                     {
