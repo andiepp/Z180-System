@@ -143,15 +143,26 @@ Differences from the SC126 that matter for programs and debugging:
 
 ## 2. Installing and starting
 
-**Toolchains.** Z180 Studio uses zmac and z88dk. They are in one folder, the toolchain folder, with the
-subfolders `zmac` (`zmac\zmac.exe`) and `z88dk` (`z88dk\bin\zcc.exe`). Enter this folder as `ToolchainRoot` in
-the settings file when it is somewhere else on your PC, while Z180 Studio is closed (it writes the file when it
-closes). In the file, backslashes are written twice, for example
-`"ToolchainRoot": "D:\\Tools\\Z180-Toolchain"`.
+**Toolchain.** Z180 Studio uses zmac and z88dk. They are in the repository (`Z180-Studio\toolchain`, only the
+parts Z180 Studio needs), so a fresh clone builds programs without further installation. The program looks for
+the toolchain in this order:
+
+1. the folder `ToolchainRoot` of the settings file, if it holds `zmac\zmac.exe` (and `z88dk`);
+2. a folder `toolchain` in the program's folder or in a folder above it (the repository);
+3. the folder the install script fills, `%LocalAppData%\Programs\Z180-Toolchain`.
+
+z88dk does not work in a folder with spaces. Z180 Studio uses the Windows short names then; on a drive without
+short names it says so, and the toolchain folder must be copied to a path without spaces. To use your own
+toolchain, enter its folder as `ToolchainRoot` while Z180 Studio is closed (it writes the file when it closes).
+In the file, backslashes are written twice, for example `"ToolchainRoot": "D:\\Tools\\Z180-Toolchain"`.
+
+**From GitHub on another PC.** Install the .NET 10 SDK, clone the repository, then either open
+`Z180-Studio\Z180Studio.slnx` in Visual Studio and start the project Z180.Studio, or install the program with the
+script below.
 
 **Installing.** `tools\Publish-Z180Studio.ps1` runs the tests, publishes one self-contained
 Z180Studio.exe (no .NET installation needed) with the ROMs of both systems, the runtime library and the examples, installs
-it to `%LocalAppData%\Programs\Z180 Studio` and puts the shortcut "Z180 Studio" on the desktop. Run it in
+it to `%LocalAppData%\Programs\Z180 Studio`, the toolchain to `%LocalAppData%\Programs\Z180-Toolchain`, and puts the shortcut "Z180 Studio" on the desktop. Run it in
 PowerShell from the `Z180-Studio` folder of the repository:
 
 ```
@@ -843,13 +854,13 @@ kept.
 
 | Name | Code | Description |
 |---|---|---|
-| `ToolchainRoot` | folder | the toolchain folder with zmac and z88dk (section 2) |
+| `ToolchainRoot` | folder | own toolchain folder with zmac and z88dk; empty: the bundled one (section 2) |
 | `System` | SC126 | the selected system: SC126 or aZ80 |
 | `BoardPort` | COM port or host | SC126 port box: COM port of the USB adapter, or the WiFi bridge |
 | `Az80Port` | COM port | aZ80 port box: COM port of its USB adapter |
 | `WifiHost` | z180.local | the WiFi bridge, offered in the port list |
 | `ResetPort` | COM port | USB adapter used for reset and CONSOLE 2 over WiFi (bridge on serial B; set it when the adapter has another number) |
-| `ManualFolder` | folder | where F1 writes and opens the manual |
+| `ManualFolder` | folder | where F1 writes and opens the manual; empty: next to the settings file |
 
 ### 9.11 zmac directives
 
@@ -946,7 +957,7 @@ RGB565).
 
 | Problem | What to do |
 |---|---|
-| zmac or z88dk not found | the toolchains must be in the folder ToolchainRoot of the settings (section 2) |
+| zmac or z88dk not found | the toolchain folder of the repository or of the installation is missing (section 2) |
 | the COM port cannot be opened | the adapter is unplugged, has another number on this PC (7.1), or another program (terminal) uses it |
 | SC126: no answer over USB | the right COM port? Jumper P3 removed? Power on? Shift+F5 resets |
 | over WiFi: "cannot reset the board" | no USB cable (7.3): at the SCM prompt F5 starts without a reset; a running program needs the USB cable or the reset button |

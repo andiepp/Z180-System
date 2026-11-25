@@ -1,12 +1,38 @@
 namespace Z180.Core.Build;
 
-/// <summary>Where the toolchains live (D8: copied to I:\Z180-Toolchain).</summary>
+/// <summary>Where the toolchains live: one folder with zmac and z88dk, see <see cref="FindRoot"/>.</summary>
 public sealed record ToolchainSettings
 {
-    public const string DefaultRoot = @"I:\Z180-Toolchain";
+    /// <param name="configuredRoot">ToolchainRoot of the settings file; used when it holds zmac.</param>
+    public ToolchainSettings(string? configuredRoot = null)
+    {
+        string root = FindRoot(configuredRoot);
+        ZmacExe = Path.Combine(root, "zmac", "zmac.exe");
+        Z88dkRoot = Path.Combine(root, "z88dk");
+    }
 
-    public string ZmacExe { get; init; } = Path.Combine(DefaultRoot, "zmac", "zmac.exe");
-    public string Z88dkRoot { get; init; } = Path.Combine(DefaultRoot, "z88dk");
+    public string ZmacExe { get; init; }
+    public string Z88dkRoot { get; init; }
+
+    /// <summary>Where Publish-Z180Studio.ps1 puts the toolchain (no space in the name: z88dk needs that).</summary>
+    public static string InstalledRoot =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "Z180-Toolchain");
+
+    /// <summary>
+    /// The configured folder if zmac is in it, else the toolchain folder of the repository (searched from the
+    /// program's folder upwards), else the installed one.
+    /// </summary>
+    public static string FindRoot(string? configuredRoot, string? startDirectory = null)
+    {
+        static bool Has(string dir) => File.Exists(Path.Combine(dir, "zmac", "zmac.exe"));
+        if (!string.IsNullOrWhiteSpace(configuredRoot) && Has(configuredRoot)) return configuredRoot;
+        for (var dir = new DirectoryInfo(startDirectory ?? AppContext.BaseDirectory); dir != null; dir = dir.Parent)
+        {
+            string candidate = Path.Combine(dir.FullName, "toolchain");
+            if (Has(candidate)) return candidate;
+        }
+        return InstalledRoot;
+    }
 
     /// <summary>Folder with scm.h and scm_runtime.asm (the C runtime for SCM).</summary>
     public string RuntimeDir { get; init; } = FindRuntimeDir();

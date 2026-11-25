@@ -31,7 +31,7 @@ public sealed partial class Builder(ToolchainSettings settings)
         foreach (string f in new[] { bds, hex }) if (File.Exists(f)) File.Delete(f);
 
         if (!File.Exists(Settings.ZmacExe))
-            return Fail(SourceLanguage.Assembler, $"zmac not found: {Settings.ZmacExe}", sw);
+            return Fail(SourceLanguage.Assembler, $"zmac not found: {Settings.ZmacExe} - {ToolchainHint}", sw);
 
         var run = await RunAsync(Settings.ZmacExe,
             $"{(project.System == Machine.SystemKind.Az80 ? "-z" : "--z180")} --oo bds,hex,lst -I \"{Settings.RuntimeDir}\" --od \"{outDir}\" \"{main}\"", dir, null, cancel);
@@ -150,9 +150,13 @@ public sealed partial class Builder(ToolchainSettings settings)
         var sw = Stopwatch.StartNew();
         string outDir = Path.GetFullPath(project.OutputDirectory);
         Directory.CreateDirectory(outDir);
-        string zcc = Path.Combine(Settings.Z88dkRoot, "bin", "zcc.exe");
+        // zcc starts its tools from its own folder, unquoted
+        string z88dk = WithoutSpaces(Settings.Z88dkRoot);
+        string zcc = Path.Combine(z88dk, "bin", "zcc.exe");
         if (!File.Exists(zcc))
-            return Fail(SourceLanguage.C, $"z88dk not found: {zcc}", sw);
+            return Fail(SourceLanguage.C, $"z88dk not found: {Path.Combine(Settings.Z88dkRoot, "bin", "zcc.exe")} - {ToolchainHint}", sw);
+        if (z88dk.Contains(' '))
+            return Fail(SourceLanguage.C, $"z88dk cannot work in a folder with spaces ({z88dk}), and this drive has no short names: copy the toolchain folder to a path without spaces and set it as ToolchainRoot in the settings file", sw);
         string runtimeAsm = Path.Combine(Settings.RuntimeDir, "scm_runtime.asm");
         if (!File.Exists(runtimeAsm))
             return Fail(SourceLanguage.C, $"SCM runtime not found: {runtimeAsm}", sw);
@@ -196,8 +200,8 @@ public sealed partial class Builder(ToolchainSettings settings)
 
         var env = new Dictionary<string, string>
         {
-            ["ZCCCFG"] = Path.Combine(Settings.Z88dkRoot, "lib", "config"),
-            ["PATH"] = Path.Combine(Settings.Z88dkRoot, "bin") + ";" + Environment.GetEnvironmentVariable("PATH"),
+            ["ZCCCFG"] = Path.Combine(z88dk, "lib", "config"),
+            ["PATH"] = Path.Combine(z88dk, "bin") + ";" + Environment.GetEnvironmentVariable("PATH"),
         };
         var run = await RunAsync(zcc, args.ToString(), outDir, env, cancel);
 
@@ -447,14 +451,23 @@ public sealed partial class Builder(ToolchainSettings settings)
     {
         string full = Path.GetFullPath(path);
         string rel = Path.GetRelativePath(workDir, full);
-        if (rel.Contains(' ') && OperatingSystem.IsWindows())
+        return Slash(rel.Contains(' ') ? WithoutSpaces(full, rel) : rel);
+    }
+
+    /// <summary>The Windows 8.3 short name of a path with spaces (or the path itself if there is none).</summary>
+    private static string WithoutSpaces(string full, string? otherwise = null)
+    {
+        if (full.Contains(' ') && OperatingSystem.IsWindows())
         {
             var buffer = new StringBuilder(1024);
             if (GetShortPathName(full, buffer, buffer.Capacity) > 0 && !buffer.ToString().Contains(' '))
-                rel = buffer.ToString();
+                return buffer.ToString();
         }
-        return Slash(rel);
+        return otherwise ?? full;
     }
+
+    private const string ToolchainHint =
+        "the toolchain folder (zmac, z88dk) is in the repository (Z180-Studio\\toolchain) or set as ToolchainRoot in the settings file (manual, section 2)";
 
     [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode, EntryPoint = "GetShortPathNameW")]
     private static extern int GetShortPathName(string longPath, StringBuilder shortPath, int bufferLength);

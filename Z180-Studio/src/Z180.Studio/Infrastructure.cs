@@ -49,7 +49,8 @@ public sealed class AppSettings
     public double WindowWidth { get; set; } = 1600;
     public double WindowHeight { get; set; } = 950;
     public bool WindowMaximized { get; set; }
-    public string ToolchainRoot { get; set; } = Core.Build.ToolchainSettings.DefaultRoot;
+    /// <summary>Folder with zmac and z88dk; empty or without zmac: the bundled or installed toolchain.</summary>
+    public string ToolchainRoot { get; set; } = "";
     public bool UseBoard { get; set; }
 
     /// <summary>The selected system: "SC126" or "aZ80".</summary>
@@ -68,7 +69,7 @@ public sealed class AppSettings
     public string ResetPort { get; set; } = "COM30";
 
     /// <summary>Where F1 writes and opens the manual (falls back to %AppData%\Z180 Studio if unusable).</summary>
-    public string ManualFolder { get; set; } = @"H:\Z180-System\docs";
+    public string ManualFolder { get; set; } = "";
 
     /// <summary>Breakpoint lines per file.</summary>
     public Dictionary<string, List<int>> Breakpoints { get; set; } = new(StringComparer.OrdinalIgnoreCase);

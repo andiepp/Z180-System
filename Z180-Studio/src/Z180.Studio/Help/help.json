@@ -5156,7 +5156,7 @@
  {
   "name": "ToolchainRoot",
   "code": "folder",
-  "text": "the toolchain folder with zmac and z88dk (section 2)",
+  "text": "own toolchain folder with zmac and z88dk; empty: the bundled one (section 2)",
   "section": "9.10 Settings",
   "area": "Settings",
   "related": [
@@ -5252,7 +5252,7 @@
  {
   "name": "ManualFolder",
   "code": "folder",
-  "text": "where F1 writes and opens the manual",
+  "text": "where F1 writes and opens the manual; empty: next to the settings file",
   "section": "9.10 Settings",
   "area": "Settings",
   "related": [

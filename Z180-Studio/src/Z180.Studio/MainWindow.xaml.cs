@@ -113,6 +113,7 @@ public partial class MainWindow : Window
             {
                 case "--bp": _vm.ActiveDocument?.ToggleBreakpoint(int.Parse(Next(), CultureInfo.InvariantCulture)); break;
                 case "--build": await _vm.BuildAsync(); break;
+                case "--toolchain": _vm.ToolchainRootOverride = Next(); break;   // folder with zmac and z88dk
                 case "--system":   // sc126 | az80
                     {
                         string name = Next();
@@ -246,7 +247,7 @@ public partial class MainWindow : Window
         editor.Focus();
     }
 
-    /// <summary>Writes the embedded manual to the manual folder (H:\Z180-System\docs by default) and opens it.</summary>
+    /// <summary>Writes the embedded manual to the manual folder (next to the settings if none is set) and opens it.</summary>
     public void OpenManual()
     {
         try
@@ -256,7 +257,7 @@ public partial class MainWindow : Window
             var content = new byte[manual.Length];
             manual.ReadExactly(content);
             var folder = _settings.ManualFolder;
-            try { Directory.CreateDirectory(folder); }
+            try { Directory.CreateDirectory(folder); }   // empty or on a missing drive: next to the settings
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
             {
                 folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Z180 Studio");

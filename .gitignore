@@ -17,3 +17,6 @@ Z180-Studio/firmware/**/secrets.h
 
 # flash backups (may contain WiFi credentials)
 Z180-Studio/firmware/backup/
+
+# the bundled toolchain has a bin folder
+!/Z180-Studio/toolchain/z88dk/bin/

@@ -11,7 +11,7 @@
     3. Copies it to %LocalAppData%\Programs\Z180 Studio - the shortcut starts that copy, so a later
        build in the repository does not disturb a running application - and creates the desktop
        shortcut "Z180 Studio" (skip with -NoShortcut).
-    Settings stay in %AppData%\Z180 Studio. The toolchains are used from the toolchain folder.
+    Settings stay in %AppData%\Z180 Studio. The toolchain (zmac, z88dk) is installed to %LocalAppData%\Programs\Z180-Toolchain.
 
 .EXAMPLE
     & .\tools\Publish-Z180Studio.ps1
@@ -54,6 +54,10 @@ if (Get-Process Z180Studio -ErrorAction SilentlyContinue | Where-Object { $_.Pat
 New-Item -ItemType Directory -Force $install | Out-Null
 Copy-Item (Join-Path $dist '*') $install -Recurse -Force
 Write-Host "installed to $install"
+$tools = Join-Path $env:LOCALAPPDATA 'Programs\Z180-Toolchain'   # no space in the name: z88dk needs that
+New-Item -ItemType Directory -Force $tools | Out-Null
+Copy-Item (Join-Path $root 'toolchain\*') $tools -Recurse -Force
+Write-Host "toolchain in $tools"
 
 if (-not $NoShortcut) {
     $desktop = [Environment]::GetFolderPath('Desktop')

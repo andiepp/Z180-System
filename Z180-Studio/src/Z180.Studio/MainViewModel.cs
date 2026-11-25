@@ -128,6 +128,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _settings.Save();
     }
 
+    /// <summary>Script option --toolchain (not saved).</summary>
+    public string? ToolchainRootOverride { get; set; }
+
     public bool ConfirmClose()
     {
         var dirty = Documents.Where(d => d.IsDirty).ToList();
@@ -296,11 +299,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         Messages.Clear();
         try
         {
-            var settings = new ToolchainSettings
-            {
-                ZmacExe = Path.Combine(_settings.ToolchainRoot, "zmac", "zmac.exe"),
-                Z88dkRoot = Path.Combine(_settings.ToolchainRoot, "z88dk"),
-            };
+            var settings = new ToolchainSettings(ToolchainRootOverride ?? _settings.ToolchainRoot);
             var result = await new Builder(settings).BuildAsync(new BuildProject(main) { System = _system.Kind });
             _lastBuild = result.Success ? result : _lastBuild;
             _lastBuildMain = main;

@@ -33,8 +33,8 @@ dotnet test tests/Z180.Core.Tests --filter "Category=Board"          # real SC12
 
 ## Build pipeline (Z180.Core.Build)
 
-Toolchains (zmac 18oct2022, z88dk 2.3) in one folder: `ToolchainSettings` for the tests, `ToolchainRoot` in the
-settings file for the app.
+The toolchain (zmac 18oct2022, the needed part of z88dk 2.3) is in `toolchain` and found automatically; another one
+can be set as `ToolchainRoot` in the settings file. `tools/make_toolchain.py` makes the folder from the full packages.
 
 - **Assembler** (`.z`, `.asm`, ...): `zmac --z180`; the line map comes from zmac's `.bds` debug file
   (follows `include`), errors from `file(line) : message`.

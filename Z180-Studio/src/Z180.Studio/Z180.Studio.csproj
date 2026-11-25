@@ -8,7 +8,7 @@
     <UseWPF>true</UseWPF>
     <AssemblyName>Z180Studio</AssemblyName>
     <RootNamespace>Z180.Studio</RootNamespace>
-    <Version>1.2.4</Version>
+    <Version>1.2.5</Version>
     <Product>Z180 Studio</Product>
     <Authors>Dr. Andreas Eppinger</Authors>
     <ApplicationIcon>Z180Studio.ico</ApplicationIcon>
