@@ -1,5 +1,9 @@
-/* Z180 Studio example (SC126 and aZ80): a small chess program on the 320 x 240 display.
-   Moves are clicked on the Display card or typed in the console (e2e4). Started from SCM with  g 8000
+/* Z180 Studio example (SC126 and aZ80): Chess, a game with mouse or keys on the 320 x 240 display.
+   You play White against the computer, level 1 (fast) to 7 (strong); while it thinks, the LEDs count
+   the positions searched. Started from SCM with  g 8000
+
+   Click a piece, then one of its marked squares, or type the move in the console (e2e4). Buttons: New,
+   Undo, Flip, Go, L - and L +; help in the console lists all commands.
 
    Memory: program and variables from 8000h, the aligned tables E900h-F1FFh, stack below SCM's area.
    Part 1 is the engine (also compiled with a PC compiler for its tests: CHESS_NATIVE), part 2 the

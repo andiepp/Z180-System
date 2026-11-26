@@ -6942,6 +6942,7 @@
    "Ctrl+S",
    "Ctrl+O",
    "Ctrl+N",
+   "Ctrl+G",
    "Ctrl+W"
   ],
   "examples": []
@@ -6967,6 +6968,7 @@
    "Ctrl+S",
    "Ctrl+O",
    "Ctrl+N",
+   "Ctrl+G",
    "Ctrl+W"
   ],
   "examples": []
@@ -6992,6 +6994,7 @@
    "Ctrl+S",
    "Ctrl+O",
    "Ctrl+N",
+   "Ctrl+G",
    "Ctrl+W"
   ],
   "examples": []
@@ -7017,6 +7020,7 @@
    "Ctrl+S",
    "Ctrl+O",
    "Ctrl+N",
+   "Ctrl+G",
    "Ctrl+W"
   ],
   "examples": []
@@ -7042,6 +7046,7 @@
    "Ctrl+S",
    "Ctrl+O",
    "Ctrl+N",
+   "Ctrl+G",
    "Ctrl+W"
   ],
   "examples": []
@@ -7067,6 +7072,7 @@
    "Ctrl+S",
    "Ctrl+O",
    "Ctrl+N",
+   "Ctrl+G",
    "Ctrl+W"
   ],
   "examples": []
@@ -7092,6 +7098,7 @@
    "Ctrl+S",
    "Ctrl+O",
    "Ctrl+N",
+   "Ctrl+G",
    "Ctrl+W"
   ],
   "examples": []
@@ -7117,6 +7124,7 @@
    "Ctrl+S",
    "Ctrl+O",
    "Ctrl+N",
+   "Ctrl+G",
    "Ctrl+W"
   ],
   "examples": []
@@ -7142,6 +7150,7 @@
    "Ctrl+S",
    "Ctrl+O",
    "Ctrl+N",
+   "Ctrl+G",
    "Ctrl+W"
   ],
   "examples": []
@@ -7167,6 +7176,7 @@
    "Ctrl+S",
    "Ctrl+O",
    "Ctrl+N",
+   "Ctrl+G",
    "Ctrl+W"
   ],
   "examples": []
@@ -7192,6 +7202,7 @@
    "Ctrl+S",
    "Ctrl+O",
    "Ctrl+N",
+   "Ctrl+G",
    "Ctrl+W"
   ],
   "examples": []
@@ -7217,6 +7228,7 @@
    "Ctrl+S",
    "Ctrl+O",
    "Ctrl+N",
+   "Ctrl+G",
    "Ctrl+W"
   ],
   "examples": []
@@ -7242,6 +7254,7 @@
    "Shift+F11",
    "Ctrl+O",
    "Ctrl+N",
+   "Ctrl+G",
    "Ctrl+W"
   ],
   "examples": []
@@ -7267,6 +7280,7 @@
    "Shift+F11",
    "Ctrl+S",
    "Ctrl+N",
+   "Ctrl+G",
    "Ctrl+W"
   ],
   "examples": []
@@ -7292,6 +7306,33 @@
    "Shift+F11",
    "Ctrl+S",
    "Ctrl+O",
+   "Ctrl+G",
+   "Ctrl+W"
+  ],
+  "examples": []
+ },
+ {
+  "name": "Ctrl+G",
+  "code": "games",
+  "text": "the list of games (4.4)",
+  "section": "9.15 Keys",
+  "area": "Keys",
+  "related": [
+   "F1",
+   "F2",
+   "F5",
+   "Ctrl+F5",
+   "Shift+F5",
+   "F6",
+   "F7",
+   "F9",
+   "F10",
+   "Ctrl+F10",
+   "F11",
+   "Shift+F11",
+   "Ctrl+S",
+   "Ctrl+O",
+   "Ctrl+N",
    "Ctrl+W"
   ],
   "examples": []
@@ -7317,7 +7358,8 @@
    "Shift+F11",
    "Ctrl+S",
    "Ctrl+O",
-   "Ctrl+N"
+   "Ctrl+N",
+   "Ctrl+G"
   ],
   "examples": []
  }

@@ -25,7 +25,7 @@ so; otherwise everything applies to both:
 | Reset by the IDE | DTR of the USB adapter, or WiFi bridge | SCM's RESET command, or the button |
 | SCM delay of 500 | 500 ms | 998 ms |
 
-This manual describes Z180 Studio 1.7 and the WiFi bridge firmware 1.2. Chapters 1 to 8 explain the
+This manual describes Z180 Studio 1.8 and the WiFi bridge firmware 1.2. Chapters 1 to 8 explain the
 system and the program; chapter 9 is the reference: every instruction, monitor command, API function,
 register, port and library function. The help window of the program (F2) shows the same reference,
 entry by entry. Appendix A explains how the program works inside.
@@ -50,7 +50,7 @@ bridge. The simulator was checked against the board: register read-back after po
 150-instruction trace through the C library are identical. Version 1.1 added the aZ80, with the ROM read
 from the board, Z80 clock states and SCM debugging over USB; version 1.2 the reset over WiFi for the SC126; version 1.3 clicks on the display
 and the chess program; versions 1.4 to 1.7 games with one and two
-buttons.
+buttons; version 1.8 the list of games with pictures (File > Games).
 
 ![The SC126 Z180 system: SC126 motherboard, PIO and CTC cards (left), ESP32-C3 WiFi bridge (green), USB adapter (red), SD card module (blue)](images/sc126-system.jpg)
 
@@ -317,6 +317,20 @@ File > Examples opens the examples (installed with the program):
 The menu lists the examples of the selected system; hello.c, chess.c, the games and the two graphics examples
 (first line "(SC126 and aZ80)") are listed for both.
 
+**File > Games (Ctrl+G)** shows the games as cards: a picture, the title, the controls (one button, two buttons,
+mouse or keys), what the game is about and its keys. **Play**, a double-click on a card or Enter opens the game and
+starts it on the selected target, the simulator or the board, without breakpoints; the build comes first if needed.
+Esc closes the list.
+
+![File > Games: a picture and a short description per game](images/games-window.png)
+
+A game in this list is an example folder with a picture of the same name beside the source, for example
+`lander/lander.c` and `lander/lander.png` (320 x 240). Title, controls and description come from the comment at
+the top of the source: the first sentence names the game (`Lander, a game with two buttons on the 320 x 240
+display.`), the rest of the first paragraph describes it, and the second paragraph gives the keys. A new game of
+your own appears in the list once its folder under the installed examples holds such a picture; the Save button of
+the Display card writes one.
+
 ### 4.5 The chess program
 
 ![The chess program: the knight was clicked, its squares are marked](images/chess.png)
@@ -367,8 +381,9 @@ and read back (33 s) at 57600 baud.
 
 ![The eleven games: Lander, Cave Glider, Tower, Orbit Hopper, Bit Catcher, Light Trail, Safe Cracker, Ice Rider, Signal Box, Lane Change, Spiral](images/games.png)
 
-File > Examples > c\lander, c\glider, c\tower, c\orbit, c\bits, c\trail, c\safe, c\ice, c\signal, c\lanes or c\spiral, then F5. All
-run at about 25 pictures per second on both systems.
+File > Games (Ctrl+G, 4.4) lists them with a picture and starts the one chosen; File > Examples > c\lander, c\glider,
+c\tower, c\orbit, c\bits, c\trail, c\safe, c\ice, c\signal, c\lanes or c\spiral, then F5, does the same. All run at
+about 25 pictures per second on both systems.
 
 | Button | Mouse on the display | Keys | aZ80 joystick and buttons |
 |---|---|---|---|
@@ -1174,6 +1189,7 @@ in ms the program itself needs for a picture.
 | `Ctrl+S` | save | save; Ctrl+Shift+S saves all |
 | `Ctrl+O` | open | open a file |
 | `Ctrl+N` | new | new C program |
+| `Ctrl+G` | games | the list of games (4.4) |
 | `Ctrl+W` | close | close the tab |
 
 ## 10. Troubleshooting

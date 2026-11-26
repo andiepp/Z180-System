@@ -64,7 +64,8 @@ can be set as `ToolchainRoot` in the settings file. `tools/make_toolchain.py` ma
   elsewhere or with "Instruction steps".
 - Script mode for checks without mouse/keyboard (window opens without focus, settings untouched):
   `Z180Studio.exe file.c --bp 13 --build --start --wait 2500 --over 1 --shot a.png --exit`
-  (also `--entry`, `--continue`, `--step N`, `--type TEXT`, `--pio A|B HEX`, `--tab N`).
+  (also `--entry`, `--continue`, `--step N`, `--type TEXT`, `--pio A|B HEX`, `--tab N`, `--games`,
+  `--gamesshot FILE.png`, `--play TITLE`).
 - Debugging goes through `IDebugTarget` (Core/Debugging); `SimulatorSession` runs the board on its own
   thread in real time or as fast as possible. The board target follows in S5.
 
@@ -142,6 +143,10 @@ Programs draw on a 320 x 240 RGB565 screen by sending frames on a serial device:
   PRT1 of the Z180 as the clock, on the aZ80 the time is calculated from the bytes sent). `GameTests`: bots play them in the
   simulators by reading their variables; on the real boards (`Az80BoardTests`, `WifiBoardTests`) a bot plays the glider by
   looking at the picture.
+- File > Games (1.8, `GamesWindow`): every example folder with `<name>.png` beside `<name>.c` is a game; `Z180.Core.Games`
+  reads title, controls, description and keys from the comment at the top of the source (`GamesListTests`). The pictures
+  come from the test screenshots: run `GameTests` and `ChessTests`, then `python tools/make_game_pictures.py`.
+  Play opens the game and starts it without breakpoints (a fresh start, also when the target is stopped).
 
 ## WiFi (TcpLink, firmware/Z180WiFiBridge)
 

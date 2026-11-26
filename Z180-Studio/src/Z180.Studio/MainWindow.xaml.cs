@@ -85,6 +85,7 @@ public partial class MainWindow : Window
     {
         if (e.Key == Key.F1) { OpenManual(); e.Handled = true; return; }
         if (e.Key == Key.F2) { OpenHelp(); e.Handled = true; return; }
+        if (e.Key == Key.G && Keyboard.Modifiers == ModifierKeys.Control) { OpenGames(); e.Handled = true; return; }
         if (Terminal.IsKeyboardFocusWithin && GameKey(e, true)) { e.Handled = true; return; }
         // F10 arrives as a system key in WPF
         Key key = e.Key == Key.System ? e.SystemKey : e.Key;
@@ -103,7 +104,7 @@ public partial class MainWindow : Window
     /// --bp N (breakpoint at line N of the active file), --build, --start, --entry, --continue,
     /// --step N, --over N, --wait MS, --type TEXT (console), --pio A|B HEX, --shot FILE.png, --exit,
     /// --system sc126|az80, --buttons HEX (aZ80 DIO buttons), --click X Y (display),
-    /// --pad N (button mode: 1 = A, 2 = B, 3 = both, 0 = none), --width N (window).
+    /// --pad N (button mode: 1 = A, 2 = B, 3 = both, 0 = none), --width N (window), --games, --gamesshot FILE, --play TITLE.
     /// </summary>
     private async Task RunScriptAsync(string[] args)
     {
@@ -152,6 +153,12 @@ public partial class MainWindow : Window
                     break;
                 case "--click": _vm.DisplayClick(int.Parse(Next(), CultureInfo.InvariantCulture), int.Parse(Next(), CultureInfo.InvariantCulture)); break;
                 case "--width": WindowState = WindowState.Normal; Width = int.Parse(Next(), CultureInfo.InvariantCulture); break;
+                case "--games": OpenGames(); break;
+                case "--play": OpenGames(); _gamesWindow?.PlayTitle(Next()); break;   // a game by its title
+                case "--gamesshot":
+                    await Task.Delay(600);
+                    if (_gamesWindow != null) SaveScreenshot(_gamesWindow, Next());
+                    break;
                 case "--pad": _vm.ScriptButtons = int.Parse(Next(), CultureInfo.InvariantCulture); break;
                 case "--pio":
                     {
@@ -218,6 +225,32 @@ public partial class MainWindow : Window
     private HelpWindow? _helpWindow;
 
     private void Help_Click(object sender, RoutedEventArgs e) => OpenHelp();
+
+    private void Games_Click(object sender, RoutedEventArgs e) => OpenGames();
+
+    private GamesWindow? _gamesWindow;
+
+    /// <summary>File > Games: the games among the examples; Play opens one and starts it.</summary>
+    public void OpenGames()
+    {
+        if (_gamesWindow is { IsLoaded: true }) { _gamesWindow.Activate(); return; }
+        var games = Z180.Core.Games.Find(Path.Combine(AppContext.BaseDirectory, "examples"));
+        string target = _vm.UseBoard ? $"{_vm.SelectedSystem.ShortName} board on {_vm.BoardPort}" : $"{_vm.SelectedSystem.ShortName} simulator";
+        _gamesWindow = new GamesWindow(this, games, target, PlayGame) { ShowActivated = !_scripted };
+        _gamesWindow.Closed += (_, _) => _gamesWindow = null;
+        _gamesWindow.Show();
+    }
+
+    private async void PlayGame(Z180.Core.GameInfo game)
+    {
+        _vm.Open(game.SourceFile);
+        // just after the start of Z180 Studio or a connect the target may still be busy: wait up to 15 s
+        for (int i = 0; i < 150 && !_vm.StartWithoutDebuggingCommand.CanExecute(null); i++) await Task.Delay(100);
+        // always a fresh start (Run would only continue a stopped target), without breakpoints: it is played, not debugged
+        if (_vm.StartWithoutDebuggingCommand.CanExecute(null)) _vm.StartWithoutDebuggingCommand.Execute(null);
+        else _vm.Status = $"{game.Title} is open; the target is busy - start it with Run (F5)";
+    }
+
     private void Manual_Click(object sender, RoutedEventArgs e) => OpenManual();
 
     /// <summary>The word at the cursor in the editor (a mnemonic, function, register, ...).</summary>
