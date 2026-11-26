@@ -9,7 +9,10 @@ namespace Z180.Core.Tests;
 public class BuildTests(ITestOutputHelper output)
 {
     private static readonly string StudioDir = FindStudioDir();
-    private static readonly string DemoDir = Path.Combine(StudioDir, "..", "History", "SC126_Z180_Motherboard", "DemoFiles");
+    // the folder of earlier work: "History", or "Z180-System" since 2026-11-26
+    private static readonly string DemoDir = new[] { "History", "Z180-System" }
+        .Select(d => Path.Combine(StudioDir, "..", d, "SC126_Z180_Motherboard", "DemoFiles"))
+        .FirstOrDefault(Directory.Exists) ?? Path.Combine(StudioDir, "..", "History", "SC126_Z180_Motherboard", "DemoFiles");
     private readonly Builder _builder = new(new ToolchainSettings());
 
     private static string FindStudioDir()

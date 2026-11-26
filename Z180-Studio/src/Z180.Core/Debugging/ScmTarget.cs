@@ -77,6 +77,12 @@ public sealed partial class ScmTarget : IDebugTarget
     public event Action<byte[]>? ConsoleOutput;
     public event Action<TargetState, StopReason>? StateChanged;
 
+    /// <summary>
+    /// The step of a long operation and its share done (0..1, null = not known): resetting, downloading,
+    /// verifying, starting. Raised on background threads.
+    /// </summary>
+    public event Action<string, double?>? Progress;
+
     /// <summary>Protocol messages for the IDE's output pane.</summary>
     public event Action<string>? Log;
 
@@ -205,12 +211,22 @@ public sealed partial class ScmTarget : IDebugTarget
     /// Sends <paramref name="command"/> and collects the reply until <paramref name="done"/> is true.
     /// The reply is not shown in the console.
     /// </summary>
-    private string Exchange(string command, Func<string, bool> done, TimeSpan timeout)
+    private string Exchange(string command, Func<string, bool> done, TimeSpan timeout, Action<double>? sent = null)
     {
         lock (_rxLock) _capture = new StringBuilder();
         try
         {
-            _link.Write(Encoding.Latin1.GetBytes(command));
+            byte[] bytes = Encoding.Latin1.GetBytes(command);
+            if (sent == null) _link.Write(bytes);
+            else
+            {
+                // in pieces, to tell how far it is (a piece takes about 90 ms at 57600 baud)
+                for (int i = 0; i < bytes.Length; i += 512)
+                {
+                    _link.Write(bytes.AsSpan(i, Math.Min(512, bytes.Length - i)));
+                    sent(Math.Min(1.0, (i + 512.0) / bytes.Length));
+                }
+            }
             var end = DateTime.UtcNow + timeout;
             lock (_rxLock)
             {
@@ -300,6 +316,7 @@ public sealed partial class ScmTarget : IDebugTarget
         }
         _stopWaiter?.TrySetCanceled();
         _stopWaiter = null;
+        Progress?.Invoke($"Resetting the {BoardName}", null);
         string reply;
         lock (_rxLock) _capture = new StringBuilder();
         try
@@ -398,7 +415,7 @@ public sealed partial class ScmTarget : IDebugTarget
         string hex = IntelHex.Write(segments, HexRecordSize).Replace("\r\n", "\r").TrimEnd('\r');
         int bytesTotal = segments.Sum(s => s.Data.Length);
         string reply = Exchange(hex, s => s.Contains("Ready", StringComparison.Ordinal) && EndsWithPrompt(s.TrimEnd()) || s.Contains("rror", StringComparison.Ordinal),
-            TimeSpan.FromSeconds(2 + hex.Length * 10.0 / Baud * 2));
+            TimeSpan.FromSeconds(2 + hex.Length * 10.0 / Baud * 2), share => Progress?.Invoke("Downloading", share));
         if (!reply.Contains("Ready", StringComparison.Ordinal))
             throw new InvalidOperationException($"SCM rejected the download: {Short(reply)}");
         _ = bytesTotal;
@@ -409,6 +426,7 @@ public sealed partial class ScmTarget : IDebugTarget
         // M shows 8 rows of 16 bytes and waits: Enter shows the next 8 rows, Esc ends
         var result = new byte[count];
         int got = 0;
+        bool report = count > 512;
         ushort row = (ushort)(address & 0xFFF0);
         string send = $"M {row:X4}\r";
         static bool EightRows(string s) => MemoryLineRegex().Matches(s).Count >= 8 && s.EndsWith("\r\n", StringComparison.Ordinal);
@@ -430,6 +448,7 @@ public sealed partial class ScmTarget : IDebugTarget
                 row = (ushort)(a + 16);
             }
             got = (ushort)(row - address);
+            if (report) Progress?.Invoke("Verifying", Math.Min(1.0, (double)got / count));
             if (row == 0) break;   // wrapped at FFFFh
         }
         Exchange("\x1B", EndsWithPrompt, TimeSpan.FromSeconds(2));
@@ -465,8 +484,10 @@ public sealed partial class ScmTarget : IDebugTarget
     public async Task StartAsync(BuildResult build, bool stopAtEntry)
     {
         await Op(() => ResetCore(forStart: true));
+        Progress?.Invoke("Downloading", 0);
         await LoadAsync(build);
         Map = build.Map;
+        Progress?.Invoke("Starting", null);
         var temp = stopAtEntry ? new HashSet<ushort> { build.EntryPoint } : null;
         await RunControlled($"G {build.EntryPoint:X4}", temp, _ => true, stopAtEntry ? StopReason.Entry : StopReason.Breakpoint, stepFirst: false);
     }

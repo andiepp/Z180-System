@@ -11,6 +11,7 @@ TestResults/
 
 # earlier work, toolchains, installers, old bridge firmware (with WiFi credentials): local only
 /History/
+/Z180-System/
 
 # WiFi credentials of the bridge firmware
 Z180-Studio/firmware/**/secrets.h

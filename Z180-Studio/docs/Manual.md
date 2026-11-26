@@ -25,7 +25,7 @@ so; otherwise everything applies to both:
 | Reset by the IDE | DTR of the USB adapter, or WiFi bridge | SCM's RESET command, or the button |
 | SCM delay of 500 | 500 ms | 998 ms |
 
-This manual describes Z180 Studio 1.6 and the WiFi bridge firmware 1.2. Chapters 1 to 8 explain the
+This manual describes Z180 Studio 1.7 and the WiFi bridge firmware 1.2. Chapters 1 to 8 explain the
 system and the program; chapter 9 is the reference: every instruction, monitor command, API function,
 register, port and library function. The help window of the program (F2) shows the same reference,
 entry by entry. Appendix A explains how the program works inside.
@@ -49,7 +49,7 @@ debugging on the board through SCM, a graphics protocol with libraries and a dis
 bridge. The simulator was checked against the board: register read-back after power-up and a
 150-instruction trace through the C library are identical. Version 1.1 added the aZ80, with the ROM read
 from the board, Z80 clock states and SCM debugging over USB; version 1.2 the reset over WiFi for the SC126; version 1.3 clicks on the display
-and the chess program; versions 1.4 to 1.6 games with one and two
+and the chess program; versions 1.4 to 1.7 games with one and two
 buttons.
 
 ![The SC126 Z180 system: SC126 motherboard, PIO and CTC cards (left), ESP32-C3 WiFi bridge (green), USB adapter (red), SD card module (blue)](images/sc126-system.jpg)
@@ -196,7 +196,7 @@ next F5 builds the program for that system.
 | Console | SCM's console (SC126: ASCI0, or ASCI1 with the WiFi bridge on serial B; aZ80: ACIA): type commands, paste HEX files |
 | Output, Problems | build output and messages; double-click a problem to go to its line |
 | Disassembly | the code around PC with symbols, bytes, instructions, source lines and breakpoints; data of the program (`.DB`, `.DW`, C strings and variables) as `DB` lines, strings in quotes; "From" shows any address or symbol (C strings are `file.str_N`, e.g. `hello.str_1`), the PC button returns to PC |
-| Status bar | messages, board time of the simulator, keys |
+| Status bar | progress of long steps (connect, build, reset, download and verify in %, start) with the seconds so far; messages, board time of the simulator, keys |
 
 ## 4. Writing programs
 
@@ -306,6 +306,11 @@ File > Examples opens the examples (installed with the program):
 | c/orbit/orbit.c | both: hop from planet to planet, one button (4.6) |
 | c/bits/bits.c | both: catch falling bits, two buttons (4.6) |
 | c/trail/trail.c | both: light trails, one or two players (4.6) |
+| c/safe/safe.c | both: open safes with a dial, one button (4.6) |
+| c/ice/ice.c | both: ride down a slope, one button (4.6) |
+| c/signal/signal.c | both: set points for trains, two buttons (4.6) |
+| c/lanes/lanes.c | both: change lanes on a road, two buttons (4.6) |
+| c/spiral/spiral.c | both: find the gap in closing walls, two buttons (4.6) |
 | aZ80/asm/counter/counter.z | aZ80: binary counter on the DIO LEDs; a pressed button is shown instead |
 | aZ80/c/leds/leds.c | aZ80: running light on the DIO LEDs, buttons stop it |
 
@@ -360,10 +365,10 @@ and read back (33 s) at 57600 baud.
 
 ### 4.6 Games with one and two buttons
 
-![Lander, Cave Glider and Tower (above), Orbit Hopper, Bit Catcher and Light Trail (below)](images/games.png)
+![The eleven games: Lander, Cave Glider, Tower, Orbit Hopper, Bit Catcher, Light Trail, Safe Cracker, Ice Rider, Signal Box, Lane Change, Spiral](images/games.png)
 
-File > Examples > c\lander, c\glider, c\tower, c\orbit, c\bits or c\trail, then F5. All run at 25 pictures per second on both
-systems.
+File > Examples > c\lander, c\glider, c\tower, c\orbit, c\bits, c\trail, c\safe, c\ice, c\signal, c\lanes or c\spiral, then F5. All
+run at about 25 pictures per second on both systems.
 
 | Button | Mouse on the display | Keys | aZ80 joystick and buttons |
 |---|---|---|---|
@@ -399,6 +404,24 @@ faster with every word; after four words both values have the same colour.
 **Light Trail.** Your light runs on and leaves a wall behind it; do not hit a wall. On the title screen, button A starts a game
 against the computer (A turns left, B turns right; three lives, every win makes the lights faster and the computer see farther),
 button B a game for two players with one button each: a press turns to the right, five wins end the game.
+
+**Safe Cracker.** The pointer of a dial turns; press when it is on the green mark. Three numbers open a safe; after each
+number the pointer turns the other way and faster, and with every safe the mark becomes narrower. A press beside the mark
+costs one of three tries.
+
+**Ice Rider.** The rider slides down the slope at an angle; a press changes the direction. Ride between the trees, through the
+red flags (5 points); every slope counts 10 and makes the rider faster and the free way narrower. Every slope has a free way.
+
+**Signal Box.** Trains come from the left. Button A switches the first points (up or on), button B the second ones (on or
+down); the white line shows the way. Each train must reach the station of its colour; a wrong station costs one of three
+lives. The trains become faster and closer.
+
+**Lane Change.** Your car drives on a road with three lanes; buttons A and B change the lane. Every car passed counts one
+point; the traffic becomes faster and denser.
+
+**Spiral.** Your marker circles the middle: button A turns it one way, button B the other. Walls with a gap close in; be at
+the gap when a wall arrives. The walls become faster and begin to turn; the time between them grows with their speed, so
+that the gap can always be reached.
 
 **Own games.** The games use `game.h` (9.14a): buttons, a steady picture rate, random numbers, title screen. A game is
 one C file:

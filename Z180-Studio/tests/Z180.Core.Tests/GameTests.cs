@@ -449,6 +449,165 @@ public class GameTests(ITestOutputHelper output)
         await Quit(g);
     }
 
+    /// <summary>Plays a game with a bot until done(), then lets it be lost by lose(), then quits. Returns the times of the pictures.</summary>
+    private async Task Bot(string name, SystemKind system, Func<Game, int> bot, Func<Game, bool> done, Func<Game, int, int> lose, Func<Game, bool> over,
+        Func<Game, string> report, double seconds = 240)
+    {
+        var g = await Start(name, system);
+        for (int i = 0; i < 4; i++) g.Picture(1);
+        for (int i = 0; i < 8; i++) g.Picture(0);
+        double t0 = g.Machine.Seconds, last = t0;
+        var times = new List<double>();
+        bool pictured = false;
+        while (!done(g) && !over(g) && g.Machine.Seconds - t0 < seconds)
+        {
+            Assert.True(g.Picture(bot(g), 8));
+            times.Add((g.Machine.Seconds - last) * 1000);
+            last = g.Machine.Seconds;
+            if (!pictured && g.Machine.Seconds - t0 > 12)
+            {
+                pictured = true;
+                output.WriteLine(GraphicsTests.SaveScreenshot(g.Display, $"{name}-{system}.ppm"));
+            }
+        }
+        var t = Times(times);
+        output.WriteLine($"{report(g)} in {g.Machine.Seconds - t0:F0} s; {t.Median:F1} ms per picture ({t.Low:F1}..{t.High:F1})");
+        Assert.True(done(g), report(g));
+        for (int i = 0; i < 6000 && !over(g); i++) g.Picture(lose(g, i), 8);
+        Assert.True(over(g), "not over: " + report(g));
+        for (int i = 0; i < 60; i++) g.Picture(0, 8);
+        output.WriteLine(GraphicsTests.SaveScreenshot(g.Display, $"{name}-{system}-end.ppm"));
+        await Quit(g);
+    }
+
+    [Theory]
+    [InlineData(SystemKind.Sc126)]
+    [InlineData(SystemKind.Az80)]
+    public async Task Safe_cracker_bot_opens_safes(SystemKind system)
+    {
+        int release = 0;
+        await Bot("safe", system, g =>
+        {
+            if (release > 0) { release--; return 0; }
+            int next = (ushort)(g.Word("angle") + g.Word("speed")) >> 8;
+            int d = Math.Abs((int)(sbyte)(byte)(next - g.Byte("target")));
+            if (d > (g.Byte("width") >> 1) - 1) return 0;
+            release = 3;
+            return 1;
+        }, g => g.Byte("safes") >= 4, (g, i) => i % 30 == 0 ? 1 : 0, g => g.Byte("tries") == 0,
+        g => $"{g.Byte("safes")} safes, {g.Byte("tries")} tries, score {g.Word("score")}");
+    }
+
+    [Theory]
+    [InlineData(SystemKind.Sc126)]
+    [InlineData(SystemKind.Az80)]
+    public async Task Ice_rider_bot_rides(SystemKind system)
+    {
+        int release = 0;
+        await Bot("ice", system, g =>
+        {
+            if (release > 0) { release--; return 0; }
+            int y = g.Word("y"), r = Math.Clamp((y - 14 + 24) / 20, 0, 11);
+            int way = g.Word("way", r), room = g.Byte("room");
+            double x = g.Word("x") / 16.0 + 4;
+            int dir = (sbyte)g.Byte("dir");
+            if (dir > 0 && x > way + room / 3 || dir < 0 && x < way - room / 3) { release = 2; return 1; }
+            return 0;
+        }, g => g.Byte("slopes") >= 6, (g, i) => 0, g => g.Byte("crashed") != 0,
+        g => $"{g.Byte("slopes")} slopes, score {g.Word("score")}");
+    }
+
+    [Theory]
+    [InlineData(SystemKind.Sc126)]
+    [InlineData(SystemKind.Az80)]
+    public async Task Signal_box_bot_routes_trains(SystemKind system)
+    {
+        int release = 0;
+        await Bot("signal", system, g =>
+        {
+            if (release > 0) { release--; return 0; }
+            // the trains next at the points
+            int first = -1, second = -1, bestA = int.MaxValue, bestB = int.MaxValue;
+            for (int i = 0; i < 4; i++)
+            {
+                int d = g.Word("train_d", i);
+                if (d < 0) continue;
+                int x = d / 16, way = g.Byte("train_way", i);
+                if (way == 0 && 90 - x < bestA) { bestA = 90 - x; first = i; }
+                if (way == 2 && 170 - x < bestB && x + 8 < 170) { bestB = 170 - x; second = i; }
+            }
+            int buttons = 0;
+            if (first >= 0 && g.Byte("points1") != (g.Byte("train_c", first) == 0 ? 0 : 1)) buttons |= 1;
+            if (second < 0 && first >= 0 && g.Byte("train_c", first) != 0) second = first;
+            if (second >= 0 && g.Byte("points2") != (g.Byte("train_c", second) == 2 ? 1 : 0)) buttons |= 2;
+            if (buttons == 3) buttons = 1;    /* both at once would be Space: one after the other */
+            if (buttons != 0) release = 2;
+            return buttons;
+        }, g => g.Word("score") >= 25, (g, i) => i % 20 == 0 ? 3 : 0, g => g.Byte("lives") == 0,
+        g => $"score {g.Word("score")}, {g.Byte("lives")} lives, speed {g.Byte("speed")}", 300);
+    }
+
+    [Theory]
+    [InlineData(SystemKind.Sc126)]
+    [InlineData(SystemKind.Az80)]
+    public async Task Lane_change_bot_drives(SystemKind system)
+    {
+        int release = 0;
+        await Bot("lanes", system, g =>
+        {
+            if (release > 0) { release--; return 0; }
+            int lane = g.Byte("lane");
+            if (g.Byte("px") != 100 + lane * 40 + 8) return 0;
+            // per lane: pictures until a car there touches your car (999: none), and whether one is beside it
+            int step = Math.Max(1, g.Byte("speed") / 16);
+            int[] meet = { 999, 999, 999 };
+            bool[] beside = new bool[3];
+            for (int i = 0; i < 5; i++)
+            {
+                int y = g.Word("car_y", i);
+                if (y < -1000) continue;
+                y /= 16;
+                int l = g.Byte("car_lane", i);
+                if (y >= 190 + 36) continue;                            /* already past */
+                if (y + 36 + 5 * step > 190) beside[l] = true;          /* there within the 4 pictures of a change */
+                meet[l] = Math.Min(meet[l], Math.Max(0, (190 + 2 - (y + 36)) / step));
+            }
+            if (meet[lane] > 40) return 0;
+            int target = lane;
+            for (int l = 0; l < 3; l++)
+            {
+                bool way = !beside[l] && (Math.Abs(l - lane) < 2 || !beside[1]);
+                if (way && meet[l] > meet[target]) target = l;
+            }
+            if (target == lane) return 0;
+            release = 2;
+            return target < lane ? 1 : 2;
+        }, g => g.Word("score") >= 20, (g, i) => 0, g => g.Byte("crashed") != 0,
+        g => $"score {g.Word("score")}, speed {g.Byte("speed")}");
+    }
+
+    [Theory]
+    [InlineData(SystemKind.Sc126)]
+    [InlineData(SystemKind.Az80)]
+    public async Task Spiral_bot_finds_the_gaps(SystemKind system)
+    {
+        int walls = system == SystemKind.Az80 ? 1 : 2;
+        await Bot("spiral", system, g =>
+        {
+            int near = -1, r = int.MaxValue;
+            for (int i = 0; i < walls; i++)
+            {
+                int w = g.Word("wall_r", i);
+                if (w > 0 && w / 16 >= 38 && w < r) { r = w; near = i; }
+            }
+            if (near < 0) return 0;
+            int middle = (byte)(g.Byte("wall_turn", near) + g.Byte("wall_gap", near) * 256 / 6 + 256 / 12);
+            int diff = (sbyte)(byte)(middle - g.Byte("you"));
+            return Math.Abs(diff) <= 6 ? 0 : diff < 0 ? 1 : 2;
+        }, g => g.Word("score") >= 24, (g, i) => 0, g => g.Byte("crashed") != 0,
+        g => $"score {g.Word("score")}, speed {g.Byte("shrink")}, spin {g.Byte("spin")}");
+    }
+
     /// <summary>
     /// For the real boards: plays the glider by looking at the picture (colours of the glider and the rocks),
     /// as memory cannot be read while a program runs. Returns the seconds it flew.

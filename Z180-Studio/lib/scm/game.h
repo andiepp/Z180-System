@@ -191,6 +191,29 @@ static void game_centre(int16_t y, const char *text, uint16_t fg, uint16_t bg, u
     gfx_text(160 - n * size * 3, y, text, fg, bg, size);
 }
 
+#ifdef GAME_SINE
+/* Sine of a in 256ths of a circle, times 127 (#define GAME_SINE before the include). */
+static const uint8_t game_quarter[65] = {
+    0, 3, 6, 9, 12, 16, 19, 22, 25, 28, 31, 34, 37, 40, 43, 46, 49, 51, 54, 57, 60, 63, 65, 68, 71, 73, 76, 78, 81, 83, 85, 88,
+    90, 92, 94, 96, 98, 100, 102, 104, 106, 107, 109, 111, 112, 113, 115, 116, 117, 118, 120, 121, 122, 122, 123, 124, 125, 125,
+    126, 126, 126, 127, 127, 127, 127,
+};
+
+static int8_t game_sin(uint8_t a)
+{
+    uint8_t q = a & 63;
+
+    switch (a >> 6) {
+        case 0: return (int8_t)game_quarter[q];
+        case 1: return (int8_t)game_quarter[64 - q];
+        case 2: return -(int8_t)game_quarter[q];
+    }
+    return -(int8_t)game_quarter[64 - q];
+}
+
+#define game_cos(a) game_sin((uint8_t)((a) + 64))
+#endif
+
 /* Waits until a button is pressed; 0 = the player wants to leave. */
 static uint8_t game_button(void)
 {

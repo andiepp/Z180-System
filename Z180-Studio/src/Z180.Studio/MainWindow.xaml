@@ -579,6 +579,14 @@
                        Text="F1 manual  F2 help  F5 run  F10/F11 step  F9 breakpoint  F7 build"/>
             <TextBlock DockPanel.Dock="Right" Text="{Binding BoardTime, StringFormat=board time {0}}" Foreground="{StaticResource TextDim}" FontSize="12" Margin="0,0,24,0"
                        Visibility="{Binding IsSimulator, Converter={StaticResource Visible}}"/>
+            <!-- progress of connect, build, reset, download, verify, start -->
+            <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Margin="0,0,16,0" VerticalAlignment="Center"
+                        Visibility="{Binding ProgressVisible, Converter={StaticResource Visible}}">
+                <ProgressBar Width="150" Height="8" VerticalAlignment="Center" Minimum="0" Maximum="100"
+                             Value="{Binding ProgressValue, Mode=OneWay}" IsIndeterminate="{Binding ProgressRunning, Mode=OneWay}"
+                             Foreground="{StaticResource Accent}" Background="{StaticResource PanelBackground}" BorderThickness="0"/>
+                <TextBlock Text="{Binding ProgressText}" Foreground="{StaticResource Accent}" FontSize="12" Margin="8,0,0,0" VerticalAlignment="Center"/>
+            </StackPanel>
             <TextBlock Text="{Binding Status}" Foreground="{StaticResource TextDim}" FontSize="12" TextTrimming="CharacterEllipsis"/>
         </DockPanel>
     </Grid>

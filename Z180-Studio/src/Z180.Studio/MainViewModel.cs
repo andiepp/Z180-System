@@ -295,6 +295,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         if (main == null) return null;
         foreach (var d in Documents.Where(d => d.IsDirty)) d.Save();
         Busy = true;
+        using var progress = BeginProgress($"Building {Path.GetFileName(main)}");
         Status = $"Building {Path.GetFileName(main)}...";
         Messages.Clear();
         try

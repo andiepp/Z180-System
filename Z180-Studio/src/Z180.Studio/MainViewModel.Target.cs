@@ -61,6 +61,7 @@ public sealed partial class MainViewModel
     {
         Target = target;
         target.ConsoleOutput += OnTargetConsole;
+        if (target is ScmTarget board) board.Progress += SetProgress;
         target.StateChanged += OnTargetState;
         if (target is ScmTarget scm) scm.Log += OnTargetLog;
         target.Map = UsableMap();
@@ -71,6 +72,7 @@ public sealed partial class MainViewModel
     {
         Display.ClearMouse();
         target.ConsoleOutput -= OnTargetConsole;
+        if (target is ScmTarget board) board.Progress -= SetProgress;
         target.StateChanged -= OnTargetState;
         if (target is ScmTarget scm) scm.Log -= OnTargetLog;
     }
@@ -103,6 +105,7 @@ public sealed partial class MainViewModel
     private async Task SwitchTargetAsync(bool board)
     {
         Busy = true;
+        using var progress = BeginProgress(board ? $"Connecting to {BoardPort}" : "Simulator");
         try
         {
             if (board)
@@ -157,6 +160,7 @@ public sealed partial class MainViewModel
                 _useBoard = true;
                 AttachTarget(target);
                 ConsoleOutput?.Invoke(System.Text.Encoding.ASCII.GetBytes($"\n--- {system.ShortName} board on {BoardPort} ---\n"));
+                SetProgress("Asking SCM", null);
                 bool answers = await target.ProbeAsync();
                 if (!answers && tcp is { HasUsb: true, BridgeReset: false })
                 {

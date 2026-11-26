@@ -202,11 +202,15 @@ public sealed partial class MainViewModel
             await StartProgramAsync(stopAtEntry: false);
     }
 
+    private IDisposable? _startProgress;
+
     private async Task StartProgramAsync(bool stopAtEntry, bool ignoreBreakpoints = false)
     {
         var build = await EnsureBuiltAsync();
         if (build == null) return;
         Busy = true;
+        // ends when the program runs: on a board the start returns only when the program stops
+        using var progress = _startProgress = BeginProgress(UseBoard ? "Starting" : "Starting in the simulator");
         try
         {
             Status = $"Reset, load and G {build.EntryPoint:X4} ...";
@@ -227,6 +231,7 @@ public sealed partial class MainViewModel
     {
         var build = await EnsureBuiltAsync();
         if (build == null) return;
+        using var progress = BeginProgress("Downloading");
         await Target.LoadAsync(build);
         SetConnection(true);
         Status =$"Loaded {build.Size} bytes at {build.EntryPoint:X4}h - start with G {build.EntryPoint:X4} in the console";
@@ -236,6 +241,7 @@ public sealed partial class MainViewModel
     private async Task ResetAsync()
     {
         Busy = true;
+        using var progress = BeginProgress("Resetting");
         try
         {
             ClearExecutionLines();
@@ -365,6 +371,7 @@ public sealed partial class MainViewModel
         // a stop immediately followed by the next run (e.g. load) is not shown
         if (state == TargetState.Stopped && Target.State == TargetState.Running) return;
         TargetState = Target.State;
+        if (state == TargetState.Running && reason == StopReason.None) { _startProgress?.Dispose(); _startProgress = null; }
         // the program that waited for a click is gone
         if (reason is StopReason.Reset or StopReason.Exited or StopReason.Trap) Display.ClearMouse();
         // Running -> Running (reset, then G) changes BoardProgramRunning but not TargetState
