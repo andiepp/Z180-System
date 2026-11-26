@@ -52,7 +52,7 @@ from the board, Z80 clock states and SCM debugging over USB; version 1.2 the res
 and the chess program; versions 1.4 to 1.7 games with one and two
 buttons; version 1.8 the list of games with pictures (File > Games).
 
-![The SC126 Z180 system: SC126 motherboard, PIO and CTC cards (left), ESP32-C3 WiFi bridge (green), USB adapter (red), SD card module (blue)](images/sc126-system.jpg)
+![The SC126 Z180 system: SC126 motherboard with the PIO and CTC cards on the backplane (left); at the top the USB adapter (red) on serial B, the ESP32-C3 WiFi bridge (green carrier) on serial A, the SD card module (blue)](images/sc126-system.jpg)
 
 ### 1.2 The SC126 hardware
 
@@ -62,8 +62,8 @@ buttons; version 1.8 the list of games with pictures (File > Games).
 | Flash | two 512 KB flash chips: U1 = SCM S6 (Small Computer Monitor 1.3.1), U2 = RomWBW; jumper P3 selects |
 | RAM | 512 KB (physical 80000h-FFFFFh) |
 | LEDs | 8 diagnostic LEDs, output port 0Dh |
-| Serial A | Z180 ASCI0 at C0h, SCM's console after a reset: USB adapter (FTDI), 115200 8N1, DTR resets the Z180 - or the WiFi bridge (7.3) |
-| Serial B | Z180 ASCI1, 115200 8N1: free, or the WiFi bridge (7.3) |
+| Serial A | header P5, Z180 ASCI0 at C0h, SCM's console after a reset: USB adapter (FTDI), 115200 8N1, DTR resets the Z180 - or the WiFi bridge (7.3) |
+| Serial B | header P6, Z180 ASCI1, 115200 8N1: free, or the WiFi bridge (7.3) |
 | PIO | SC717: Z80 PIO at 68h-6Bh (A data, B data, A control, B control) |
 | CTC | SC718: Z80 CTC at 88h-8Bh, clocked at 18.432 MHz |
 | RTC, SD | DS1302 clock with CR2032, SD card module (used by RomWBW, not by SCM or the simulator) |
@@ -105,6 +105,8 @@ monitor prompt.
 
 The aZ80 is a Z80 computer on a 40-pin backplane (Attraktor e.V., Grant Searle / RC2014 lineage). Choose
 "aZ80 (Z80)" in the system box of the toolbar to work with it.
+
+![The aZ80: the bus board with its Reset button and Power LED; from the front the Digital I/O card (LEDs), ROM, CPU, RAM, serial I/O and clock card](images/az80-system.jpg)
 
 | Card | What Z180 Studio uses |
 |---|---|
@@ -554,6 +556,8 @@ board. F5
 resets the board (DTR), downloads the program as Intel HEX, reads it back to verify, and starts it with
 `G 8000`; the console shows what the program prints. Jumper P3 must be removed (SCM).
 
+![The SC126 over USB: the USB adapter (red) on the serial A header P5](images/sc126-usb.jpg)
+
 ### 7.1a The aZ80 over USB
 
 Select aZ80 in the system box, choose the COM port of its USB adapter (57600 baud; 7.1 tells how to find it)
@@ -566,6 +570,8 @@ status bar asks for it). Measured: a download of 256 bytes takes about 0.15 s.
 Before a reset Z180 Studio sends Enter to see whether SCM answers. A program that reads the console gets this
 key: an example such as the counter ends on it, and the reset then goes on without the button. The aZ80's
 clock card must run at full speed, and with a VDP card its switch must be on "PC".
+
+![The aZ80 from above: the USB cable on the FTDI header of the backplane (right)](images/az80-usb.jpg)
 
 ### 7.2 How debugging works on the board
 
@@ -604,6 +610,8 @@ Z180. Enter `z180.local` (or its IP address) in the port box and choose "SC126 b
 **Bridge on serial A (recommended).** SCM starts with its console on serial A after every reset and power
 up, so it answers over WiFi at once, without the USB cable. The bridge then takes the place of the USB
 adapter on the serial A header. With one transistor it also resets the Z180:
+
+![Bridge on serial A: the ESP32-C3 on its green carrier with the reset transistor, on header P5 in place of the USB adapter](images/sc126-wifi.jpg)
 
 ```
   C3 GPIO 3 --- 10k ---+--- base          collector --- P8 /RESET

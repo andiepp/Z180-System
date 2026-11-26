@@ -3,6 +3,14 @@
 Z180 Studio: editor, assembler, C compiler, simulator and debugger for two computers that run the Small
 Computer Monitor, the SC126 (Z180) and the aZ80 (Z80).
 
+<p>
+<img width="32%" src="images/Z180-System-Board-USB.jpg" alt="The SC126 (Z180) with the USB adapter on serial A" />
+<img width="32%" src="images/Z180-System-Board-WIFI.jpg" alt="The SC126 (Z180) with the ESP32-C3 WiFi bridge on serial A" />
+<img width="32%" src="images/aZ80b.jpg" alt="The aZ80 (Z80)" />
+</p>
+
+The SC126 over USB, the SC126 over WiFi, and the aZ80. More photos in [images](images).
+
 ## Download (ready to run)
 
 Open [Releases](../../releases/latest), download `Z180Studio-<version>-win-x64.zip`, unpack it to a folder you can

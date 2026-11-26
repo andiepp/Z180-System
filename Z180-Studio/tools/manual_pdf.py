@@ -92,6 +92,9 @@ tr { break-inside: avoid; }
 td:first-child code { white-space: nowrap; }
 hr { display: none; }
 img { max-width: 100%; border: 1px solid #ccd5df; break-inside: avoid; }
+figure.photo { margin: 3mm 0 4mm 0; text-align: center; break-inside: avoid; }
+figure.photo img { max-width: 80%; max-height: 110mm; }
+figcaption { font-size: 8.5pt; color: #5a6675; margin-top: 1.5mm; }
 ul, ol { padding-left: 6mm; }
 li { margin: 0.6mm 0; }
 """
@@ -108,6 +111,9 @@ def build_html(md_text, doc):
     md = markdown.Markdown(extensions=['tables', 'fenced_code', 'toc', 'sane_lists'],
                            extension_configs={'toc': {'toc_depth': '2-3'}})
     body = md.convert(text)
+    # photos (.jpg) get their alt text as a caption and a smaller size; screenshots stay as they are
+    body = re.sub(r'<p><img alt="([^"]*)" src="([^"]+\.jpg)" /></p>',
+                  r'<figure class="photo"><img alt="\1" src="\2" /><figcaption>\1</figcaption></figure>', body)
     if doc['toc']:
         # md.toc is <div class="toc"><ul>...</ul></div>: give it a heading of its own and put
         # it after the introduction, before the first chapter
