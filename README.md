@@ -27,3 +27,14 @@ and .NET are not needed. The manual is in the zip and on F1.
 | `images` | photos |
 
 To build from source: .NET 10 SDK, then open `Z180-Studio/Z180Studio.slnx` or run `Z180-Studio/tools/Publish-Z180Studio.ps1`.
+
+## Licence
+
+MIT for this project's own work (Z180 Studio, its libraries, examples, firmware and documentation): see
+[LICENSE](LICENSE). These parts are by others and keep their own terms:
+
+| Part | Author and terms |
+|---|---|
+| `Z180-Studio/roms` | Small Computer Monitor by Stephen C Cousins: free for non-commercial use, see `SCM-Copyright.txt`; EfexMon 1.1 by M. Peker (in the aZ80 ROM image) |
+| `Z180-Studio/toolchain` | zmac (George Phillips and others) and z88dk (Clarified Artistic License; z88dk-zsdcc is SDCC, GPL): see its [README](Z180-Studio/toolchain/README.md) |
+| `Z80-System` | aZ80 hardware documentation of the Attraktor e.V. and the card authors; `Z80.pdf` |
