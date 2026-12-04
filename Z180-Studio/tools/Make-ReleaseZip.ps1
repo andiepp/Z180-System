@@ -33,6 +33,7 @@ New-Item -ItemType Directory $folder | Out-Null
 Copy-Item (Join-Path $app '*') $folder -Recurse
 Copy-Item (Join-Path $root 'toolchain') $folder -Recurse
 Copy-Item (Join-Path $root '..\docs\Z180 Studio Manual.pdf') $folder
+Copy-Item (Join-Path $root '..\LICENSE') $folder
 @"
 Z180 Studio $version
 ====================
@@ -47,8 +48,10 @@ Folder: unpack the whole zip to a folder you can write to, best without spaces i
 Windows may warn about an unknown publisher, because the program is not signed:
 "More info", "Run anyway".
 
-Third-party software: toolchain\README.md and toolchain\z88dk\LICENSE (zmac, z88dk, SDCC),
-roms\SCM-Copyright.txt (Small Computer Monitor).
+Licence: LICENSE (MIT) for Z180 Studio itself.
+Third-party software keeps its own terms: toolchain\README.md and toolchain\z88dk\LICENSE
+(zmac, z88dk, SDCC), roms\SCM-Copyright.txt (Small Computer Monitor; the aZ80 ROM image also
+holds EfexMon 1.1 by M. Peker).
 "@ -replace "`r?`n", "`r`n" | Out-File (Join-Path $folder 'README.txt') -Encoding ascii
 
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
