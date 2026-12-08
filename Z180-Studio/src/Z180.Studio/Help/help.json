@@ -5480,7 +5480,9 @@
    "TEXT",
    "BITMAP",
    "MOUSE",
-   "SHOW"
+   "SHOW",
+   "LED",
+   "SOUND"
   ],
   "examples": []
  },
@@ -5503,7 +5505,9 @@
    "TEXT",
    "BITMAP",
    "MOUSE",
-   "SHOW"
+   "SHOW",
+   "LED",
+   "SOUND"
   ],
   "examples": []
  },
@@ -5526,7 +5530,9 @@
    "TEXT",
    "BITMAP",
    "MOUSE",
-   "SHOW"
+   "SHOW",
+   "LED",
+   "SOUND"
   ],
   "examples": []
  },
@@ -5549,7 +5555,9 @@
    "TEXT",
    "BITMAP",
    "MOUSE",
-   "SHOW"
+   "SHOW",
+   "LED",
+   "SOUND"
   ],
   "examples": []
  },
@@ -5572,7 +5580,9 @@
    "TEXT",
    "BITMAP",
    "MOUSE",
-   "SHOW"
+   "SHOW",
+   "LED",
+   "SOUND"
   ],
   "examples": []
  },
@@ -5595,7 +5605,9 @@
    "TEXT",
    "BITMAP",
    "MOUSE",
-   "SHOW"
+   "SHOW",
+   "LED",
+   "SOUND"
   ],
   "examples": []
  },
@@ -5618,7 +5630,9 @@
    "TEXT",
    "BITMAP",
    "MOUSE",
-   "SHOW"
+   "SHOW",
+   "LED",
+   "SOUND"
   ],
   "examples": []
  },
@@ -5641,7 +5655,9 @@
    "TEXT",
    "BITMAP",
    "MOUSE",
-   "SHOW"
+   "SHOW",
+   "LED",
+   "SOUND"
   ],
   "examples": []
  },
@@ -5664,7 +5680,9 @@
    "TEXT",
    "BITMAP",
    "MOUSE",
-   "SHOW"
+   "SHOW",
+   "LED",
+   "SOUND"
   ],
   "examples": []
  },
@@ -5687,7 +5705,9 @@
    "TEXT",
    "BITMAP",
    "MOUSE",
-   "SHOW"
+   "SHOW",
+   "LED",
+   "SOUND"
   ],
   "examples": []
  },
@@ -5710,7 +5730,9 @@
    "FILLTRIANGLE",
    "BITMAP",
    "MOUSE",
-   "SHOW"
+   "SHOW",
+   "LED",
+   "SOUND"
   ],
   "examples": []
  },
@@ -5733,14 +5755,16 @@
    "FILLTRIANGLE",
    "TEXT",
    "MOUSE",
-   "SHOW"
+   "SHOW",
+   "LED",
+   "SOUND"
   ],
   "examples": []
  },
  {
   "name": "MOUSE",
-  "code": "1Bh mode(1)",
-  "text": "1: send the next click on the display as console input (1Dh, x as 3 and y as 2 hex digits); 2: button mode, send 1Ch + buttons held (1 = A, 2 = B) at every change; 0: off",
+  "code": "1Bh mask(1)",
+  "text": "the inputs wanted, a set: 1 the next click on the display as console input (1Dh, x as 3 and y as 2 hex digits); 2 button mode, 1Ch + buttons held (1 = A, 2 = B) at every change; 4 paddle, 0Eh + 2 hex digits; 8 dial, 0Fh + position modulo 256 as 2 hex digits (8.4b); 0: off",
   "section": "9.12 Graphics frames",
   "area": "Graphics frames",
   "related": [
@@ -5756,7 +5780,9 @@
    "FILLTRIANGLE",
    "TEXT",
    "BITMAP",
-   "SHOW"
+   "SHOW",
+   "LED",
+   "SOUND"
   ],
   "examples": []
  },
@@ -5779,7 +5805,59 @@
    "FILLTRIANGLE",
    "TEXT",
    "BITMAP",
-   "MOUSE"
+   "MOUSE",
+   "LED",
+   "SOUND"
+  ],
+  "examples": []
+ },
+ {
+  "name": "LED",
+  "code": "1Dh state(1)",
+  "text": "the display's LED: 0 off, 1 on, 2 blinks slowly, 3 blinks fast (8.4b)",
+  "section": "9.12 Graphics frames",
+  "area": "Graphics frames",
+  "related": [
+   "SHIP",
+   "CLEAR",
+   "PIXEL",
+   "LINE",
+   "RECT",
+   "FILLRECT",
+   "CIRCLE",
+   "FILLCIRCLE",
+   "TRIANGLE",
+   "FILLTRIANGLE",
+   "TEXT",
+   "BITMAP",
+   "MOUSE",
+   "SHOW",
+   "SOUND"
+  ],
+  "examples": []
+ },
+ {
+  "name": "SOUND",
+  "code": "1Eh note(1) ms",
+  "text": "MIDI note 21..108 as a square wave for ms (0 = until the next SOUND); note 0 = silence (8.4b)",
+  "section": "9.12 Graphics frames",
+  "area": "Graphics frames",
+  "related": [
+   "SHIP",
+   "CLEAR",
+   "PIXEL",
+   "LINE",
+   "RECT",
+   "FILLRECT",
+   "CIRCLE",
+   "FILLCIRCLE",
+   "TRIANGLE",
+   "FILLTRIANGLE",
+   "TEXT",
+   "BITMAP",
+   "MOUSE",
+   "SHOW",
+   "LED"
   ],
   "examples": []
  },
@@ -5804,8 +5882,8 @@
    "gfx_mouse",
    "gfx_get_click",
    "gfx_buttons",
-   "gfx_show",
-   "gfx_count"
+   "gfx_inputs",
+   "gfx_led"
   ],
   "examples": []
  },
@@ -5830,8 +5908,8 @@
    "gfx_mouse",
    "gfx_get_click",
    "gfx_buttons",
-   "gfx_show",
-   "gfx_count"
+   "gfx_inputs",
+   "gfx_led"
   ],
   "examples": []
  },
@@ -5856,8 +5934,8 @@
    "gfx_mouse",
    "gfx_get_click",
    "gfx_buttons",
-   "gfx_show",
-   "gfx_count"
+   "gfx_inputs",
+   "gfx_led"
   ],
   "examples": []
  },
@@ -5882,8 +5960,8 @@
    "gfx_mouse",
    "gfx_get_click",
    "gfx_buttons",
-   "gfx_show",
-   "gfx_count"
+   "gfx_inputs",
+   "gfx_led"
   ],
   "examples": []
  },
@@ -5908,8 +5986,8 @@
    "gfx_mouse",
    "gfx_get_click",
    "gfx_buttons",
-   "gfx_show",
-   "gfx_count"
+   "gfx_inputs",
+   "gfx_led"
   ],
   "examples": []
  },
@@ -5934,8 +6012,8 @@
    "gfx_mouse",
    "gfx_get_click",
    "gfx_buttons",
-   "gfx_show",
-   "gfx_count"
+   "gfx_inputs",
+   "gfx_led"
   ],
   "examples": []
  },
@@ -5960,8 +6038,8 @@
    "gfx_mouse",
    "gfx_get_click",
    "gfx_buttons",
-   "gfx_show",
-   "gfx_count"
+   "gfx_inputs",
+   "gfx_led"
   ],
   "examples": []
  },
@@ -5986,8 +6064,8 @@
    "gfx_mouse",
    "gfx_get_click",
    "gfx_buttons",
-   "gfx_show",
-   "gfx_count"
+   "gfx_inputs",
+   "gfx_led"
   ],
   "examples": []
  },
@@ -6012,8 +6090,8 @@
    "gfx_mouse",
    "gfx_get_click",
    "gfx_buttons",
-   "gfx_show",
-   "gfx_count"
+   "gfx_inputs",
+   "gfx_led"
   ],
   "examples": []
  },
@@ -6038,8 +6116,8 @@
    "gfx_mouse",
    "gfx_get_click",
    "gfx_buttons",
-   "gfx_show",
-   "gfx_count"
+   "gfx_inputs",
+   "gfx_led"
   ],
   "examples": []
  },
@@ -6064,8 +6142,8 @@
    "gfx_mouse",
    "gfx_get_click",
    "gfx_buttons",
-   "gfx_show",
-   "gfx_count"
+   "gfx_inputs",
+   "gfx_led"
   ],
   "examples": []
  },
@@ -6090,8 +6168,8 @@
    "gfx_mouse",
    "gfx_get_click",
    "gfx_buttons",
-   "gfx_show",
-   "gfx_count"
+   "gfx_inputs",
+   "gfx_led"
   ],
   "examples": []
  },
@@ -6116,8 +6194,8 @@
    "gfx_bitmap",
    "gfx_get_click",
    "gfx_buttons",
-   "gfx_show",
-   "gfx_count"
+   "gfx_inputs",
+   "gfx_led"
   ],
   "examples": []
  },
@@ -6142,8 +6220,8 @@
    "gfx_bitmap",
    "gfx_mouse",
    "gfx_buttons",
-   "gfx_show",
-   "gfx_count"
+   "gfx_inputs",
+   "gfx_led"
   ],
   "examples": []
  },
@@ -6168,8 +6246,112 @@
    "gfx_bitmap",
    "gfx_mouse",
    "gfx_get_click",
-   "gfx_show",
-   "gfx_count"
+   "gfx_inputs",
+   "gfx_led"
+  ],
+  "examples": []
+ },
+ {
+  "name": "gfx_inputs",
+  "code": "gfx_inputs(mask)",
+  "text": "MOUSE with a set: GFX_IN_CLICK, GFX_IN_BUTTONS, GFX_IN_PADDLE, GFX_IN_DIAL; 0 = off (8.4b)",
+  "section": "9.13 Graphics in C (gfx.h)",
+  "area": "Graphics in C (gfx.h)",
+  "related": [
+   "gfx_device",
+   "gfx_clear",
+   "gfx_pixel",
+   "gfx_line",
+   "gfx_rect",
+   "gfx_fill_rect",
+   "gfx_circle",
+   "gfx_fill_circle",
+   "gfx_triangle",
+   "gfx_fill_triangle",
+   "gfx_text",
+   "gfx_bitmap",
+   "gfx_mouse",
+   "gfx_get_click",
+   "gfx_buttons",
+   "gfx_led"
+  ],
+  "examples": []
+ },
+ {
+  "name": "gfx_led",
+  "code": "gfx_led(state)",
+  "text": "LED: GFX_LED_OFF, GFX_LED_ON, GFX_LED_SLOW, GFX_LED_FAST",
+  "section": "9.13 Graphics in C (gfx.h)",
+  "area": "Graphics in C (gfx.h)",
+  "related": [
+   "gfx_device",
+   "gfx_clear",
+   "gfx_pixel",
+   "gfx_line",
+   "gfx_rect",
+   "gfx_fill_rect",
+   "gfx_circle",
+   "gfx_fill_circle",
+   "gfx_triangle",
+   "gfx_fill_triangle",
+   "gfx_text",
+   "gfx_bitmap",
+   "gfx_mouse",
+   "gfx_get_click",
+   "gfx_buttons",
+   "gfx_inputs"
+  ],
+  "examples": []
+ },
+ {
+  "name": "gfx_sound",
+  "code": "gfx_sound(note, ms)",
+  "text": "SOUND: MIDI note for ms, 0 = until the next; note 0 = silence",
+  "section": "9.13 Graphics in C (gfx.h)",
+  "area": "Graphics in C (gfx.h)",
+  "related": [
+   "gfx_device",
+   "gfx_clear",
+   "gfx_pixel",
+   "gfx_line",
+   "gfx_rect",
+   "gfx_fill_rect",
+   "gfx_circle",
+   "gfx_fill_circle",
+   "gfx_triangle",
+   "gfx_fill_triangle",
+   "gfx_text",
+   "gfx_bitmap",
+   "gfx_mouse",
+   "gfx_get_click",
+   "gfx_buttons",
+   "gfx_inputs"
+  ],
+  "examples": []
+ },
+ {
+  "name": "GFX_PADDLE",
+  "code": "GFX_PADDLE GFX_DIAL",
+  "text": "the input characters 0Eh and 0Fh before 2 hex digits (game.h reads them)",
+  "section": "9.13 Graphics in C (gfx.h)",
+  "area": "Graphics in C (gfx.h)",
+  "related": [
+   "gfx_device",
+   "gfx_clear",
+   "gfx_pixel",
+   "gfx_line",
+   "gfx_rect",
+   "gfx_fill_rect",
+   "gfx_circle",
+   "gfx_fill_circle",
+   "gfx_triangle",
+   "gfx_fill_triangle",
+   "gfx_text",
+   "gfx_bitmap",
+   "gfx_mouse",
+   "gfx_get_click",
+   "gfx_buttons",
+   "gfx_inputs"
   ],
   "examples": []
  },
@@ -6195,7 +6377,7 @@
    "gfx_mouse",
    "gfx_get_click",
    "gfx_buttons",
-   "gfx_count"
+   "gfx_inputs"
   ],
   "examples": []
  },
@@ -6221,7 +6403,7 @@
    "gfx_mouse",
    "gfx_get_click",
    "gfx_buttons",
-   "gfx_show"
+   "gfx_inputs"
   ],
   "examples": []
  },
@@ -6247,7 +6429,7 @@
    "gfx_mouse",
    "gfx_get_click",
    "gfx_buttons",
-   "gfx_show"
+   "gfx_inputs"
   ],
   "examples": []
  },
@@ -6273,7 +6455,7 @@
    "gfx_mouse",
    "gfx_get_click",
    "gfx_buttons",
-   "gfx_show"
+   "gfx_inputs"
   ],
   "examples": []
  },
@@ -6600,48 +6782,80 @@
   "examples": []
  },
  {
-  "name": "game_start",
-  "code": "game_start()",
-  "text": "timer, button mode",
+  "name": "GAME_INPUTS",
+  "code": "#define GAME_INPUTS (GFX_IN_BUTTONS | GFX_IN_PADDLE)",
+  "text": "before the include: the inputs asked for (default the buttons)",
   "section": "9.14a Games (game.h)",
   "area": "9.14a Games (game.h)",
   "related": [
+   "game_start",
    "game_end",
    "game_frame",
    "game_held",
    "game_pressed",
    "game_quit",
+   "game_paddle",
+   "game_dial",
+   "game_extras",
+   "game_led",
+   "game_sound",
    "game_poll",
    "game_wait",
    "game_button",
    "game_title",
-   "game_random",
-   "game_dice",
-   "game_number",
-   "game_centre"
+   "game_random"
+  ],
+  "examples": []
+ },
+ {
+  "name": "game_start",
+  "code": "game_start()",
+  "text": "timer, inputs (button mode)",
+  "section": "9.14a Games (game.h)",
+  "area": "9.14a Games (game.h)",
+  "related": [
+   "GAME_INPUTS",
+   "game_end",
+   "game_frame",
+   "game_held",
+   "game_pressed",
+   "game_quit",
+   "game_paddle",
+   "game_dial",
+   "game_extras",
+   "game_led",
+   "game_sound",
+   "game_poll",
+   "game_wait",
+   "game_button",
+   "game_title",
+   "game_random"
   ],
   "examples": []
  },
  {
   "name": "game_end",
   "code": "game_end()",
-  "text": "button mode off, black display",
+  "text": "inputs off, sound off, black display",
   "section": "9.14a Games (game.h)",
   "area": "9.14a Games (game.h)",
   "related": [
+   "GAME_INPUTS",
    "game_start",
    "game_frame",
    "game_held",
    "game_pressed",
    "game_quit",
+   "game_paddle",
+   "game_dial",
+   "game_extras",
+   "game_led",
+   "game_sound",
    "game_poll",
    "game_wait",
    "game_button",
    "game_title",
-   "game_random",
-   "game_dice",
-   "game_number",
-   "game_centre"
+   "game_random"
   ],
   "examples": []
  },
@@ -6652,19 +6866,22 @@
   "section": "9.14a Games (game.h)",
   "area": "9.14a Games (game.h)",
   "related": [
+   "GAME_INPUTS",
    "game_start",
    "game_end",
    "game_held",
    "game_pressed",
    "game_quit",
+   "game_paddle",
+   "game_dial",
+   "game_extras",
+   "game_led",
+   "game_sound",
    "game_poll",
    "game_wait",
    "game_button",
    "game_title",
-   "game_random",
-   "game_dice",
-   "game_number",
-   "game_centre"
+   "game_random"
   ],
   "examples": []
  },
@@ -6675,19 +6892,22 @@
   "section": "9.14a Games (game.h)",
   "area": "9.14a Games (game.h)",
   "related": [
+   "GAME_INPUTS",
    "game_start",
    "game_end",
    "game_frame",
    "game_pressed",
    "game_quit",
+   "game_paddle",
+   "game_dial",
+   "game_extras",
+   "game_led",
+   "game_sound",
    "game_poll",
    "game_wait",
    "game_button",
    "game_title",
-   "game_random",
-   "game_dice",
-   "game_number",
-   "game_centre"
+   "game_random"
   ],
   "examples": []
  },
@@ -6698,19 +6918,22 @@
   "section": "9.14a Games (game.h)",
   "area": "9.14a Games (game.h)",
   "related": [
+   "GAME_INPUTS",
    "game_start",
    "game_end",
    "game_frame",
    "game_held",
    "game_quit",
+   "game_paddle",
+   "game_dial",
+   "game_extras",
+   "game_led",
+   "game_sound",
    "game_poll",
    "game_wait",
    "game_button",
    "game_title",
-   "game_random",
-   "game_dice",
-   "game_number",
-   "game_centre"
+   "game_random"
   ],
   "examples": []
  },
@@ -6721,19 +6944,152 @@
   "section": "9.14a Games (game.h)",
   "area": "9.14a Games (game.h)",
   "related": [
+   "GAME_INPUTS",
    "game_start",
    "game_end",
    "game_frame",
    "game_held",
    "game_pressed",
+   "game_paddle",
+   "game_dial",
+   "game_extras",
+   "game_led",
+   "game_sound",
    "game_poll",
    "game_wait",
    "game_button",
    "game_title",
-   "game_random",
-   "game_dice",
-   "game_number",
-   "game_centre"
+   "game_random"
+  ],
+  "examples": []
+ },
+ {
+  "name": "game_paddle",
+  "code": "uint8_t game_paddle",
+  "text": "the paddle 0..255, once game_paddled is set",
+  "section": "9.14a Games (game.h)",
+  "area": "9.14a Games (game.h)",
+  "related": [
+   "GAME_INPUTS",
+   "game_start",
+   "game_end",
+   "game_frame",
+   "game_held",
+   "game_pressed",
+   "game_quit",
+   "game_dial",
+   "game_extras",
+   "game_led",
+   "game_sound",
+   "game_poll",
+   "game_wait",
+   "game_button",
+   "game_title",
+   "game_random"
+  ],
+  "examples": []
+ },
+ {
+  "name": "game_dial",
+  "code": "int8_t game_dial",
+  "text": "steps of the dial in the last picture, once game_dialed is set",
+  "section": "9.14a Games (game.h)",
+  "area": "9.14a Games (game.h)",
+  "related": [
+   "GAME_INPUTS",
+   "game_start",
+   "game_end",
+   "game_frame",
+   "game_held",
+   "game_pressed",
+   "game_quit",
+   "game_paddle",
+   "game_extras",
+   "game_led",
+   "game_sound",
+   "game_poll",
+   "game_wait",
+   "game_button",
+   "game_title",
+   "game_random"
+  ],
+  "examples": []
+ },
+ {
+  "name": "game_extras",
+  "code": "uint8_t game_extras",
+  "text": "the display has reported a paddle or a dial: it knows LED and SOUND",
+  "section": "9.14a Games (game.h)",
+  "area": "9.14a Games (game.h)",
+  "related": [
+   "GAME_INPUTS",
+   "game_start",
+   "game_end",
+   "game_frame",
+   "game_held",
+   "game_pressed",
+   "game_quit",
+   "game_paddle",
+   "game_dial",
+   "game_led",
+   "game_sound",
+   "game_poll",
+   "game_wait",
+   "game_button",
+   "game_title",
+   "game_random"
+  ],
+  "examples": []
+ },
+ {
+  "name": "game_led",
+  "code": "game_led(state)",
+  "text": "gfx_led on a display that knows it",
+  "section": "9.14a Games (game.h)",
+  "area": "9.14a Games (game.h)",
+  "related": [
+   "GAME_INPUTS",
+   "game_start",
+   "game_end",
+   "game_frame",
+   "game_held",
+   "game_pressed",
+   "game_quit",
+   "game_paddle",
+   "game_dial",
+   "game_extras",
+   "game_sound",
+   "game_poll",
+   "game_wait",
+   "game_button",
+   "game_title",
+   "game_random"
+  ],
+  "examples": []
+ },
+ {
+  "name": "game_sound",
+  "code": "game_sound(note, ms)",
+  "text": "gfx_sound on a display that knows it",
+  "section": "9.14a Games (game.h)",
+  "area": "9.14a Games (game.h)",
+  "related": [
+   "GAME_INPUTS",
+   "game_start",
+   "game_end",
+   "game_frame",
+   "game_held",
+   "game_pressed",
+   "game_quit",
+   "game_paddle",
+   "game_dial",
+   "game_extras",
+   "game_led",
+   "game_poll",
+   "game_wait",
+   "game_button",
+   "game_title",
+   "game_random"
   ],
   "examples": []
  },
@@ -6744,19 +7100,22 @@
   "section": "9.14a Games (game.h)",
   "area": "9.14a Games (game.h)",
   "related": [
+   "GAME_INPUTS",
    "game_start",
    "game_end",
    "game_frame",
    "game_held",
    "game_pressed",
    "game_quit",
+   "game_paddle",
+   "game_dial",
+   "game_extras",
+   "game_led",
+   "game_sound",
    "game_wait",
    "game_button",
    "game_title",
-   "game_random",
-   "game_dice",
-   "game_number",
-   "game_centre"
+   "game_random"
   ],
   "examples": []
  },
@@ -6767,19 +7126,22 @@
   "section": "9.14a Games (game.h)",
   "area": "9.14a Games (game.h)",
   "related": [
+   "GAME_INPUTS",
    "game_start",
    "game_end",
    "game_frame",
    "game_held",
    "game_pressed",
    "game_quit",
+   "game_paddle",
+   "game_dial",
+   "game_extras",
+   "game_led",
+   "game_sound",
    "game_poll",
    "game_button",
    "game_title",
-   "game_random",
-   "game_dice",
-   "game_number",
-   "game_centre"
+   "game_random"
   ],
   "examples": []
  },
@@ -6790,19 +7152,22 @@
   "section": "9.14a Games (game.h)",
   "area": "9.14a Games (game.h)",
   "related": [
+   "GAME_INPUTS",
    "game_start",
    "game_end",
    "game_frame",
    "game_held",
    "game_pressed",
    "game_quit",
+   "game_paddle",
+   "game_dial",
+   "game_extras",
+   "game_led",
+   "game_sound",
    "game_poll",
    "game_wait",
    "game_title",
-   "game_random",
-   "game_dice",
-   "game_number",
-   "game_centre"
+   "game_random"
   ],
   "examples": []
  },
@@ -6813,19 +7178,22 @@
   "section": "9.14a Games (game.h)",
   "area": "9.14a Games (game.h)",
   "related": [
+   "GAME_INPUTS",
    "game_start",
    "game_end",
    "game_frame",
    "game_held",
    "game_pressed",
    "game_quit",
+   "game_paddle",
+   "game_dial",
+   "game_extras",
+   "game_led",
+   "game_sound",
    "game_poll",
    "game_wait",
    "game_button",
-   "game_random",
-   "game_dice",
-   "game_number",
-   "game_centre"
+   "game_random"
   ],
   "examples": []
  },
@@ -6836,19 +7204,22 @@
   "section": "9.14a Games (game.h)",
   "area": "9.14a Games (game.h)",
   "related": [
+   "GAME_INPUTS",
    "game_start",
    "game_end",
    "game_frame",
    "game_held",
    "game_pressed",
    "game_quit",
+   "game_paddle",
+   "game_dial",
+   "game_extras",
+   "game_led",
+   "game_sound",
    "game_poll",
    "game_wait",
    "game_button",
-   "game_title",
-   "game_dice",
-   "game_number",
-   "game_centre"
+   "game_title"
   ],
   "examples": []
  },
@@ -6859,19 +7230,22 @@
   "section": "9.14a Games (game.h)",
   "area": "9.14a Games (game.h)",
   "related": [
+   "GAME_INPUTS",
    "game_start",
    "game_end",
    "game_frame",
    "game_held",
    "game_pressed",
    "game_quit",
+   "game_paddle",
+   "game_dial",
+   "game_extras",
+   "game_led",
+   "game_sound",
    "game_poll",
    "game_wait",
    "game_button",
-   "game_title",
-   "game_random",
-   "game_number",
-   "game_centre"
+   "game_title"
   ],
   "examples": []
  },
@@ -6882,19 +7256,22 @@
   "section": "9.14a Games (game.h)",
   "area": "9.14a Games (game.h)",
   "related": [
+   "GAME_INPUTS",
    "game_start",
    "game_end",
    "game_frame",
    "game_held",
    "game_pressed",
    "game_quit",
+   "game_paddle",
+   "game_dial",
+   "game_extras",
+   "game_led",
+   "game_sound",
    "game_poll",
    "game_wait",
    "game_button",
-   "game_title",
-   "game_random",
-   "game_dice",
-   "game_centre"
+   "game_title"
   ],
   "examples": []
  },
@@ -6905,19 +7282,22 @@
   "section": "9.14a Games (game.h)",
   "area": "9.14a Games (game.h)",
   "related": [
+   "GAME_INPUTS",
    "game_start",
    "game_end",
    "game_frame",
    "game_held",
    "game_pressed",
    "game_quit",
+   "game_paddle",
+   "game_dial",
+   "game_extras",
+   "game_led",
+   "game_sound",
    "game_poll",
    "game_wait",
    "game_button",
-   "game_title",
-   "game_random",
-   "game_dice",
-   "game_number"
+   "game_title"
   ],
   "examples": []
  },
