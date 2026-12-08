@@ -58,6 +58,8 @@ private:
             case 0x19: case 0x1A: return -1;              // TEXT BITMAP
             case 0x1B: return 1;                          // MOUSE (Z180 Studio only: nothing to do here)
             case 0x1C: return 0;                          // SHOW (the CYD draws at once)
+            case 0x1D: return 1;                          // LED (Studio 1.9: the CYD has none)
+            case 0x1E: return 3;                          // SOUND (Studio 1.9: the CYD has none)
             default: return -2;
         }
     }

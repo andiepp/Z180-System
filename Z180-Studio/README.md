@@ -120,8 +120,10 @@ Programs draw on a 320 x 240 RGB565 screen by sending frames on a serial device:
 | 17h / 18h | TRIANGLE / FILLTRIANGLE | x0 y0 x1 y1 x2 y2 colour |
 | 19h | TEXT | x y fg bg size(1) chars... (5x7 font in a 6x8 cell; fg = bg: transparent) |
 | 1Ah | BITMAP | x y w(1) h(1) fg bg rows... (1 bit per pixel, MSB left, rows padded) |
-| 1Bh | MOUSE | mode(1) - 1: the next click on the Display card is sent as console input (1Dh, x 3 and y 2 hex digits); 2: button mode, 1Ch + buttons held (1 A, 2 B) at every change |
+| 1Bh | MOUSE | mask(1) - 1: the next click on the Display card is sent as console input (1Dh, x 3 and y 2 hex digits); 2: button mode, 1Ch + buttons held (1 A, 2 B) at every change; 4: paddle, 0Eh + 2 hex digits; 8: dial, 0Fh + position modulo 256 as 2 hex digits (1.9) |
 | 1Ch | SHOW | the picture is complete (from the first one on, only complete pictures are shown) |
+| 1Dh | LED | state(1) - 0 off, 1 on, 2 / 3 blinking slowly / fast (1.9) |
+| 1Eh | SOUND | note(1) ms - MIDI note as a square wave, ms 0 = until the next, note 0 = silence (1.9) |
 
 - 08h is also Backspace: a frame is only accepted when LEN fits the command (SCM's `08 20 08` stays text);
   an unfinished frame start becomes text after 150 ms of silence, after 3 s while a program draws: the FTDI driver
@@ -147,6 +149,11 @@ Programs draw on a 320 x 240 RGB565 screen by sending frames on a serial device:
   reads title, controls, description and keys from the comment at the top of the source (`GamesListTests`). The pictures
   come from the test screenshots: run `GameTests` and `ChessTests`, then `python tools/make_game_pictures.py`.
   Play opens the game and starts it without breakpoints (a fresh start, also when the target is stopped).
+- Paddle, dial, LED and sound (1.9, manual 8.4b): the Display card shows a slider (paddle) and turns a dial with the mouse
+  wheel while a program asks for them, a lamp for the LED frame and plays the SOUND frame (`SquareTone`); `InputReporter`
+  sends the values as the HHB-Z180 handheld does. game.h: `GAME_INPUTS`, `game_paddle`, `game_dial`, `game_led`,
+  `game_sound` - LED and sound only after the display has reported a paddle or dial. Lander (paddle = throttle) and Safe
+  Cracker (dial) use them and still play with the buttons elsewhere (`InputExtrasTests`, `GameTests`).
 
 ## WiFi (TcpLink, firmware/Z180WiFiBridge)
 

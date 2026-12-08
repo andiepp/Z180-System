@@ -381,6 +381,22 @@
                                 <TextBlock Text="Display 320 x 240" Style="{StaticResource CardTitle}"/>
                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                                     <TextBlock Text="{Binding DisplayInfo}" Foreground="{StaticResource TextDim}" FontSize="11" VerticalAlignment="Center" Margin="0,0,6,6"/>
+                                    <Ellipse Width="11" Height="11" Margin="0,0,8,6" VerticalAlignment="Center" Stroke="#FF39423B" StrokeThickness="1"
+                                             ToolTip="LED of the display (LED frame 1Dh) - the LED button of the HHB handheld">
+                                        <Ellipse.Style>
+                                            <Style TargetType="Ellipse">
+                                                <Setter Property="Fill" Value="{StaticResource LedLensOff}"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding LedOn}" Value="True">
+                                                        <Setter Property="Fill" Value="{StaticResource LedLensOn}"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Ellipse.Style>
+                                    </Ellipse>
+                                    <ToggleButton IsChecked="{Binding SoundOn}" MinHeight="22" MinWidth="24" Padding="3" Margin="0,0,4,6" VerticalAlignment="Center"
+                                                  ToolTip="Play the program's SOUND frames (square-wave notes)">
+                                        <TextBlock Style="{StaticResource Glyph}" FontSize="12" Text="&#xE767;"/></ToggleButton>
                                     <Button Style="{StaticResource ToolButton}" MinHeight="22" MinWidth="24" Padding="3" Command="{Binding SaveDisplayCommand}" ToolTip="Save as PNG">
                                         <TextBlock Style="{StaticResource Glyph}" FontSize="12" Text="&#xE74E;"/></Button>
                                     <Button Style="{StaticResource ToolButton}" MinHeight="22" MinWidth="24" Padding="3" Command="{Binding ClearDisplayCommand}" ToolTip="Clear">
@@ -392,8 +408,19 @@
                             <Border BorderBrush="{StaticResource CardBorder}" BorderThickness="1" Background="Black">
                                 <Image Source="{Binding DisplayBitmap}" Stretch="Uniform" RenderOptions.BitmapScalingMode="NearestNeighbor"
                                        MouseDown="Display_MouseDown" MouseUp="Display_MouseUp" LostMouseCapture="Display_LostCapture" Cursor="{Binding DisplayCursor}"
-                                       ToolTip="Graphics frames (08h LEN CMD ...) from the console and the simulator's serial B; hand cursor: the program waits for a click or uses the mouse buttons and the keys Left, Right, Space"/>
+                                       MouseWheel="Display_MouseWheel"
+                                       ToolTip="Graphics frames (08h LEN CMD ...) from the console and the simulator's serial B; hand cursor: the program waits for a click or uses the mouse buttons and the keys Left, Right, Space; mouse wheel: the dial when the program uses it"/>
                             </Border>
+                            <!-- paddle and dial: shown while the program asks for them (MOUSE bits 4 and 8) -->
+                            <DockPanel Margin="0,6,0,0" Visibility="{Binding PaddleMode, Converter={StaticResource Visible}}"
+                                       ToolTip="Paddle for the program (the poti of the HHB handheld): 0 left .. 255 right">
+                                <TextBlock Text="Paddle" Foreground="{StaticResource TextDim}" FontSize="11" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding PaddleValue}" Foreground="{StaticResource TextDim}" FontSize="11" Width="26" TextAlignment="Right" VerticalAlignment="Center"/>
+                                <Slider Minimum="0" Maximum="255" SmallChange="1" LargeChange="16" Value="{Binding PaddleValue}" IsMoveToPointEnabled="True" VerticalAlignment="Center" Focusable="False"/>
+                            </DockPanel>
+                            <TextBlock Margin="0,4,0,0" Foreground="{StaticResource TextDim}" FontSize="11" Visibility="{Binding DialMode, Converter={StaticResource Visible}}"
+                                       Text="{Binding DialPosition, StringFormat='Dial {0}  -  mouse wheel over the display'}"
+                                       ToolTip="Dial for the program (the encoder of the HHB handheld)"/>
                         </StackPanel>
                     </Border>
 

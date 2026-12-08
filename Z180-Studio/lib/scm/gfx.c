@@ -107,6 +107,24 @@ void gfx_buttons(uint8_t on)
     gfx_mouse(on ? 2 : 0);
 }
 
+void gfx_inputs(uint8_t mask)
+{
+    gfx_mouse(mask);
+}
+
+void gfx_led(uint8_t state)
+{
+    head(0x1D, 1);
+    put(state);
+}
+
+void gfx_sound(uint8_t note, uint16_t ms)
+{
+    head(0x1E, 3);
+    put(note);
+    word((int16_t)ms);
+}
+
 void gfx_show(void)
 {
     head(0x1C, 0);

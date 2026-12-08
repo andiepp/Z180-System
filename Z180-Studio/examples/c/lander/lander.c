@@ -3,10 +3,15 @@
    straight up. Land softly on a green pad before the fuel is used up. Started from SCM with  g 8000
 
    Left = left mouse button on the display, Left key, joystick left;  right the same;
-   both = Space key, joystick up or fire. */
+   both = Space key, joystick up or fire.
+
+   With a paddle (the poti of the HHB handheld, the slider under Z180 Studio's display) the paddle is the
+   throttle of the main engine and the buttons push sideways; the engine sounds and the display's LED
+   warns when the fuel runs low. */
 #include "scm.h"
 #include "gfx.h"
 #define GAME_WORK 4
+#define GAME_INPUTS (GFX_IN_BUTTONS | GFX_IN_PADDLE)
 #include "game.h"
 
 #define C_SKY    GFX_RGB(0, 0, 24)
@@ -42,6 +47,8 @@ static int16_t x, y, vx, vy;          /* upper left corner of the ship */
 static int16_t sx, sy;                /* the same in pixels */
 static uint16_t fuel, score, best;
 static uint8_t ships, level, landed, flames;
+static uint16_t thrust_acc;
+static uint8_t fuel_acc, engine_note, led;
 
 #define STARS 10
 static int16_t star_x[STARS];
@@ -168,6 +175,38 @@ static void update_status(void)
     }
 }
 
+/* ---- paddle: throttle, engine sound, LED ------------------------------------------------------------- */
+
+/* The engines of one picture: the paddle is the main engine (0 .. about 6/64 pixel per picture upwards,
+   gravity is 2), the buttons push sideways. Returns the flames to draw. */
+static uint8_t throttle(void)
+{
+    uint8_t engines = 0, note = 0;
+
+    if (fuel) {
+        thrust_acc += (uint16_t)game_paddle * 3;           /* paddle * 3 / 128 per picture, the rest kept */
+        vy -= (int16_t)(thrust_acc >> 7);
+        thrust_acc &= 127;
+        fuel_acc += game_paddle >> 1;                      /* full throttle: 2 per picture, as both buttons */
+        while (fuel_acc >= 64 && fuel) { fuel_acc -= 64; fuel--; }
+        if (game_paddle >= 24) { engines = GAME_BOTH; note = 28 + (game_paddle >> 3); }
+        if (game_held & GAME_A && fuel) { vx += PUSH; fuel--; engines |= GAME_A; }
+        if (game_held & GAME_B && fuel) { vx -= PUSH; fuel--; engines |= GAME_B; }
+    }
+    if (note != engine_note) { engine_note = note; game_sound(note, 0); }
+    return engines;
+}
+
+static void set_led(uint8_t state)
+{
+    if (state != led) { led = state; game_led(state); }
+}
+
+static void quiet(void)
+{
+    if (engine_note) { engine_note = 0; game_sound(0, 0); }
+}
+
 /* ---- flight -------------------------------------------------------------------------------------- */
 
 static void erase_ship(void)
@@ -197,11 +236,16 @@ static void fly(void)
     sy = y >> 6;
     flames = 0;
     landed = 0;
+    thrust_acc = fuel_acc = 0;
     for (;;) {
-        engines = game_held;
-        if (!fuel) engines = 0;
-        if (engines & GAME_A) { vx += PUSH; vy -= THRUST; fuel--; }
-        if (engines & GAME_B && fuel) { vx -= PUSH; vy -= THRUST; fuel--; }
+        if (game_paddled) engines = throttle();
+        else {
+            engines = game_held;
+            if (!fuel) engines = 0;
+            if (engines & GAME_A) { vx += PUSH; vy -= THRUST; fuel--; }
+            if (engines & GAME_B && fuel) { vx -= PUSH; vy -= THRUST; fuel--; }
+        }
+        set_led(fuel > 100 ? GFX_LED_ON : GFX_LED_FAST);
         vy += GRAVITY;
         if (vy < -128) vy = -128;
         x += vx;
@@ -217,6 +261,7 @@ static void fly(void)
         if (sy + SHIP_H >= g) {       /* touched the ground */
             sy = g - SHIP_H;
             flames = 0;
+            quiet();
             i = pad_below();
             if (i && vy <= SAFE_DOWN && vx <= SAFE_SIDE && vx >= -SAFE_SIDE) landed = i;
             draw_ship();
@@ -230,7 +275,7 @@ static void fly(void)
         update_status();
         LEDS = (uint8_t)(fuel >> 1);
         game_frame();
-        if (game_quit) return;
+        if (game_quit) { quiet(); return; }
     }
 }
 
@@ -240,6 +285,7 @@ static void explode(void)
 
     for (r = 4; r < 24; r += 4) {
         gfx_fill_circle(sx + 8, sy + 8, r, r & 4 ? GFX_YELLOW : GFX_RED);
+        game_sound(52 - r, 80);
         game_wait(2);
     }
 }
@@ -271,16 +317,20 @@ static void play(void)
             score += points;
             if (level < 200) level++;
             game_centre(60, "LANDED", GFX_GREEN, C_SKY, 3);
+            set_led(GFX_LED_SLOW);
+            game_sound(76, 150);
         } else {
             explode();
             ships--;
             game_centre(60, "CRASHED", GFX_RED, C_SKY, 3);
+            set_led(GFX_LED_OFF);
         }
         if (score > best) best = score;
         status();
         update_status();
         game_wait(40);
     }
+    set_led(GFX_LED_OFF);
     if (game_quit) return;
     game_centre(95, "SCORE", GFX_WHITE, C_SKY, 2);
     game_number(140, 115, score, GFX_YELLOW, C_SKY);
@@ -292,7 +342,7 @@ static void play(void)
 int main(void)
 {
     game_start();
-    while (game_title("LANDER", "Left and right button: engines, both: straight up", "Land on a green pad while the light is green"))
+    while (game_title("LANDER", "Buttons: engines. Paddle: throttle, buttons steer", "Land on a green pad while the light is green"))
         play();
     game_end();
     return 0;

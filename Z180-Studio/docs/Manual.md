@@ -400,6 +400,9 @@ that a program uses the buttons.
 **Lander.** The left engine pushes the ship up and to the right, the right one up and to the left, both push it
 straight up. Land on a green pad while the light beside SPEED is green. The wide pad counts 50 points,
 the narrow one 100, plus the remaining fuel. Every landing makes the ground rougher, then the pads narrower. Three ships.
+With a paddle (8.4b: the slider under the display, the poti of the HHB handheld) the paddle is the throttle of the main
+engine - about a third of the way holds the ship - and the buttons push it sideways; the engine sounds, and the display's
+LED blinks when the fuel runs low.
 
 **Cave Glider.** Hold a button to rise, let it go to sink. Every rock passed counts one point, a crystal three. The
 gap becomes narrower with every point, the speed grows every 16 points. The LEDs show the points.
@@ -424,7 +427,9 @@ button B a game for two players with one button each: a press turns to the right
 
 **Safe Cracker.** The pointer of a dial turns; press when it is on the green mark. Three numbers open a safe; after each
 number the pointer turns the other way and faster, and with every safe the mark becomes narrower. A press beside the mark
-costs one of three tries.
+costs one of three tries. With a dial (8.4b: the mouse wheel over the display, the encoder of the HHB handheld) the player
+turns the pointer, one number per step, and the mark is hidden: the click sounds deeper and the display's LED lights on
+the mark.
 
 **Ice Rider.** The rider slides down the slope at an angle; a press changes the direction. Ride between the trees, through the
 red flags (5 points); every slope counts 10 and makes the rider faster and the free way narrower. Every slope has a free way.
@@ -765,6 +770,27 @@ flicker. `gfx_show()` says that the picture is complete: from the first one on, 
 pictures. A program that stops using it for 0.4 s gets the normal display again. The CYD draws at once.
 
 `game.h` (9.14a) does both.
+
+### 8.4b Paddle, dial, LED and sound
+
+The MOUSE frame's parameter is a set of inputs: 1 the next click, 2 the buttons (both as before), 4 a paddle, 8 a dial;
+`gfx_inputs(GFX_IN_BUTTONS | GFX_IN_PADDLE)` asks for two at once. Z180 Studio shows a slider under the display while a
+program wants the paddle, and the mouse wheel over the display turns the dial; the HHB-Z180 handheld uses its poti and
+its encoder. Their values arrive as console input:
+
+- paddle: 0Eh and the value 00..FF as 2 hex digits,
+- dial: 0Fh and the position modulo 256 as 2 hex digits,
+
+as soon as the program asks, at every change and again every 0.5 s. The values are absolute, so a lost character does no
+harm. A display without them - the CYD, Z180 Studio before 1.9 - never sends them, and an older game never asks.
+
+The LED frame switches the display's LED (Studio: the lamp beside the display's title; the handheld: its LED button):
+off, on, blinking slowly or fast. The SOUND frame plays a MIDI note (21..108, 69 = 440 Hz) as a square wave for a
+time in ms, 0 = until the next one; note 0 is silence. The speaker button on the display switches Studio's sound off.
+
+`game.h` reads paddle and dial for the game (`#define GAME_INPUTS` before the include, 9.14a) and sends LED and SOUND
+frames only once the display has reported a paddle or a dial - older displays would show them as text. Lander and Safe
+Cracker (4.6) use them.
 
 ### 8.5 Speed
 
@@ -1109,8 +1135,10 @@ RGB565).
 | `FILLTRIANGLE` | 18h x0 y0 x1 y1 x2 y2 c | filled triangle |
 | `TEXT` | 19h x y fg bg size text | text in the 5x7 font, cell 6 x 8 times size; fg = bg: transparent |
 | `BITMAP` | 1Ah x y w(1) h(1) fg bg bits | 1 bit per pixel, MSB left, rows padded to whole bytes; fg = bg: transparent |
-| `MOUSE` | 1Bh mode(1) | 1: send the next click on the display as console input (1Dh, x as 3 and y as 2 hex digits); 2: button mode, send 1Ch + buttons held (1 = A, 2 = B) at every change; 0: off |
+| `MOUSE` | 1Bh mask(1) | the inputs wanted, a set: 1 the next click on the display as console input (1Dh, x as 3 and y as 2 hex digits); 2 button mode, 1Ch + buttons held (1 = A, 2 = B) at every change; 4 paddle, 0Eh + 2 hex digits; 8 dial, 0Fh + position modulo 256 as 2 hex digits (8.4b); 0: off |
 | `SHOW` | 1Ch | the picture is complete: show it now; without it for 0.4 s the display shows every frame at once |
+| `LED` | 1Dh state(1) | the display's LED: 0 off, 1 on, 2 blinks slowly, 3 blinks fast (8.4b) |
+| `SOUND` | 1Eh note(1) ms | MIDI note 21..108 as a square wave for ms (0 = until the next SOUND); note 0 = silence (8.4b) |
 
 ### 9.13 Graphics in C (gfx.h)
 
@@ -1131,6 +1159,10 @@ RGB565).
 | `gfx_mouse` | gfx_mouse(on) | MOUSE: 1 asks for the next click (8.4) |
 | `gfx_get_click` | gfx_get_click(&x, &y) | the position, after GFX_CLICK was read with scm_getc |
 | `gfx_buttons` | gfx_buttons(on) | button mode: the input contains GFX_BUTTONS + 1 (A) + 2 (B) at every change (8.4a) |
+| `gfx_inputs` | gfx_inputs(mask) | MOUSE with a set: GFX_IN_CLICK, GFX_IN_BUTTONS, GFX_IN_PADDLE, GFX_IN_DIAL; 0 = off (8.4b) |
+| `gfx_led` | gfx_led(state) | LED: GFX_LED_OFF, GFX_LED_ON, GFX_LED_SLOW, GFX_LED_FAST |
+| `gfx_sound` | gfx_sound(note, ms) | SOUND: MIDI note for ms, 0 = until the next; note 0 = silence |
+| `GFX_PADDLE` | GFX_PADDLE GFX_DIAL | the input characters 0Eh and 0Fh before 2 hex digits (game.h reads them) |
 | `gfx_show` | gfx_show() | SHOW: the picture is complete |
 | `gfx_count` | extern uint16_t gfx_count | bytes sent so far |
 | `GFX_RGB` | GFX_RGB(r, g, b) | RGB565 colour from 8-bit components |
@@ -1163,12 +1195,18 @@ in ms the program itself needs for a picture.
 
 | Name | Code | Description |
 |---|---|---|
-| `game_start` | game_start() | timer, button mode |
-| `game_end` | game_end() | button mode off, black display |
+| `GAME_INPUTS` | #define GAME_INPUTS (GFX_IN_BUTTONS \| GFX_IN_PADDLE) | before the include: the inputs asked for (default the buttons) |
+| `game_start` | game_start() | timer, inputs (button mode) |
+| `game_end` | game_end() | inputs off, sound off, black display |
 | `game_frame` | game_frame() | shows the picture, waits until it has lasted GAME_MS (40 ms), reads the buttons |
 | `game_held` | uint8_t game_held | buttons held: GAME_A, GAME_B, GAME_BOTH |
 | `game_pressed` | uint8_t game_pressed | buttons pressed since the last picture |
 | `game_quit` | uint8_t game_quit | Q or Esc was typed |
+| `game_paddle` | uint8_t game_paddle | the paddle 0..255, once `game_paddled` is set |
+| `game_dial` | int8_t game_dial | steps of the dial in the last picture, once `game_dialed` is set |
+| `game_extras` | uint8_t game_extras | the display has reported a paddle or a dial: it knows LED and SOUND |
+| `game_led` | game_led(state) | gfx_led on a display that knows it |
+| `game_sound` | game_sound(note, ms) | gfx_sound on a display that knows it |
 | `game_poll` | game_poll() | reads the input now (in long calculations) |
 | `game_wait` | game_wait(frames) | that many pictures |
 | `game_button` | uint8_t game_button() | waits for a new press; 0 = the player leaves |

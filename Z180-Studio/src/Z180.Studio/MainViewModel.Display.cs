@@ -51,7 +51,8 @@ public sealed partial class MainViewModel
         RefreshDisplay();
         // pictures and buttons of games: much faster than the 20 Hz of the other cards
         _displayTimer = new DispatcherTimer(DispatcherPriority.Render, _ui) { Interval = TimeSpan.FromMilliseconds(15) };
-        _displayTimer.Tick += (_, _) => { RefreshDisplay(); SendButtons(); };
+        _displayTimer.Tick += (_, _) => { RefreshDisplay(); SendButtons(); SendExtras(); ShowLed(); };
+        Display.Sound += (note, ms) => { if (SoundOn) _tone.Play(note, ms); };
         _displayTimer.Start();
     }
 
@@ -136,8 +137,81 @@ public sealed partial class MainViewModel
             _buttons.Reset();
             return;
         }
+        if (_extrasBusy) return;                         // a paddle or dial message is going out byte by byte
         byte? b = _buttons.Next(_mouseButtons | _keyButtons | _scriptButtons, Environment.TickCount64);
         if (b != null) Target.SendConsole(new[] { b.Value });
+    }
+
+    // ---- paddle, dial, LED, sound (MOUSE bits 4 and 8, LED and SOUND frames) ----------------
+
+    private readonly InputReporter _inputs = new();
+    private readonly SquareTone _tone = new();
+    private bool _extrasBusy, _paddleMode, _dialMode, _ledOn, _soundOn = true;
+
+    /// <summary>The program wants the paddle: the slider under the display.</summary>
+    public bool PaddleMode { get => _paddleMode; private set => Set(ref _paddleMode, value); }
+
+    /// <summary>The program wants the dial: the mouse wheel over the display.</summary>
+    public bool DialMode { get => _dialMode; private set => Set(ref _dialMode, value); }
+
+    /// <summary>The paddle, 0..255 (the HHB's poti).</summary>
+    public int PaddleValue
+    {
+        get => _inputs.Paddle;
+        set { _inputs.Paddle = Math.Clamp(value, 0, 255); OnPropertyChanged(nameof(PaddleValue)); }
+    }
+
+    /// <summary>The dial's position (the HHB's encoder), changed by the mouse wheel.</summary>
+    public int DialPosition => _inputs.Dial;
+
+    public void DialStep(int steps)
+    {
+        if (!DialMode) return;
+        _inputs.Dial += steps;
+        OnPropertyChanged(nameof(DialPosition));
+    }
+
+    /// <summary>The LED frame's lamp, lit now (blinking included).</summary>
+    public bool LedOn { get => _ledOn; private set => Set(ref _ledOn, value); }
+
+    /// <summary>SOUND frames are played.</summary>
+    public bool SoundOn
+    {
+        get => _soundOn;
+        set { if (Set(ref _soundOn, value) && !value) _tone.Play(0, 0); }
+    }
+
+    private async void SendExtras()
+    {
+        bool running = Target.State == TargetState.Running;
+        PaddleMode = running && Display.PaddleMode;
+        DialMode = running && Display.DialMode;
+        if (_extrasBusy) return;
+        if (!PaddleMode && !DialMode)
+        {
+            _inputs.Reset();
+            return;
+        }
+        byte[]? message = _inputs.Next(PaddleMode, DialMode, Environment.TickCount64);
+        if (message == null) return;
+        _extrasBusy = true;
+        try
+        {
+            var target = Target;
+            foreach (byte b in message)
+            {
+                // one by one, as the click: the program reads them by polling, the boards have no handshake
+                target.SendConsole(new[] { b });
+                await Task.Delay(5);
+            }
+        }
+        finally { _extrasBusy = false; }
+    }
+
+    private void ShowLed()
+    {
+        long t = Environment.TickCount64;
+        LedOn = Display.LedState switch { 1 => true, 2 => t % 1000 < 500, 3 => t % 250 < 125, _ => false };
     }
 
     private void SaveDisplay()

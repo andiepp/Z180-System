@@ -69,6 +69,32 @@ void gfx_get_click(int16_t *x, int16_t *y);
 
 void gfx_buttons(uint8_t on);
 
+/* Inputs as a set (Z180 Studio 1.9, HHB-Z180 handheld): gfx_inputs(GFX_IN_BUTTONS | GFX_IN_PADDLE) asks for the
+   buttons and the paddle at once; gfx_inputs(0) ends all. A display that knows them answers
+     paddle: GFX_PADDLE + 2 hex digits, 00..FF  (HHB: the poti; Studio: the slider under the display)
+     dial:   GFX_DIAL + 2 hex digits, the position modulo 256  (HHB: the encoder; Studio: the mouse wheel)
+   on a change and again every 0.5 s. game.h reads them; older displays never send them. */
+#define GFX_IN_CLICK    1
+#define GFX_IN_BUTTONS  2
+#define GFX_IN_PADDLE   4
+#define GFX_IN_DIAL     8
+#define GFX_PADDLE   0x0E
+#define GFX_DIAL     0x0F
+
+void gfx_inputs(uint8_t mask);
+
+/* The display's LED (HHB: the LED button; Studio: a lamp): GFX_LED_OFF, _ON, _SLOW, _FAST (blinking).
+   Sound: a MIDI note (21..108, 69 = 440 Hz) as a square wave for ms milliseconds, ms 0 = until the next
+   gfx_sound, note 0 = silence. Older displays (the CYD, Studio before 1.9) do not know these frames and
+   may show them as text: game.h sends them only after the display has reported a paddle or a dial. */
+#define GFX_LED_OFF   0
+#define GFX_LED_ON    1
+#define GFX_LED_SLOW  2
+#define GFX_LED_FAST  3
+
+void gfx_led(uint8_t state);
+void gfx_sound(uint8_t note, uint16_t ms);
+
 /* The picture is complete. From the first gfx_show on Z180 Studio shows only complete pictures (no
    flicker); without gfx_show for 0.4 s it shows everything at once again. */
 void gfx_show(void);

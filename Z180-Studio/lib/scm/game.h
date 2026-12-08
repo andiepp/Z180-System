@@ -18,6 +18,13 @@
  * Buttons: A = left mouse button on the display, Left key, joystick left; B = the right ones; both =
  * Space or Up key, joystick up or fire. The keys need the console or the display window in front.
  * In another terminal: a = A, d = B, space = both (for a short time). Q or Esc leaves the game.
+ *
+ * Paddle and dial (Z180 Studio 1.9, the HHB-Z180 handheld), optional: before the include
+ *   #define GAME_INPUTS (GFX_IN_BUTTONS | GFX_IN_PADDLE)       or  | GFX_IN_DIAL
+ * game_paddle is then the paddle 0..255 (HHB poti, Studio slider) once game_paddled is set, game_dial the
+ * steps of the dial in the last picture (HHB encoder, Studio mouse wheel) once game_dialed is set. A display
+ * without them never reports: play with the buttons as before. game_led and game_sound drive the display's
+ * LED and sound, but only on a display that has reported a paddle or a dial (game_extras).
  */
 #ifndef GAME_H
 #define GAME_H
@@ -27,6 +34,11 @@
 #define GAME_A     1
 #define GAME_B     2
 #define GAME_BOTH  3
+
+/* Inputs asked for in game_start (gfx.h: GFX_IN_...) */
+#ifndef GAME_INPUTS
+#define GAME_INPUTS  GFX_IN_BUTTONS
+#endif
 
 /* Time of a picture in ms: 25 pictures per second. A picture can send about 400 bytes on the SC126 and
    200 on the aZ80 (57600 baud); more take longer. */
@@ -46,6 +58,59 @@ static uint16_t game_seed = 1;
 
 static uint8_t game_pad, game_tap, game_taps;
 
+static uint8_t game_paddle = 128;  /* paddle 0..255 */
+static uint8_t game_paddled;     /* the display has reported a paddle */
+static int8_t game_dial;         /* dial steps in the last picture */
+static uint8_t game_dialed;      /* the display has reported a dial */
+static uint8_t game_extras;      /* the display knows paddle, dial, LED and sound */
+static uint8_t game_dial_pos, game_dial_last;
+static uint8_t game_in_kind, game_in_digits, game_in_value;    /* GFX_PADDLE / GFX_DIAL message being read */
+
+/* One character of a paddle or dial message (2 hex digits); 0 = not part of one. */
+static uint8_t game_message(uint8_t c)
+{
+    static uint8_t d;
+
+    if (game_in_kind) {
+        if (c >= '0' && c <= '9') d = c - '0';
+        else if (c >= 'A' && c <= 'F') d = c - 'A' + 10;
+        else {
+            game_in_kind = 0;                   /* broken (a lost byte): c is an ordinary character */
+            return 0;
+        }
+        game_in_value = (uint8_t)(game_in_value << 4 | d);
+        if (++game_in_digits < 2) return 1;
+        if (game_in_kind == GFX_PADDLE) {
+            game_paddle = game_in_value;
+            game_paddled = 1;
+        } else {
+            if (!game_dialed) game_dial_last = game_in_value;
+            game_dial_pos = game_in_value;
+            game_dialed = 1;
+        }
+        game_extras = 1;
+        game_in_kind = 0;
+        return 1;
+    }
+    if (c == GFX_PADDLE || c == GFX_DIAL) {
+        game_in_kind = c;
+        game_in_digits = game_in_value = 0;
+        return 1;
+    }
+    return 0;
+}
+
+/* The display's LED and sound (gfx.h), only on a display that knows them. */
+static void game_led(uint8_t state)
+{
+    if (game_extras) gfx_led(state);
+}
+
+static void game_sound(uint8_t note, uint16_t ms)
+{
+    if (game_extras) gfx_sound(note, ms);
+}
+
 /* Reads everything that has arrived. Called by game_frame; call it in long calculations as well. */
 static void game_poll(void)
 {
@@ -54,6 +119,7 @@ static void game_poll(void)
     game_seed++;
     while (scm_kbhit()) {
         c = (uint8_t)scm_getc();
+        if (game_message(c)) continue;
         if ((c & 0xFC) == GFX_BUTTONS) game_pad = c & 3;
         else if (c == 'q' || c == 'Q' || c == 27) game_quit = 1;
         else {
@@ -119,13 +185,16 @@ static void game_start(void)
     game_last = game_clock();
 #endif
     gfx_device(GFX_CONSOLE);
-    gfx_buttons(1);
     game_held = game_pressed = game_quit = game_pad = game_taps = 0;
+    game_paddled = game_dialed = game_extras = game_in_kind = 0;
+    game_dial = 0;
+    gfx_inputs(GAME_INPUTS);
 }
 
 static void game_end(void)
 {
-    gfx_buttons(0);
+    if (game_extras) gfx_sound(0, 0);
+    gfx_inputs(0);
     gfx_clear(GFX_BLACK);
     gfx_show();
     LEDS = 0;
@@ -160,6 +229,8 @@ static void game_frame(void)
     } while ((uint16_t)(game_last - now) < (uint16_t)(GAME_MS * 921UL));
     game_last = now;
 #endif
+    game_dial = (int8_t)(game_dial_pos - game_dial_last);
+    game_dial_last = game_dial_pos;
 }
 
 /* Waits some pictures. */

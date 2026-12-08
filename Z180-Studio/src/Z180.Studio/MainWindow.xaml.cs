@@ -343,6 +343,7 @@ public partial class MainWindow : Window
         image.MouseDown += Display_MouseDown;
         image.MouseUp += Display_MouseUp;
         image.LostMouseCapture += Display_LostCapture;
+        image.MouseWheel += Display_MouseWheel;
         image.SetBinding(CursorProperty, new Binding(nameof(MainViewModel.DisplayCursor)) { Source = _vm });
         var w = new Window
         {
@@ -374,6 +375,14 @@ public partial class MainWindow : Window
         if (e.ChangedButton != MouseButton.Left) return;
         Point p = e.GetPosition(image);
         _vm.DisplayClick((int)(p.X * 320 / image.ActualWidth), (int)(p.Y * 240 / image.ActualHeight));
+        e.Handled = true;
+    }
+
+    /// <summary>The mouse wheel turns the dial (MOUSE bit 8): one notch = one step, right = up.</summary>
+    private void Display_MouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        if (!_vm.DialMode) return;
+        _vm.DialStep(e.Delta > 0 ? 1 : -1);
         e.Handled = true;
     }
 

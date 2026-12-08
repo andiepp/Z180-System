@@ -26,10 +26,12 @@ public static class GfxProtocol
     public const byte FillTriangle = 0x18;  // x0 y0 x1 y1 x2 y2 c
     public const byte Text = 0x19;          // x y fg bg size(1) chars...   (fg == bg: transparent)
     public const byte Bitmap = 0x1A;        // x y w(1) h(1) fg bg rows...  1 bit per pixel, MSB left, rows padded to bytes
-    public const byte Mouse = 0x1B;         // mode(1)                      1: send the next click on the display, 2: button mode, 0: off
+    public const byte Mouse = 0x1B;         // mask(1)                      inputs wanted: 1 the next click, 2 buttons, 4 paddle, 8 dial; 0 off
     public const byte Show = 0x1C;          //                              the picture is complete: show it now
+    public const byte Led = 0x1D;           // state(1)                     0 off, 1 on, 2 blinks slowly, 3 blinks fast
+    public const byte Sound = 0x1E;         // note(1) ms                   MIDI note 21..108 as a square wave (ms 0: until the next), note 0: silence
 
-    public const byte MouseOff = 0, MouseClick = 1, MouseButtons = 2;
+    public const byte MouseOff = 0, MouseClick = 1, MouseButtons = 2, MousePaddle = 4, MouseDial = 8;
 
     /// <summary>
     /// Button mode, console input: this byte + the buttons held down (bit 0 = A left, bit 1 = B right), sent on
@@ -45,6 +47,27 @@ public static class GfxProtocol
 
     public static byte[] Click(int x, int y) =>
         System.Text.Encoding.ASCII.GetBytes($"{(char)ClickEvent}{Math.Clamp(x, 0, Width - 1):X3}{Math.Clamp(y, 0, Height - 1):X2}");
+
+    /// <summary>
+    /// The paddle as console input (MOUSE mask 4): this byte + the value 0..255 as 2 hex digits, on a change and
+    /// repeated every 0.5 s.
+    /// </summary>
+    public const byte PaddleEvent = 0x0E;
+
+    /// <summary>
+    /// The dial as console input (MOUSE mask 8): this byte + its position modulo 256 as 2 hex digits (absolute,
+    /// so a lost message loses no step), on a change and repeated every 0.5 s.
+    /// </summary>
+    public const byte DialEvent = 0x0F;
+
+    public static byte[] Paddle(int value) =>
+        System.Text.Encoding.ASCII.GetBytes($"{(char)PaddleEvent}{Math.Clamp(value, 0, 255):X2}");
+
+    public static byte[] Dial(int position) =>
+        System.Text.Encoding.ASCII.GetBytes($"{(char)DialEvent}{position & 0xFF:X2}");
+
+    /// <summary>Frequency of a MIDI note in Hz.</summary>
+    public static double NoteHz(int note) => 440.0 * Math.Pow(2, (note - 69) / 12.0);
 
     /// <summary>Parameter bytes of the fixed-size commands, -1 for variable ones, null if unknown.</summary>
     public static int? ParameterBytes(byte command) => command switch
@@ -63,6 +86,8 @@ public static class GfxProtocol
         Bitmap => -1,
         Mouse => 1,
         Show => 0,
+        Led => 1,
+        Sound => 3,
         _ => null,
     };
 
@@ -80,7 +105,8 @@ public static class GfxProtocol
     {
         Ship => "SHIP", Clear => "CLEAR", Pixel => "PIXEL", Line => "LINE", Rect => "RECT", FillRect => "FILLRECT",
         Circle => "CIRCLE", FillCircle => "FILLCIRCLE", Triangle => "TRIANGLE", FillTriangle => "FILLTRIANGLE",
-        Text => "TEXT", Bitmap => "BITMAP", Mouse => "MOUSE", Show => "SHOW", _ => $"{command:X2}h",
+        Text => "TEXT", Bitmap => "BITMAP", Mouse => "MOUSE", Show => "SHOW", Led => "LED", Sound => "SOUND",
+        _ => $"{command:X2}h",
     };
 
     /// <summary>RGB565 from 8-bit components.</summary>

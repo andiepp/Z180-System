@@ -26,6 +26,11 @@ public class GameTests(ITestOutputHelper output)
         private readonly BuildResult _build;
         private readonly ButtonSender _buttons = new();
 
+        /// <summary>Paddle and dial as a display that knows them (Studio 1.9, HHB) reports them; off by default.</summary>
+        public readonly InputReporter Inputs = new();
+        public bool Report;
+        public readonly List<(int Note, int Ms)> Sounds = new();
+
         public Game(BuildResult build, SystemKind system)
         {
             _build = build;
@@ -49,6 +54,7 @@ public class GameTests(ITestOutputHelper output)
                 _runUntil = m.Board.RunUntil;
             }
             _decoder.Frame += f => Display.Execute(f);
+            Display.Sound += (note, ms) => Sounds.Add((note, ms));
             Machine.ConsoleOutput += b => { Bytes++; if (Display.ButtonMode) LongestPause = Math.Max(LongestPause, Machine.Seconds - _lastByte); _lastByte = Machine.Seconds; Text.Append(Encoding.Latin1.GetString(_decoder.Feed(new[] { b }))); };
             foreach (var seg in build.Image)
                 for (int i = 0; i < seg.Data.Length; i++) Machine.Poke((ushort)(seg.Address + i), seg.Data[i]);
@@ -67,6 +73,7 @@ public class GameTests(ITestOutputHelper output)
         {
             byte? b = _buttons.Next(buttons, Machine.Seconds * 1000);
             if (b != null) Machine.ConsoleReceive(new[] { b.Value });
+            if (Report && Inputs.Next(Display.PaddleMode, Display.DialMode, Machine.Seconds * 1000) is { } m) Machine.ConsoleReceive(m);
             long n = Display.Pictures;
             return RunUntil(() => Display.Pictures > n, seconds);
         }
@@ -446,6 +453,79 @@ public class GameTests(ITestOutputHelper output)
         Assert.Equal(5, g.Byte("wins", 1));
         Assert.Equal(0, g.Byte("wins", 0));
         for (int i = 0; i < 60; i++) g.Picture(0, 8);
+        await Quit(g);
+    }
+
+    /// <summary>Lander with a paddle (Studio 1.9, HHB poti): the paddle is the throttle, the engine sounds, the LED is on.</summary>
+    [Fact]
+    public async Task Lander_paddle_is_the_throttle()
+    {
+        var g = await Start("lander", SystemKind.Sc126);
+        Assert.True(g.Display.PaddleMode);
+        g.Report = true;
+        g.Inputs.Paddle = 0;
+        for (int i = 0; i < 4; i++) g.Picture(1);
+        for (int i = 0; i < 8; i++) g.Picture(0);
+        Assert.Equal(1, g.Byte("game_paddled"));
+        Assert.Equal(1, g.Byte("game_extras"));
+        // engine off: the ship falls
+        short y0 = g.Word("y");
+        for (int i = 0; i < 10; i++) g.Picture(0);
+        Assert.True(g.Word("y") > y0, "falls without throttle");
+        Assert.Equal(1, g.Display.LedState);
+        // full throttle: it climbs, the engine sounds
+        g.Inputs.Paddle = 255;
+        for (int i = 0; i < 25; i++) g.Picture(0);
+        short vy = g.Word("vy");
+        Assert.True(vy < 0, $"climbs at full throttle, vy {vy}");
+        Assert.Contains(g.Sounds, s => s.Note == 28 + (255 >> 3) && s.Ms == 0);
+        output.WriteLine($"vy {vy}, fuel {g.Word("fuel")}, sounds {string.Join(" ", g.Sounds)}");
+        // hover: about a third
+        g.Inputs.Paddle = 0;
+        for (int i = 0; i < 6; i++) g.Picture(0);
+        Assert.Contains(g.Sounds, s => s.Note == 0);
+        output.WriteLine(GraphicsTests.SaveScreenshot(g.Display, "lander-paddle.ppm"));
+        await Quit(g);
+        Assert.Equal(0, g.Display.LedState);
+    }
+
+    /// <summary>Safe Cracker with a dial (Studio 1.9, HHB encoder): the dial turns the pointer, the mark is hidden,
+    /// the LED lights on it.</summary>
+    [Fact]
+    public async Task Safe_cracker_dial_turns_the_pointer()
+    {
+        var g = await Start("safe", SystemKind.Sc126);
+        Assert.True(g.Display.DialMode);
+        g.Report = true;
+        g.Inputs.Dial = 40;
+        for (int i = 0; i < 4; i++) g.Picture(0);
+        Assert.Equal(1, g.Byte("game_dialed"));
+        for (int i = 0; i < 4; i++) g.Picture(1);
+        for (int i = 0; i < 8; i++) g.Picture(0);
+        Assert.Equal(1, g.Byte("hidden"));
+        ushort a0 = (ushort)g.Word("angle");
+        for (int i = 0; i < 10; i++) g.Picture(0);
+        Assert.Equal(a0, (ushort)g.Word("angle"));                       // still without the dial
+        // turn to the mark, one step per picture
+        int steps = 0;
+        while (steps < 120)
+        {
+            int diff = (sbyte)(byte)(((ushort)g.Word("angle") >> 8) - g.Byte("target"));
+            if (Math.Abs(diff) <= 1) break;
+            g.Inputs.Dial += diff < 0 ? 1 : -1;
+            steps++;
+            g.Picture(0);
+            g.Picture(0);
+        }
+        for (int i = 0; i < 4; i++) g.Picture(0);
+        output.WriteLine($"{steps} steps, angle {(ushort)g.Word("angle") >> 8}, target {g.Byte("target")}, sounds {g.Sounds.Count}");
+        Assert.Equal(1, g.Display.LedState);                            // on the mark
+        Assert.Contains(g.Sounds, s => s.Note == 84);
+        Assert.Contains(g.Sounds, s => s.Note == 96);
+        g.Picture(1);
+        for (int i = 0; i < 6; i++) g.Picture(0);
+        Assert.Equal(1, g.Byte("digit"));
+        output.WriteLine(GraphicsTests.SaveScreenshot(g.Display, "safe-dial.ppm"));
         await Quit(g);
     }
 

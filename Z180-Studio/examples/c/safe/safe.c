@@ -2,11 +2,15 @@
    The pointer of the dial turns; press when it is on the green mark. Three numbers open a safe. The
    pointer turns back after each number and becomes faster. Started from SCM with  g 8000
 
-   Any button: mouse button on the display, Space or an arrow key, joystick. */
+   Any button: mouse button on the display, Space or an arrow key, joystick.
+
+   With a dial (the encoder of the HHB handheld, the mouse wheel over Z180 Studio's display) the player turns
+   the pointer and the mark is hidden: the click sounds deeper and the display's LED lights on the mark. */
 #include "scm.h"
 #include "gfx.h"
 #define GAME_WORK 4
 #define GAME_SINE
+#define GAME_INPUTS (GFX_IN_BUTTONS | GFX_IN_DIAL)
 #include "game.h"
 
 #define C_BACK   GFX_RGB(20, 24, 32)
@@ -32,6 +36,8 @@ static uint8_t opened, digit, tries, safes;
 static uint8_t numbers[DIGITS];
 static uint16_t score, best;
 static int16_t hand_x, hand_y;        /* end of the pointer as drawn */
+static uint8_t hidden;                /* dial: the player turns the pointer, the mark is not drawn */
+static uint8_t led;
 
 static int16_t at_x(uint8_t a, uint8_t r)
 {
@@ -49,6 +55,7 @@ static void draw_mark(uint16_t c)
 {
     uint8_t a = target - (width >> 1), b = target + (width >> 1);
 
+    if (hidden) return;
     gfx_fill_triangle(at_x(a, MARK_IN), at_y(a, MARK_IN), at_x(a, MARK_OUT), at_y(a, MARK_OUT), at_x(b, MARK_OUT), at_y(b, MARK_OUT), c);
     gfx_fill_triangle(at_x(a, MARK_IN), at_y(a, MARK_IN), at_x(b, MARK_IN), at_y(b, MARK_IN), at_x(b, MARK_OUT), at_y(b, MARK_OUT), c);
 }
@@ -99,6 +106,11 @@ static void status(void)
     LEDS = (uint8_t)score;
 }
 
+static void set_led(uint8_t state)
+{
+    if (state != led) { led = state; game_led(state); }
+}
+
 /* ---- play ------------------------------------------------------------------------------------- */
 
 static void new_mark(void)
@@ -142,7 +154,10 @@ static void open_door(void)
     uint8_t i;
 
     game_centre(190, "OPEN", C_MARK, C_BACK, 3);
+    set_led(GFX_LED_SLOW);
+    game_sound(72, 120);
     for (i = 0; i < 12; i++) {
+        if (i == 3) game_sound(79, 250);
         gfx_fill_rect(CX - FACE - 8 + i * 8, CY - FACE - 8, 8, 2 * FACE + 16, GFX_RGB(240, 200, 60));
         game_frame();
     }
@@ -156,6 +171,7 @@ static void play(void)
     score = 0;
     safes = 0;
     tries = 3;
+    hidden = game_dialed;
     gfx_clear(C_BACK);
     gfx_fill_rect(0, 0, 320, TOP, GFX_BLACK);
     gfx_text(4, 3, "SCORE", GFX_WHITE, GFX_BLACK, 1);
@@ -165,6 +181,7 @@ static void play(void)
     game_number(284, 3, best, GFX_YELLOW, GFX_BLACK);
     new_safe();
     status();
+    if (hidden) game_centre(228, "Turn the dial - listen, and watch the LED", GFX_GREY, C_BACK, 1);
     while (tries) {
         game_frame();
         if (game_quit) return;
@@ -172,6 +189,7 @@ static void play(void)
             if (on_mark()) {
                 numbers[digit++] = (uint8_t)(((uint16_t)target * 100) >> 8);
                 score += 1 + safes;
+                game_sound(76, 120);
                 draw_numbers();
                 draw_mark(C_FACE);
                 if (digit == DIGITS) {
@@ -188,13 +206,20 @@ static void play(void)
             } else {
                 tries--;
                 draw_mark(GFX_RED);
+                set_led(GFX_LED_FAST);
+                game_sound(40, 300);
                 game_wait(8);
                 draw_mark(C_MARK);
             }
             status();
         }
         old = (uint8_t)(angle >> 8);
-        angle += speed;
+        if (hidden) {
+            /* one step of the dial = one number of the 100 on the dial */
+            angle += (int16_t)game_dial * 655;
+            set_led(on_mark() ? GFX_LED_ON : GFX_LED_OFF);
+            if (game_dial) game_sound(on_mark() ? 84 : 96, 12);
+        } else angle += speed;
         if ((uint8_t)(angle >> 8) == old) continue;
         draw_hand(C_FACE);
         hand_x = at_x((uint8_t)(angle >> 8), HAND);
@@ -205,7 +230,10 @@ static void play(void)
     if (score > best) best = score;
     game_number(284, 3, best, GFX_YELLOW, GFX_BLACK);
     game_centre(200, "ALARM!", GFX_RED, C_BACK, 3);
+    set_led(GFX_LED_FAST);
+    game_sound(88, 600);
     game_wait(20);
+    set_led(GFX_LED_OFF);
     game_button();
 }
 
