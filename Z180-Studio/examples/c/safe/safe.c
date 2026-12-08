@@ -5,7 +5,7 @@
    Any button: mouse button on the display, Space or an arrow key, joystick.
 
    With a dial (the encoder of the HHB handheld, the mouse wheel over Z180 Studio's display) the player turns
-   the pointer and the mark is hidden: the click sounds deeper and the display's LED lights on the mark. */
+   the pointer to the green mark; on the mark the click sounds deeper and the display's LED lights. */
 #include "scm.h"
 #include "gfx.h"
 #define GAME_WORK 4
@@ -36,7 +36,7 @@ static uint8_t opened, digit, tries, safes;
 static uint8_t numbers[DIGITS];
 static uint16_t score, best;
 static int16_t hand_x, hand_y;        /* end of the pointer as drawn */
-static uint8_t hidden;                /* dial: the player turns the pointer, the mark is not drawn */
+static uint8_t by_dial;               /* the player turns the pointer with the dial */
 static uint8_t led;
 
 static int16_t at_x(uint8_t a, uint8_t r)
@@ -55,7 +55,6 @@ static void draw_mark(uint16_t c)
 {
     uint8_t a = target - (width >> 1), b = target + (width >> 1);
 
-    if (hidden) return;
     gfx_fill_triangle(at_x(a, MARK_IN), at_y(a, MARK_IN), at_x(a, MARK_OUT), at_y(a, MARK_OUT), at_x(b, MARK_OUT), at_y(b, MARK_OUT), c);
     gfx_fill_triangle(at_x(a, MARK_IN), at_y(a, MARK_IN), at_x(b, MARK_IN), at_y(b, MARK_IN), at_x(b, MARK_OUT), at_y(b, MARK_OUT), c);
 }
@@ -171,7 +170,7 @@ static void play(void)
     score = 0;
     safes = 0;
     tries = 3;
-    hidden = game_dialed;
+    by_dial = game_dialed;
     gfx_clear(C_BACK);
     gfx_fill_rect(0, 0, 320, TOP, GFX_BLACK);
     gfx_text(4, 3, "SCORE", GFX_WHITE, GFX_BLACK, 1);
@@ -181,7 +180,7 @@ static void play(void)
     game_number(284, 3, best, GFX_YELLOW, GFX_BLACK);
     new_safe();
     status();
-    if (hidden) game_centre(228, "Turn the dial - listen, and watch the LED", GFX_GREY, C_BACK, 1);
+    if (by_dial) game_centre(228, "Turn the dial to the green mark and press", GFX_GREY, C_BACK, 1);
     while (tries) {
         game_frame();
         if (game_quit) return;
@@ -214,7 +213,7 @@ static void play(void)
             status();
         }
         old = (uint8_t)(angle >> 8);
-        if (hidden) {
+        if (by_dial) {
             /* one step of the dial = one number of the 100 on the dial */
             angle += (int16_t)game_dial * 655;
             set_led(on_mark() ? GFX_LED_ON : GFX_LED_OFF);

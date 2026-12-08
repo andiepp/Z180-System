@@ -401,7 +401,8 @@ that a program uses the buttons.
 straight up. Land on a green pad while the light beside SPEED is green. The wide pad counts 50 points,
 the narrow one 100, plus the remaining fuel. Every landing makes the ground rougher, then the pads narrower. Three ships.
 With a paddle (8.4b: the slider under the display, the poti of the HHB handheld) the paddle is the throttle of the main
-engine - about a third of the way holds the ship - and the buttons push it sideways; the engine sounds, and the display's
+engine - about a third of the way holds the ship, the flames grow with it - and the buttons push it sideways with a
+small jet on the side of the ship; the engine sounds, and the display's
 LED blinks when the fuel runs low.
 
 **Cave Glider.** Hold a button to rise, let it go to sink. Every rock passed counts one point, a crystal three. The
@@ -428,8 +429,8 @@ button B a game for two players with one button each: a press turns to the right
 **Safe Cracker.** The pointer of a dial turns; press when it is on the green mark. Three numbers open a safe; after each
 number the pointer turns the other way and faster, and with every safe the mark becomes narrower. A press beside the mark
 costs one of three tries. With a dial (8.4b: the mouse wheel over the display, the encoder of the HHB handheld) the player
-turns the pointer, one number per step, and the mark is hidden: the click sounds deeper and the display's LED lights on
-the mark.
+turns the pointer, one number per step, to the green mark; on the mark the click sounds deeper and the display's LED
+lights.
 
 **Ice Rider.** The rider slides down the slope at an angle; a press changes the direction. Ride between the trees, through the
 red flags (5 points); every slope counts 10 and makes the rider faster and the free way narrower. Every slope has a free way.

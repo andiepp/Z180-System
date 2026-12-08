@@ -489,7 +489,7 @@ public class GameTests(ITestOutputHelper output)
         Assert.Equal(0, g.Display.LedState);
     }
 
-    /// <summary>Safe Cracker with a dial (Studio 1.9, HHB encoder): the dial turns the pointer, the mark is hidden,
+    /// <summary>Safe Cracker with a dial (Studio 1.9, HHB encoder): the dial turns the pointer to the mark,
     /// the LED lights on it.</summary>
     [Fact]
     public async Task Safe_cracker_dial_turns_the_pointer()
@@ -502,7 +502,7 @@ public class GameTests(ITestOutputHelper output)
         Assert.Equal(1, g.Byte("game_dialed"));
         for (int i = 0; i < 4; i++) g.Picture(1);
         for (int i = 0; i < 8; i++) g.Picture(0);
-        Assert.Equal(1, g.Byte("hidden"));
+        Assert.Equal(1, g.Byte("by_dial"));
         ushort a0 = (ushort)g.Word("angle");
         for (int i = 0; i < 10; i++) g.Picture(0);
         Assert.Equal(a0, (ushort)g.Word("angle"));                       // still without the dial

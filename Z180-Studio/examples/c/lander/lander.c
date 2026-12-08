@@ -23,7 +23,9 @@
 #define POINTS   41                   /* height of the ground every 8 pixels */
 #define SHIP_W   16
 #define SHIP_H   14
-#define FLAME_H  6
+#define FLAME_H  6                    /* flame of an engine (buttons) */
+#define FLAME_MAX 10                  /* longest flame (full throttle) */
+#define JET_W    4                    /* side jets (paddle mode) */
 #define TOP      14                   /* below the text line */
 #define ONE      64                   /* positions and speeds in 1/64 pixel */
 
@@ -46,7 +48,8 @@ static uint8_t pad_at[2], pad_wide[2];/* first point and width in points; pad 1 
 static int16_t x, y, vx, vy;          /* upper left corner of the ship */
 static int16_t sx, sy;                /* the same in pixels */
 static uint16_t fuel, score, best;
-static uint8_t ships, level, landed, flames;
+static uint8_t ships, level, landed;
+static uint8_t flame_l, flame_r, jets;  /* flame lengths under the left / right engine, side jets (GAME_A / B) */
 static uint16_t thrust_acc;
 static uint8_t fuel_acc, engine_note, led;
 
@@ -178,23 +181,28 @@ static void update_status(void)
 /* ---- paddle: throttle, engine sound, LED ------------------------------------------------------------- */
 
 /* The engines of one picture: the paddle is the main engine (0 .. about 6/64 pixel per picture upwards,
-   gravity is 2), the buttons push sideways. Returns the flames to draw. */
-static uint8_t throttle(void)
+   gravity is 2), the buttons push sideways. Sets the flames: both grow with the throttle, a side jet
+   shows a button. */
+static void throttle(void)
 {
     uint8_t engines = 0, note = 0;
 
+    flame_l = flame_r = 0;
     if (fuel) {
         thrust_acc += (uint16_t)game_paddle * 3;           /* paddle * 3 / 128 per picture, the rest kept */
         vy -= (int16_t)(thrust_acc >> 7);
         thrust_acc &= 127;
         fuel_acc += game_paddle >> 1;                      /* full throttle: 2 per picture, as both buttons */
         while (fuel_acc >= 64 && fuel) { fuel_acc -= 64; fuel--; }
-        if (game_paddle >= 24) { engines = GAME_BOTH; note = 28 + (game_paddle >> 3); }
+        if (game_paddle >= 24) {
+            flame_l = flame_r = 2 + (uint8_t)(((uint16_t)game_paddle * (FLAME_MAX - 1)) >> 8);
+            note = 28 + (game_paddle >> 3);
+        }
         if (game_held & GAME_A && fuel) { vx += PUSH; fuel--; engines |= GAME_A; }
         if (game_held & GAME_B && fuel) { vx -= PUSH; fuel--; engines |= GAME_B; }
     }
+    jets = engines;
     if (note != engine_note) { engine_note = note; game_sound(note, 0); }
-    return engines;
 }
 
 static void set_led(uint8_t state)
@@ -209,24 +217,35 @@ static void quiet(void)
 
 /* ---- flight -------------------------------------------------------------------------------------- */
 
-static void erase_ship(void)
+/* the ship and the flames l, r, j as they are on the screen */
+static void erase_ship(uint8_t l, uint8_t r, uint8_t j)
 {
     gfx_fill_rect(sx, sy, SHIP_W, SHIP_H, C_SKY);
-    if (flames & GAME_A) gfx_fill_rect(sx + 2, sy + SHIP_H, 5, FLAME_H, C_SKY);
-    if (flames & GAME_B) gfx_fill_rect(sx + 9, sy + SHIP_H, 5, FLAME_H, C_SKY);
+    if (l) gfx_fill_rect(sx + 2, sy + SHIP_H, 5, l, C_SKY);
+    if (r) gfx_fill_rect(sx + 9, sy + SHIP_H, 5, r, C_SKY);
+    if (j & GAME_A) gfx_fill_rect(sx - JET_W, sy + 5, JET_W, 5, C_SKY);
+    if (j & GAME_B) gfx_fill_rect(sx + SHIP_W, sy + 5, JET_W, 5, C_SKY);
 }
 
 static void draw_ship(void)
 {
     gfx_bitmap(sx, sy, SHIP_W, SHIP_H, ship, GFX_WHITE, C_SKY);
-    if (flames & GAME_A) gfx_fill_triangle(sx + 2, sy + SHIP_H, sx + 6, sy + SHIP_H, sx + 4, sy + SHIP_H + FLAME_H - 1, C_FLAME);
-    if (flames & GAME_B) gfx_fill_triangle(sx + 9, sy + SHIP_H, sx + 13, sy + SHIP_H, sx + 11, sy + SHIP_H + FLAME_H - 1, C_FLAME);
+    if (flame_l) gfx_fill_triangle(sx + 2, sy + SHIP_H, sx + 6, sy + SHIP_H, sx + 4, sy + SHIP_H + flame_l - 1, C_FLAME);
+    if (flame_r) gfx_fill_triangle(sx + 9, sy + SHIP_H, sx + 13, sy + SHIP_H, sx + 11, sy + SHIP_H + flame_r - 1, C_FLAME);
+    /* side jets: A pushes to the right, so its jet points left */
+    if (jets & GAME_A) gfx_fill_triangle(sx - 1, sy + 5, sx - 1, sy + 9, sx - JET_W, sy + 7, C_FLAME);
+    if (jets & GAME_B) gfx_fill_triangle(sx + SHIP_W, sy + 5, sx + SHIP_W, sy + 9, sx + SHIP_W + JET_W - 1, sy + 7, C_FLAME);
+}
+
+static void no_flames(void)
+{
+    flame_l = flame_r = jets = 0;
 }
 
 /* One flight; landed = pad + 1, 0 = crash. */
 static void fly(void)
 {
-    uint8_t engines, g, i;
+    uint8_t engines, g, i, fl, fr, jt;
 
     x = (int16_t)(20 + game_dice(250)) * ONE;
     y = (TOP + 4) * ONE;
@@ -234,33 +253,37 @@ static void fly(void)
     vy = 0;
     sx = x >> 6;
     sy = y >> 6;
-    flames = 0;
+    no_flames();
     landed = 0;
     thrust_acc = fuel_acc = 0;
     for (;;) {
-        if (game_paddled) engines = throttle();
+        fl = flame_l; fr = flame_r; jt = jets;       /* the flames on the screen, erased below */
+        if (game_paddled) throttle();
         else {
             engines = game_held;
             if (!fuel) engines = 0;
             if (engines & GAME_A) { vx += PUSH; vy -= THRUST; fuel--; }
             if (engines & GAME_B && fuel) { vx -= PUSH; vy -= THRUST; fuel--; }
+            flame_l = engines & GAME_A ? FLAME_H : 0;
+            flame_r = engines & GAME_B ? FLAME_H : 0;
+            jets = 0;
         }
         set_led(fuel > 100 ? GFX_LED_ON : GFX_LED_FAST);
         vy += GRAVITY;
         if (vy < -128) vy = -128;
         x += vx;
         y += vy;
-        if (x < 0) { x = 0; vx = -vx >> 1; }
-        if (x > (320 - SHIP_W) * ONE) { x = (320 - SHIP_W) * ONE; vx = -vx >> 1; }
+        if (x < JET_W * ONE) { x = JET_W * ONE; vx = -vx >> 1; }       /* the side jets stay on the screen */
+        if (x > (320 - SHIP_W - JET_W) * ONE) { x = (320 - SHIP_W - JET_W) * ONE; vx = -vx >> 1; }
         if (y < TOP * ONE) { y = TOP * ONE; if (vy < 0) vy = 0; }
 
-        erase_ship();
+        erase_ship(fl, fr, jt);
         sx = x >> 6;
         sy = y >> 6;
         g = ground_below();
         if (sy + SHIP_H >= g) {       /* touched the ground */
             sy = g - SHIP_H;
-            flames = 0;
+            no_flames();
             quiet();
             i = pad_below();
             if (i && vy <= SAFE_DOWN && vx <= SAFE_SIDE && vx >= -SAFE_SIDE) landed = i;
@@ -268,7 +291,7 @@ static void fly(void)
             update_status();
             return;
         }
-        flames = sy + SHIP_H + FLAME_H < g ? engines : 0;
+        if (sy + SHIP_H + FLAME_MAX >= g) flame_l = flame_r = 0;   /* no flames into the ground */
         if (star < STARS) gfx_pixel(star_x[star], star_y[star], GFX_WHITE);
         if (++star >= STARS) star = 0;
         draw_ship();
