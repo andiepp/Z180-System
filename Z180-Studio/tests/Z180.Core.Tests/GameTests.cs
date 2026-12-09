@@ -489,6 +489,77 @@ public class GameTests(ITestOutputHelper output)
         Assert.Equal(0, g.Display.LedState);
     }
 
+    /// <summary>Lander on a display whose paddle nobody touches (Studio's slider stays in the middle): the buttons
+    /// are the engines, without a button no flame; the paddle takes over once it moves.</summary>
+    [Fact]
+    public async Task Lander_buttons_fly_until_the_paddle_moves()
+    {
+        var g = await Start("lander", SystemKind.Sc126);
+        g.Report = true;
+        g.Inputs.Paddle = 128;
+        for (int i = 0; i < 4; i++) g.Picture(1);
+        for (int i = 0; i < 8; i++) g.Picture(0);
+        Assert.Equal(1, g.Byte("game_paddled"));
+        Assert.Equal(0, g.Byte("use_paddle"));
+        Assert.Equal(0, g.Byte("flame_l") + g.Byte("flame_r"));
+        for (int i = 0; i < 3; i++) g.Picture(1);
+        Assert.Equal(6, g.Byte("flame_l"));
+        Assert.Equal(0, g.Byte("flame_r"));
+        for (int i = 0; i < 3; i++) g.Picture(0);
+        Assert.Equal(0, g.Byte("flame_l"));
+        // the player moves the slider: now it is the throttle
+        g.Inputs.Paddle = 200;
+        for (int i = 0; i < 4; i++) g.Picture(0);
+        Assert.Equal(1, g.Byte("use_paddle"));
+        Assert.True(g.Byte("flame_l") > 0 && g.Byte("flame_l") == g.Byte("flame_r"), "both flames follow the throttle");
+        await Quit(g);
+    }
+
+    /// <summary>Lander with a paddle display: after the first crash the second ship still answers the buttons
+    /// (user report: "the second ship does not react").</summary>
+    [Fact]
+    public async Task Lander_second_ship_answers_the_buttons()
+    {
+        var g = await Start("lander", SystemKind.Sc126);
+        g.Report = true;
+        g.Inputs.Paddle = 128;
+        for (int i = 0; i < 4; i++) g.Picture(1);
+        // the first ship falls and crashes
+        Assert.True(g.RunUntil(() => { g.Picture(0, 1); return g.Byte("ships") == 2; }, 60), "first ship crashed");
+        // the second ship: wait until it flies, then press A
+        Assert.True(g.RunUntil(() => { g.Picture(0, 1); return g.Word("y") < 30 * 64; }, 30), "second ship starts");
+        short vy0 = g.Word("vy");
+        for (int i = 0; i < 8; i++) g.Picture(1);
+        output.WriteLine($"ship 2: flame_l {g.Byte("flame_l")}, vy {vy0} -> {g.Word("vy")}, fuel {g.Word("fuel")}, held {g.Byte("game_held")}, quit {g.Byte("game_quit")}");
+        Assert.Equal(6, g.Byte("flame_l"));
+        await Quit(g);
+    }
+
+    /// <summary>Lander played with the paddle: ship 1 climbs, then falls with the throttle closed and crashes;
+    /// ship 2 must climb again when the paddle opens.</summary>
+    [Fact]
+    public async Task Lander_second_ship_answers_the_paddle()
+    {
+        var g = await Start("lander", SystemKind.Sc126);
+        g.Report = true;
+        g.Inputs.Paddle = 128;
+        for (int i = 0; i < 4; i++) g.Picture(1);
+        g.Inputs.Paddle = 200;
+        for (int i = 0; i < 30; i++) g.Picture(0);
+        Assert.Equal(1, g.Byte("use_paddle"));
+        g.Inputs.Paddle = 0;
+        Assert.True(g.RunUntil(() => { g.Picture(0, 1); return g.Byte("ships") == 2; }, 60), "first ship crashed");
+        Assert.True(g.RunUntil(() => { g.Picture(0, 1); return g.Word("y") < 30 * 64 && g.Word("fuel") == 400; }, 30), "second ship starts");
+        for (int i = 0; i < 20; i++) g.Picture(0);                    // falls with the throttle closed
+        short vy1 = g.Word("vy");
+        g.Inputs.Paddle = 255;
+        for (int i = 0; i < 12; i++) g.Picture(0);
+        output.WriteLine($"ship 2: paddle {g.Byte("game_paddle")}, use {g.Byte("use_paddle")}, flame_l {g.Byte("flame_l")}, vy {vy1} -> {g.Word("vy")}, y {g.Word("y") >> 6}, fuel {g.Word("fuel")}, in_kind {g.Byte("game_in_kind")}");
+        Assert.True(vy1 > 0, "ship 2 falls first");
+        Assert.True(g.Word("vy") < vy1, "ship 2 brakes at full throttle");
+        await Quit(g);
+    }
+
     /// <summary>Safe Cracker with a dial (Studio 1.9, HHB encoder): the dial turns the pointer to the mark,
     /// the LED lights on it.</summary>
     [Fact]

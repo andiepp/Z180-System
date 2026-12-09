@@ -401,7 +401,8 @@ that a program uses the buttons.
 straight up. Land on a green pad while the light beside SPEED is green. The wide pad counts 50 points,
 the narrow one 100, plus the remaining fuel. Every landing makes the ground rougher, then the pads narrower. Three ships.
 With a paddle (8.4b: the slider under the display, the poti of the HHB handheld) the paddle is the throttle of the main
-engine - about a third of the way holds the ship, the flames grow with it - and the buttons push it sideways with a
+engine as soon as it is moved (until then the buttons are the engines) - about a third of the way holds the ship, the
+flames grow with it - and the buttons push it sideways with a
 small jet on the side of the ship; the engine sounds, and the display's
 LED blinks when the fuel runs low.
 
@@ -770,7 +771,8 @@ ones, Space and Up are both. `gfx_buttons(0)` ends it.
 flicker. `gfx_show()` says that the picture is complete: from the first one on, the display shows only complete
 pictures. A program that stops using it for 0.4 s gets the normal display again. The CYD draws at once.
 
-`game.h` (9.14a) does both.
+`game.h` (9.14a) does both. On the SC126 it also clears a receive overrun of the serial port: when more characters
+arrive than the Z180 can hold between two reads, the port would otherwise receive nothing more until a reset.
 
 ### 8.4b Paddle, dial, LED and sound
 

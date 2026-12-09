@@ -111,12 +111,26 @@ static void game_sound(uint8_t note, uint16_t ms)
     if (game_extras) gfx_sound(note, ms);
 }
 
+#ifndef __AZ80__
+/* After an overrun (more than its 4 bytes arrived between two reads) the Z180's serial port receives nothing
+   until the error flag is cleared - and SCM never clears it: the game would never read input again. The
+   lost bytes do no harm (paddle and dial are repeated, the buttons are sent at every change). */
+static void game_serial_errors(void)
+{
+    if (z180_in(0x04) & 0x70) z180_out(0x00, z180_in(0x00) & 0xF7);   /* STAT0 OVRN PE FE: CNTLA0 EFR = 0 */
+    if (z180_in(0x05) & 0x70) z180_out(0x01, z180_in(0x01) & 0xF7);   /* the same for serial B */
+}
+#endif
+
 /* Reads everything that has arrived. Called by game_frame; call it in long calculations as well. */
 static void game_poll(void)
 {
     static uint8_t c, now;
 
     game_seed++;
+#ifndef __AZ80__
+    game_serial_errors();
+#endif
     while (scm_kbhit()) {
         c = (uint8_t)scm_getc();
         if (game_message(c)) continue;

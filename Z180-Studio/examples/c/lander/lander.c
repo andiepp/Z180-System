@@ -49,6 +49,8 @@ static int16_t x, y, vx, vy;          /* upper left corner of the ship */
 static int16_t sx, sy;                /* the same in pixels */
 static uint16_t fuel, score, best;
 static uint8_t ships, level, landed;
+static uint8_t paddle_first, use_paddle;   /* the paddle is the throttle once it has been moved */
+static void paddle_check(void);
 static uint8_t flame_l, flame_r, jets;  /* flame lengths under the left / right engine, side jets (GAME_A / B) */
 static uint16_t thrust_acc;
 static uint8_t fuel_acc, engine_note, led;
@@ -258,7 +260,8 @@ static void fly(void)
     thrust_acc = fuel_acc = 0;
     for (;;) {
         fl = flame_l; fr = flame_r; jt = jets;       /* the flames on the screen, erased below */
-        if (game_paddled) throttle();
+        paddle_check();
+        if (use_paddle) throttle();
         else {
             engines = game_held;
             if (!fuel) engines = 0;
@@ -313,6 +316,18 @@ static void explode(void)
     }
 }
 
+/* A display with a paddle reports it from the start (Studio's slider stands in the middle): the
+   paddle becomes the throttle only when the player moves it, until then the buttons are the engines. */
+static void paddle_check(void)
+{
+    int16_t d;
+
+    if (!game_paddled || use_paddle) return;
+    if (paddle_first == 0xFF) { paddle_first = game_paddle >> 1; return; }
+    d = (int16_t)(game_paddle >> 1) - paddle_first;
+    if (d > 6 || d < -6) use_paddle = 1;
+}
+
 static void play(void)
 {
     uint8_t i;
@@ -365,6 +380,7 @@ static void play(void)
 int main(void)
 {
     game_start();
+    paddle_first = 0xFF;
     while (game_title("LANDER", "Buttons: engines. Paddle: throttle, buttons steer", "Land on a green pad while the light is green"))
         play();
     game_end();
