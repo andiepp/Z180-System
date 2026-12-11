@@ -61,12 +61,17 @@ public sealed class VdpTerminal
         public short X, Y;
         public sbyte Vx, Vy;
         public byte W = 16, H = 16;
-        public bool Enabled;
+        public bool Enabled, Wide;    // 1.9.10: Wide = pixels 2 wide, x in graphics pixels
         public readonly byte[] Data = new byte[576];
         public readonly byte[] Mask = new byte[72];
     }
 
     private readonly Sprite[] _sprites = Enumerable.Range(0, MaxSprites).Select(_ => new Sprite()).ToArray();
+
+    // 1.9.10: the sprite image being received after ESC[84 or ESC[85 (sprite.ino). The firmware ends an image
+    // after a pause of 500 ms; the emulation has no clock here and always waits for all bytes.
+    private int _imageSprite, _imageFg, _imageBg, _imageCount, _imageExpected;
+    private bool _image8Bit;
 
     // escape sequence state
     private const int EscReady = 0, EscEscReceived = 1, EscParameterReady = 2, MaxEscParams = 5;
@@ -190,7 +195,7 @@ public sealed class VdpTerminal
         {
             foreach (byte b in data)
             {
-                bool plain = _escState == EscReady && b != 0x1B;
+                bool plain = _escState == EscReady && b != 0x1B && _imageCount >= _imageExpected;
                 HandleNewCharacter(b);
                 if (plain) text.Add(b);
             }
@@ -255,6 +260,7 @@ public sealed class VdpTerminal
             s.W = 16;
             s.H = 16;
             s.Enabled = false;
+            s.Wide = false;
             Array.Fill(s.Data, (byte)(45 + i * 2));
             Array.Fill(s.Mask, (byte)0xFF);
             Array.Copy(VdpTables.Logo, s.Data, 256);
@@ -342,6 +348,7 @@ public sealed class VdpTerminal
 
     private void HandleNewCharacter(byte b)
     {
+        if (SpriteImageByte(b)) return;
         char chr = (char)b;
         if (_escState != EscReady)
         {
@@ -612,13 +619,31 @@ public sealed class VdpTerminal
                         _sprites[p[1]].Enabled = p[2] == 1;
                     if (p[0] == 81 && p[1] >= 0 && p[1] <= MaxSprites && p[1] < MaxSprites)
                     {
-                        _sprites[p[1]].X = (short)p[2];
+                        _sprites[p[1]].X = (short)(_sprites[p[1]].Wide ? p[2] * 2 : p[2]);
                         _sprites[p[1]].Y = (short)p[3];
                     }
                     if (p[0] == 82 && p[1] >= 0 && p[1] <= MaxSprites && p[1] < MaxSprites)
                     {
-                        _sprites[p[1]].Vx = (sbyte)p[2];
+                        _sprites[p[1]].Vx = (sbyte)(_sprites[p[1]].Wide ? p[2] * 2 : p[2]);
                         _sprites[p[1]].Vy = (sbyte)p[3];
+                    }
+                    // 1.9.10: sprite size and flags, sprite images
+                    if (Fixed && p[0] == 83 && p[1] >= 0 && p[1] < MaxSprites
+                        && p[2] >= 1 && p[2] <= 24 && p[3] >= 1 && p[3] <= 24)
+                    {
+                        _sprites[p[1]].W = (byte)p[2];
+                        _sprites[p[1]].H = (byte)p[3];
+                        _sprites[p[1]].Wide = (p[4] & 1) != 0;
+                    }
+                    if (Fixed && (p[0] == 84 || p[0] == 85) && p[1] >= 0 && p[1] < MaxSprites)
+                    {
+                        var s = _sprites[p[1]];
+                        _imageSprite = p[1];
+                        _image8Bit = p[0] == 85;
+                        _imageFg = p[2];
+                        _imageBg = p[3];
+                        _imageCount = 0;
+                        _imageExpected = _image8Bit ? s.W * s.H : (s.W + 7) / 8 * s.H;
                     }
                     break;
 
@@ -783,6 +808,39 @@ public sealed class VdpTerminal
         }
     }
 
+    // ---- sprite images (1.9.10, sprite.ino) ------------------------------------------------------
+
+    private static void SpritePixel(Sprite s, int x, int y, bool on, byte c)
+    {
+        int m = y * ((s.W + 7) / 8) + x / 8;
+        byte bit = (byte)(0x80 >> (x & 7));
+        s.Data[y * s.W + x] = c;
+        if (on) s.Mask[m] |= bit; else s.Mask[m] &= (byte)~bit;
+    }
+
+    /// <summary>True when the byte belonged to an image (ESC[84: 1 bit a pixel, ESC[85: 1 byte a pixel).</summary>
+    private bool SpriteImageByte(byte d)
+    {
+        if (_imageCount >= _imageExpected) return false;
+        var s = _sprites[_imageSprite];
+        if (_image8Bit)
+        {
+            int i = _imageCount;
+            SpritePixel(s, i % s.W, i / s.W, d != _imageFg, d);
+        }
+        else
+        {
+            int row = (s.W + 7) / 8, y = _imageCount / row, x0 = _imageCount % row * 8;
+            for (int k = 0; k < 8 && x0 + k < s.W; k++)
+            {
+                bool set = (d & 0x80 >> k) != 0, opaque = set || _imageBg is >= 0 and <= 255;
+                SpritePixel(s, x0 + k, y, opaque, (byte)(set ? _imageFg : opaque ? _imageBg : 0));
+            }
+        }
+        _imageCount++;
+        return true;
+    }
+
     // ---- frames (loop: sprite_update, display_update) -----------------------------------------
 
     /// <summary>
@@ -880,7 +938,15 @@ public sealed class VdpTerminal
         }
         // layer 2: sprites
         foreach (var s in _sprites)
-            if (s.Enabled) _screen.DrawMaskedBitmap(s.X, s.Y, s.Data, s.Mask, s.W, s.H);
+        {
+            if (!s.Enabled) continue;
+            if (!s.Wide) _screen.DrawMaskedBitmap(s.X, s.Y, s.Data, s.Mask, s.W, s.H);
+            else
+                for (int y = 0; y < s.H; y++)
+                    for (int x = 0; x < s.W; x++)
+                        if ((s.Mask[y * ((s.W + 7) / 8) + x / 8] & 0x80 >> (x & 7)) != 0)
+                            _screen.DrawFastHLine(s.X + 2 * x, s.Y + y, 2, s.Data[y * s.W + x]);
+        }
         // layer 4: mouse pointer
         if (_mousePointer == MousePoint) _screen.DrawPixel((int)_mouseX, (int)_mouseY, 255);
         if (_mousePointer == MouseCross)

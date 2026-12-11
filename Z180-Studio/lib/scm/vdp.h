@@ -5,7 +5,7 @@
  * Its picture has three layers:
  *   graphics  320 x 240 pixels, 256 palette colours        (vdp_gfx_..., vdp_move, vdp_line_..., ...)
  *   text      80 x 30 or 40 x 30 characters, 8 x 8 font    (vdp_print, vdp_goto, vdp_color, ...)
- *   sprites   63 sprites of 16 x 16 pixels that move on their own (vdp_sprite_...)
+ *   sprites   63 sprites of 16 x 16 pixels that move on their own (vdp_sprite_...); 1.9.10: own images
  * Text and sprites use a 640 x 240 grid: a text column is 8 (80 columns) or 16 pixels (40 columns) wide, a
  * sprite x runs from 0 to 639. Text with background colour 0 is transparent over the graphics.
  * Z180 Studio shows the same picture on its Display card in VDP mode.
@@ -90,13 +90,26 @@ void vdp_fill_rect(int16_t w, int16_t h, uint8_t color);
 /* An exact rectangle outline from four lines, on every firmware; the cursor ends at x, y. */
 void vdp_box(int16_t x, int16_t y, int16_t w, int16_t h, uint8_t color);
 
-/* ---- sprites: 0..62, 16 x 16, positions in the 640 x 240 grid ------------------------------ */
+/* ---- sprites: 0..62, 16 x 16 (1.9.10: 1..24 x 1..24), positions in the 640 x 240 grid --------- */
 
 /* After a reset every sprite shows the card's small logo at a random place with a random speed, hidden. */
 void vdp_sprite_show(uint8_t n, uint8_t on);                 /* ESC[80;n;1m / ESC[80;n;0m */
 void vdp_sprite_move(uint8_t n, int16_t x, int16_t y);       /* ESC[81;n;x;ym */
 /* Pixels per frame (60 frames per second), -128..127; a sprite bounces off the edges of the screen. */
 void vdp_sprite_speed(uint8_t n, int8_t dx, int8_t dy);      /* ESC[82;n;dx;dym */
+
+/* Own sprite images: firmware 1.9.10 only (vdp_version() == 10). 1.9.9 ignores the commands and would
+   show the image bytes as text. Size 1..24 x 1..24; VDP_SPRITE_WIDE draws every pixel 2 screen pixels
+   wide, as the graphics, and vdp_sprite_move/vdp_sprite_speed then count x in graphics pixels (0..319).
+   Set the size first, then load the image with the same w and h. */
+#define VDP_SPRITE_WIDE 1
+#define VDP_CLEAR      -1    /* bg of vdp_sprite_bits / clear colour of vdp_sprite_pixels: none */
+void vdp_sprite_size(uint8_t n, uint8_t w, uint8_t h, uint8_t flags);       /* ESC[83;n;w;h;fm */
+/* 1 bit a pixel, rows from the top, (w + 7) / 8 bytes a row, bit 7 = left: set bits fg, the others bg
+   or clear (bg = VDP_CLEAR); the gfx_bitmap format. */
+void vdp_sprite_bits(uint8_t n, uint8_t w, uint8_t h, const uint8_t *bits, uint8_t fg, int16_t bg);  /* ESC[84;n;fg;bgm */
+/* 1 byte a pixel: w * h palette colours, rows from the top; pixels of colour clear are clear. */
+void vdp_sprite_pixels(uint8_t n, uint8_t w, uint8_t h, const uint8_t *pixels, int16_t clear);      /* ESC[85;n;tm */
 
 /* ---- sound ---------------------------------------------------------------------------------- */
 
@@ -117,6 +130,10 @@ uint8_t vdp_get_mouse(int16_t *x, int16_t *y, uint8_t *buttons);
 
 /* Asks for the text cursor (ESC[6n): column and row, 0-based. Returns 0 without an answer. */
 uint8_t vdp_get_cursor(uint8_t *column, uint8_t *row);
+
+/* The firmware: 10 = 1.9.10 (sprite images, fixes), 9 = 1.9.9, 0 = no answer. 1.9.9 counts ESC[2d from 0,
+   1.9.10 from 1, so the cursor answers row 2 or row 1; the text cursor is put back (ESC[s, ESC[u). */
+uint8_t vdp_version(void);
 
 /* Keys of the card's keyboard: letters and digits as ASCII, Enter = 0Dh, Backspace = 08h, Del = 7Fh;
    the cursor keys and Home arrive as ESC [ A/B/C/D/H. vdp_key returns them as single codes: */

@@ -309,6 +309,49 @@ public class VdpTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void Firmware_1_9_10_loads_a_sprite_image_with_one_bit_a_pixel()
+    {
+        // 10 x 2: two bytes a row; row 0 = 1100 0000 01.., row 1 empty; set bits colour 3, the rest clear
+        var v = Feed10("\e[49;5;4m\e[99g\e[83;5;10;2;0m\e[84;5;3;-1m\xC0\x40\x00\x00\e[81;5;100;50m\e[80;5;1mX");
+        var px = v.RenderIndices(0);
+        Assert.Equal(3, px[50 * 640 + 100]);
+        Assert.Equal(3, px[50 * 640 + 101]);
+        Assert.Equal(4, px[50 * 640 + 102]);               // clear: the graphics background
+        Assert.Equal(3, px[50 * 640 + 109]);               // bit 6 of the second byte = x 9
+        Assert.Equal(4, px[50 * 640 + 110]);               // outside the 10 pixels
+        Assert.Equal(4, px[51 * 640 + 100]);
+        Assert.Equal('X', v.CharAt(0, 0));                 // the bytes after the image are text again
+        Assert.Equal("X", Encoding.Latin1.GetString(new VdpTerminal(firmware: VdpFirmware.V1_9_10)
+            .Feed(Encoding.Latin1.GetBytes("\e[83;5;8;1;0m\e[84;5;3;4m\x1BX"))));   // not in the console log
+        // clear bits in colour 4 (opaque)
+        v = Feed10("\e[99g\e[83;5;8;1;0m\e[84;5;3;9m\x80\e[81;5;0;0m\e[80;5;1m");
+        px = v.RenderIndices(0);
+        Assert.Equal((3, 9, 9), (px[0], px[1], px[7]));
+        Assert.Equal(0, px[8]);
+    }
+
+    [Fact]
+    public void Firmware_1_9_10_loads_a_wide_sprite_with_one_byte_a_pixel()
+    {
+        // 2 x 2, colour 0 clear; wide: x in graphics pixels, every pixel 2 screen pixels
+        var v = Feed10("\e[49;5;4m\e[99g\e[83;6;2;2;1m\e[85;6;0m\x09\x00\x00\x0A\e[81;6;50;10m\e[82;6;1;0m\e[80;6;1m");
+        Assert.Equal((100, 10, 2), (v.SpriteState(6).X, v.SpriteState(6).Y, v.SpriteState(6).Vx));
+        var px = v.RenderIndices(0);
+        Assert.Equal((9, 9, 4, 4), (px[10 * 640 + 100], px[10 * 640 + 101], px[10 * 640 + 102], px[10 * 640 + 103]));
+        Assert.Equal((4, 4, 10, 10), (px[11 * 640 + 100], px[11 * 640 + 101], px[11 * 640 + 102], px[11 * 640 + 103]));
+        // a reset makes it 16 x 16 and narrow again
+        Feed("\e[c\e[81;6;50;10m", v);
+        Assert.Equal(50, v.SpriteState(6).X);
+    }
+
+    [Fact]
+    public void Firmware_1_9_9_has_no_sprite_images()
+    {
+        var v = Feed("\e[83;5;8;1;0m\e[84;5;3;4mAB");
+        Assert.Equal("AB", v.RowText(0));                  // the "image" is text
+    }
+
+    [Fact]
     public void Firmware_1_9_10_takes_negative_numbers()
     {
         var v = Feed10("\e[1;100;50g\e[7;-20;10;37g\e[81;3;-8;20m\e[82;3;-2;1m");
@@ -371,6 +414,14 @@ public class VdpTests(ITestOutputHelper output)
 
         m.Type("3");
         Assert.True(m.RunUntil(() => vdp.SpriteState(15).Enabled, 30));
+        if (firmware == VdpFirmware.V1_9_10)
+        {
+            // own images: sprites 0..7 wide balls, x in graphics pixels (even screen x), 8..15 gems
+            Assert.Contains("own images", vdp.RowText(0));
+            Assert.True(m.RunUntil(() => vdp.RowText(3).Contains("vdp_sprite_pixels"), 10), vdp.RowText(3));
+            Assert.Equal(0, vdp.SpriteState(0).X % 2);
+        }
+        else Assert.DoesNotContain("own images", vdp.RowText(0));
         Save(vdp, $"vdp-sprites{tag}.ppm");
 
         m.Type("4");

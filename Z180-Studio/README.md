@@ -159,6 +159,9 @@ Programs draw on a 320 x 240 RGB565 screen by sending frames on a serial device:
   (ESC[9n), keyboard. `VdpTerminal` is a statement-by-statement port of the firmware (quirks included, manual 8.6a),
   `Canvas8` draws like Adafruit_GFX; tables from the firmware via `tools/make_vdp_tables.py`. C library `lib/scm/vdp.h`
   (added to the build like gfx.c), example `examples/c/vdp_demo`; `VdpTests` run it in both simulators.
+- Sprite images (VDP 1.9.10, manual 8.6a): the firmware patch adds ESC[83 (size, "wide"), ESC[84 (1 bit a pixel) and
+  ESC[85 (1 byte a pixel), followed by binary image bytes; `VdpTerminal` emulates them only for 1.9.10, vdp.h has
+  `vdp_sprite_size`, `vdp_sprite_bits`, `vdp_sprite_pixels` and `vdp_version`. Tests in VdpTests.
 - Games on the VDP (1.11, manual 8.6b): `examples/c/vdp_games` holds the eleven games with `lib/scm/vgfx.h` (the gfx.h
   functions as escape sequences: nearest palette colour, the 40-column text layer, rows of bitmaps with relative
   commands, firmware 1.9.9/1.9.10 found with ESC[6n) and `lib/scm/vgame.h` (the game.h names: a key of the card is a

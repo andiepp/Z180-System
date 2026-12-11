@@ -820,7 +820,7 @@ target - simulator or board, aZ80 or SC126 - is shown as the VDP would show it o
 - a graphics layer of 320 x 240 pixels with 256 palette colours, each pixel two screen pixels wide;
 - 80 x 30 characters of text (40 x 30 with double width) in an 8 x 8 font over the graphics; text with background
   colour 0 is transparent;
-- 63 sprites of 16 x 16 pixels on top, which move on their own 60 times a second and bounce off the edges;
+- 63 sprites of 16 x 16 pixels on top (1.9.10: own images up to 24 x 24, 8.6a), which move on their own 60 times a second and bounce off the edges;
 - the mouse pointer; the palette colours 248 to 255 cycle about 20 times a second.
 
 The picture has 640 x 240 pixels and is shown with every line twice, 4:3 like on the monitor. In VDP mode graphics
@@ -904,10 +904,27 @@ second, the refresh rate of the card's HDMI picture, for the sprite speed and th
 | - | a minus sign makes the number negative: ESC[7;-20;10;37g, ESC[82;3;-2;1m; 65535 and 255 still work |
 | 40 columns | scrolling clears the new bottom line (1.9.9 brings up text from the buffer's hidden part) |
 | cursor | the blinking underline and bar are drawn in the cursor's row in 40 columns too |
+| ESC[83..85 | own sprite images (below); 1.9.9 ignores the commands and shows the image bytes as text |
 
 Sprite 63 is refused (Z180 Studio ignores it with both versions). Unchanged in 1.9.10: ESC[0m keeps the text colour,
 one attribute per sequence, ESC[c resets the card. A program that works on both versions sets positions with ESC[row;colH (`vdp_goto`), draws outlines
 with `vdp_box` and sends negative numbers unsigned, as vdp.h does.
+
+**Own sprite images (1.9.10).** On 1.9.9 every sprite shows the card's logo: the firmware has room for images of up
+to 24 x 24 pixels, but no command to load them. 1.9.10 adds three:
+
+| Sequence | Meaning |
+|---|---|
+| ESC[83;n;w;h;fm | size w x h (1..24) and flags; f = 1 "wide": every pixel two screen pixels wide, like the graphics, and the x of ESC[81 and ESC[82 counts graphics pixels (0..319) |
+| ESC[84;n;fg;bgm + bytes | image with 1 bit a pixel, (w + 7) / 8 bytes a row, rows from the top, bit 7 left: set bits colour fg, the others colour bg, or clear when bg is not 0..255 (-1) |
+| ESC[85;n;tm + bytes | image with 1 byte a pixel: w x h palette colours, rows from the top; colour t is clear |
+
+The image bytes follow the `m` unchanged (any value, ESC too) and are counted; on the card a pause of more than
+half a second ends an image early, so that a broken transfer does not swallow later text (Z180 Studio always waits
+for all bytes). Set the size first, then load the image; a reset makes every sprite the 16 x 16 logo again. Without
+"wide" a sprite is half as wide as the same bitmap on the graphics layer. In C: `vdp_sprite_size`, `vdp_sprite_bits`,
+`vdp_sprite_pixels` and `vdp_version` to find out whether the card has them (9.16); the demo's sprite page (key 3)
+shows wide balls and narrow gems when it finds 1.9.10.
 
 ### 8.6b Games on the VDP
 
@@ -959,7 +976,7 @@ are two lines of messages (the newest below: your moves, the computer's, errors)
 While the computer thinks, a key makes it play; mouse clicks wait. The engine is the same, level 3 on the aZ80. The
 program does not use vgfx.c: with the engine and its tables there is no room for it below E900h, so the chess program
 has a small VDP layer of its own with fixed palette colours (it ends at about E880h). Sprites would suit the pieces,
-but firmware 1.9.9 has no command to load a sprite image: every sprite shows the card's logo. The pieces are drawn
+but firmware 1.9.9 has no command to load a sprite image: every sprite shows the card's logo (1.9.10 can, 8.6a). The pieces are drawn
 as 24 x 24 bitmaps, about 300 bytes each; a whole board (New, Flip) is about 18 KB, 3 s at 57600 baud, a move
 under a second.
 
@@ -1469,11 +1486,15 @@ graphics coordinates 0..319 x 0..239, sprite and mouse coordinates 0..639 x 0..2
 | `vdp_sprite_show` | vdp_sprite_show(n, on) | sprite 0..62 on or off (ESC[80;n;1m) |
 | `vdp_sprite_move` | vdp_sprite_move(n, x, y) | sprite position (ESC[81;n;x;ym) |
 | `vdp_sprite_speed` | vdp_sprite_speed(n, dx, dy) | pixels per frame, -128..127 (ESC[82;n;dx;dym) |
+| `vdp_sprite_size` | vdp_sprite_size(n, w, h, flags) | 1.9.10: size 1..24 x 1..24, flags VDP_SPRITE_WIDE or 0 (ESC[83;n;w;h;fm) |
+| `vdp_sprite_bits` | vdp_sprite_bits(n, w, h, bits, fg, bg) | 1.9.10: image with 1 bit a pixel (gfx_bitmap format), bg VDP_CLEAR = clear (ESC[84) |
+| `vdp_sprite_pixels` | vdp_sprite_pixels(n, w, h, pixels, clear) | 1.9.10: image with 1 byte a pixel, colour clear is clear (ESC[85) |
 | `vdp_tone` | vdp_tone(hz, ms) | square wave on the beeper; ms 0 = until the next, hz 0 = off (ESC[hz;msN) |
 | `vdp_beep` | vdp_beep() | the bell, 800 Hz for 150 ms (07h) |
 | `vdp_pointer` | vdp_pointer(type) | mouse pointer: VDP_POINTER_OFF, VDP_POINTER_POINT, VDP_POINTER_CROSS |
 | `vdp_get_mouse` | uint8_t vdp_get_mouse(&x, &y, &buttons) | asks the card (ESC[9n); 0 = no answer within about a second |
 | `vdp_get_cursor` | uint8_t vdp_get_cursor(&column, &row) | text cursor, 0-based (ESC[6n); 0 = no answer |
+| `vdp_version` | uint8_t vdp_version() | firmware: 10 = 1.9.10 (sprite images), 9 = 1.9.9, 0 = no answer |
 | `vdp_key` | uint8_t vdp_key() | a key or 0; cursor keys as VDP_KEY_UP, VDP_KEY_DOWN, VDP_KEY_RIGHT, VDP_KEY_LEFT, VDP_KEY_HOME |
 
 ### 9.17 VDP escape sequences
@@ -1496,6 +1517,7 @@ What the aZ80 VDP 1.9.9 understands (n, x, y, c decimal; 8.6a lists its peculiar
 | `ESC[38;5;nm` | ESC[38;5;nm ESC[48;5;nm ESC[49;5;nm | text colour, background, screen colour (graphics clear) 0..255 |
 | `ESC[50;i;r;g;bm` | ESC[50;i;r;g;bm | palette entry i |
 | `ESC[80;n;em` | ESC[80;n;em ESC[81;n;x;ym ESC[82;n;dx;dym | sprite n on (e = 1) / off, position, speed |
+| `ESC[83;n;w;h;fm` | ESC[83;n;w;h;fm ESC[84;n;fg;bgm ESC[85;n;tm | 1.9.10: sprite size and flags, image 1 bit / 1 byte a pixel, bytes follow (8.6a) |
 | `ESC[f;msN` | ESC[f;msN ESC[0N | tone of f Hz for ms (0 = until the next), off; BEL (07h) beeps |
 | `ESC[n;x;y;cg` | ESC[1;x;yg ESC[2;dx;dyg ESC[4;x;y;cg | graphics: cursor, cursor relative, pixel |
 | `ESC[6;x;y;cg` | ESC[6;x;y;cg ESC[7;dx;dy;cg | line to x, y; line by dx, dy |

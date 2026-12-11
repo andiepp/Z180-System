@@ -122,6 +122,31 @@ void vdp_sprite_show(uint8_t n, uint8_t on)            { seq(3, 80, n, on ? 1 : 
 void vdp_sprite_move(uint8_t n, int16_t x, int16_t y)  { seq(4, 81, n, (uint16_t)x, (uint16_t)y, 'm'); }
 void vdp_sprite_speed(uint8_t n, int8_t dx, int8_t dy) { seq(4, 82, n, (uint8_t)dx, (uint8_t)dy, 'm'); }
 
+void vdp_sprite_size(uint8_t n, uint8_t w, uint8_t h, uint8_t flags)
+{
+    seq(4, 83, n, w, h, ';');               /* five numbers: the fifth by hand */
+    vdp_number(flags);
+    put('m');
+}
+
+/* the image bytes, binary; a colour outside 0..255 (VDP_CLEAR = 65535) means clear */
+static void image(const uint8_t *p, uint16_t count)
+{
+    while (count--) put(*p++);
+}
+
+void vdp_sprite_bits(uint8_t n, uint8_t w, uint8_t h, const uint8_t *bits, uint8_t fg, int16_t bg)
+{
+    seq(4, 84, n, fg, (uint16_t)bg, 'm');
+    image(bits, (uint16_t)((w + 7) >> 3) * h);
+}
+
+void vdp_sprite_pixels(uint8_t n, uint8_t w, uint8_t h, const uint8_t *pixels, int16_t clear)
+{
+    seq(3, 85, n, (uint16_t)clear, 0, 'm');
+    image(pixels, (uint16_t)w * h);
+}
+
 /* ---- sound ---------------------------------------------------------------------------------- */
 
 void vdp_tone(uint16_t hz, uint16_t ms)
@@ -195,6 +220,18 @@ uint8_t vdp_get_cursor(uint8_t *column, uint8_t *row)
     *row = (uint8_t)v[0];               /* row first, both 0-based */
     *column = (uint8_t)v[1];
     return 1;
+}
+
+uint8_t vdp_version(void)
+{
+    uint16_t v[3];
+    csi(); put('s');
+    seq(2, 1, 1, 0, 0, 'H');
+    seq(1, 2, 0, 0, 0, 'd');
+    seq(1, 6, 0, 0, 0, 'n');
+    csi(); put('u');
+    if (read_answer(v, 2) != 2) return 0;
+    return v[0] == 1 ? 10 : 9;
 }
 
 uint8_t vdp_key(void)

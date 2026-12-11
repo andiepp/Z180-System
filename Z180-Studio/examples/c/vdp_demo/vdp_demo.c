@@ -128,20 +128,45 @@ static void page_graphics(void)
     vdp_print("vdp_circle, vdp_fill_circle, vdp_line_to, vdp_box");
 }
 
+/* firmware 1.9.10: own sprite images - a ball (1 bit a pixel, wide) and a gem (1 byte a pixel) */
+static const uint8_t ball[32] = {
+    0x01, 0x80, 0x0F, 0xF0, 0x1F, 0xF8, 0x3F, 0xFC, 0x7F, 0xFE, 0x7F, 0xFE, 0x7F, 0xFE, 0xFF, 0xFF, 0xFF, 0xFF, 0x7F, 0xFE, 0x7F, 0xFE, 0x7F, 0xFE, 0x3F, 0xFC, 0x1F, 0xF8, 0x0F, 0xF0, 0x01, 0x80
+};
+static uint8_t gem[12 * 12];
+
 static void page_sprites(void)
 {
-    uint8_t n;
-    title("aZ80 VDP - sprites: 16 of 63 move on their own (60 frames/s)");
+    uint8_t n, x, y, own = vdp_version() == 10;
+    title(own ? "aZ80 VDP 1.9.10 - sprites with own images: 16 of 63 move on their own"
+              : "aZ80 VDP - sprites: 16 of 63 move on their own (60 frames/s)");
     vdp_move(160, 120);
     vdp_fill_circle(60, 196);
+    for (y = 0; y < 12; y++)                          /* a diamond, colours from the palette's ramp */
+        for (x = 0; x < 12; x++)
+            gem[y * 12 + x] = (uint8_t)((x > 5 ? x - 6 : 5 - x) + (y > 5 ? y - 6 : 5 - y) < 6 ? 216 + x / 2 : 0);
     for (n = 0; n < 16; n++) {
-        vdp_sprite_move(n, (int16_t)(40 + rnd(560)), (int16_t)(20 + rnd(200)));
-        vdp_sprite_speed(n, (int8_t)(1 + rnd(3)) * (n & 1 ? -1 : 1), (int8_t)(1 + rnd(2)) * (n & 2 ? -1 : 1));
+        if (own && n < 8) {
+            vdp_sprite_size(n, 16, 16, VDP_SPRITE_WIDE);      /* x now in graphics pixels */
+            vdp_sprite_bits(n, 16, 16, ball, (uint8_t)(1 + n % 6), VDP_CLEAR);
+            vdp_sprite_move(n, (int16_t)(20 + rnd(280)), (int16_t)(20 + rnd(200)));
+            vdp_sprite_speed(n, (int8_t)(n & 1 ? -1 : 1), (int8_t)(1 + rnd(2)) * (n & 2 ? -1 : 1));
+        } else {
+            if (own) {
+                vdp_sprite_size(n, 12, 12, 0);
+                vdp_sprite_pixels(n, 12, 12, gem, 0);
+            }
+            vdp_sprite_move(n, (int16_t)(40 + rnd(560)), (int16_t)(20 + rnd(200)));
+            vdp_sprite_speed(n, (int8_t)(1 + rnd(3)) * (n & 1 ? -1 : 1), (int8_t)(1 + rnd(2)) * (n & 2 ? -1 : 1));
+        }
         vdp_sprite_show(n, 1);
     }
     vdp_goto(2, 2);
     vdp_color(VDP_WHITE);
     vdp_print("vdp_sprite_move, vdp_sprite_speed, vdp_sprite_show");
+    if (own) {
+        vdp_goto(2, 3);
+        vdp_print("vdp_sprite_size, vdp_sprite_bits, vdp_sprite_pixels");
+    }
 }
 
 /* Returns the key that ends the page. */
