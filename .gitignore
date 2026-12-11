@@ -13,6 +13,9 @@ TestResults/
 /History/
 /Z180-System/
 
+# the aZ80 VDP firmware (Frank Hellmann's code, with the prepared 1.9.10 patch): local only
+/aZ80-VDP/
+
 # WiFi credentials of the bridge firmware
 Z180-Studio/firmware/**/secrets.h
 
