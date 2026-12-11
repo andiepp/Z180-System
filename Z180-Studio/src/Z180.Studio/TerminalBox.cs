@@ -32,6 +32,34 @@ public sealed class TerminalBox : TextBox
     /// <summary>Bytes typed by the user.</summary>
     public event Action<byte[]>? Input;
 
+    /// <summary>
+    /// When true, the cursor keys, Home and Delete send what the aZ80 VDP's keyboard sends (ESC[A..D, ESC[H, 7Fh)
+    /// and Ctrl+letter the control character.
+    /// </summary>
+    public Func<bool>? AnsiKeys { get; set; }
+
+    /// <summary>The bytes of the aZ80 VDP's USB keyboard for keys that are not text (null: none).</summary>
+    public static byte[]? VdpKeyBytes(Key key, ModifierKeys modifiers)
+    {
+        string? s = key switch
+        {
+            Key.Up => "\e[A",
+            Key.Down => "\e[B",
+            Key.Right => "\e[C",
+            Key.Left => "\e[D",
+            Key.Home => "\e[H",
+            Key.Delete => "\x7F",
+            Key.Enter => "\r",
+            Key.Back => "\b",
+            Key.Tab => "\t",
+            Key.Escape => "\e",
+            Key.Space => " ",
+            _ => null,
+        };
+        if (s == null && modifiers == ModifierKeys.Control && key >= Key.A && key <= Key.Z) s = ((char)(key - Key.A + 1)).ToString();
+        return s == null ? null : Encoding.Latin1.GetBytes(s);
+    }
+
     public void Write(byte[] data)
     {
         if (!data.Any(b => b is 0x08 or 0x0C))
@@ -83,6 +111,13 @@ public sealed class TerminalBox : TextBox
 
     protected override void OnPreviewKeyDown(KeyEventArgs e)
     {
+        if (AnsiKeys?.Invoke() == true && !(e.Key == Key.V && Keyboard.Modifiers == ModifierKeys.Control)
+            && VdpKeyBytes(e.Key, Keyboard.Modifiers) is { } vdp)
+        {
+            Input?.Invoke(vdp);
+            e.Handled = true;
+            return;
+        }
         byte? code = e.Key switch
         {
             Key.Enter => 0x0D,

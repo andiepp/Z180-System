@@ -378,7 +378,7 @@
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
                             <DockPanel>
-                                <TextBlock Text="Display 320 x 240" Style="{StaticResource CardTitle}"/>
+                                <TextBlock Text="{Binding DisplayTitle}" Style="{StaticResource CardTitle}"/>
                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                                     <TextBlock Text="{Binding DisplayInfo}" Foreground="{StaticResource TextDim}" FontSize="11" VerticalAlignment="Center" Margin="0,0,6,6"/>
                                     <Ellipse Width="11" Height="11" Margin="0,0,8,6" VerticalAlignment="Center" Stroke="#FF39423B" StrokeThickness="1"
@@ -394,8 +394,11 @@
                                             </Style>
                                         </Ellipse.Style>
                                     </Ellipse>
+                                    <ToggleButton IsChecked="{Binding VdpMode}" MinHeight="22" MinWidth="24" Padding="4,1" Margin="0,0,4,6" VerticalAlignment="Center"
+                                                  Content="VDP" FontSize="11"
+                                                  ToolTip="aZ80 VDP mode: the display shows the console the way the aZ80 VDP HDMI card does (ANSI text, graphics, sprites, tones, mouse) instead of graphics frames"/>
                                     <ToggleButton IsChecked="{Binding SoundOn}" MinHeight="22" MinWidth="24" Padding="3" Margin="0,0,4,6" VerticalAlignment="Center"
-                                                  ToolTip="Play the program's SOUND frames (square-wave notes)">
+                                                  ToolTip="Play the program's SOUND frames and VDP tones (square waves)">
                                         <TextBlock Style="{StaticResource Glyph}" FontSize="12" Text="&#xE767;"/></ToggleButton>
                                     <Button Style="{StaticResource ToolButton}" MinHeight="22" MinWidth="24" Padding="3" Command="{Binding SaveDisplayCommand}" ToolTip="Save as PNG">
                                         <TextBlock Style="{StaticResource Glyph}" FontSize="12" Text="&#xE74E;"/></Button>
@@ -405,11 +408,12 @@
                                         <TextBlock Style="{StaticResource Glyph}" FontSize="12" Text="&#xE740;"/></Button>
                                 </StackPanel>
                             </DockPanel>
-                            <Border BorderBrush="{StaticResource CardBorder}" BorderThickness="1" Background="Black">
-                                <Image Source="{Binding DisplayBitmap}" Stretch="Uniform" RenderOptions.BitmapScalingMode="NearestNeighbor"
+                            <Border x:Name="DisplayFrame" BorderBrush="{StaticResource CardBorder}" BorderThickness="1" Background="Black"
+                                    Focusable="True" FocusVisualStyle="{x:Null}" PreviewKeyDown="DisplayFrame_KeyDown" PreviewTextInput="DisplayFrame_TextInput">
+                                <Image Source="{Binding ShownDisplay}" Stretch="Uniform" RenderOptions.BitmapScalingMode="NearestNeighbor"
                                        MouseDown="Display_MouseDown" MouseUp="Display_MouseUp" LostMouseCapture="Display_LostCapture" Cursor="{Binding DisplayCursor}"
-                                       MouseWheel="Display_MouseWheel"
-                                       ToolTip="Graphics frames (08h LEN CMD ...) from the console and the simulator's serial B; hand cursor: the program waits for a click or uses the mouse buttons and the keys Left, Right, Space; mouse wheel: the dial when the program uses it"/>
+                                       MouseWheel="Display_MouseWheel" MouseMove="Display_MouseMove"
+                                       ToolTip="{Binding DisplayToolTip}"/>
                             </Border>
                             <!-- paddle and dial: shown while the program asks for them (MOUSE bits 4 and 8) -->
                             <DockPanel Margin="0,6,0,0" Visibility="{Binding PaddleMode, Converter={StaticResource Visible}}"

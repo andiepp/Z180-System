@@ -4,7 +4,7 @@ using Z180.Core.Graphics;
 namespace Z180.Studio;
 
 /// <summary>
-/// SOUND frames: a MIDI note as a square wave, played from memory with winmm (asynchronous; a new note stops the
+/// SOUND frames and VDP tones: a MIDI note or a frequency as a square wave, played from memory with winmm (asynchronous; a new note stops the
 /// one before). ms 0 = until the next SOUND (looped), note 0 = silence. The HHB-Z180 handheld plays the same note
 /// with the Gameduino's synthesizer.
 /// </summary>
@@ -20,10 +20,16 @@ public sealed class SquareTone : IDisposable
 
     public void Play(int note, int ms)
     {
+        if (note <= 0 || note > 127) PlayHz(0, 0);
+        else PlayHz(GfxProtocol.NoteHz(note), ms);
+    }
+
+    /// <summary>A square wave of <paramref name="hz"/> (0: silence) for <paramref name="ms"/> (0: until the next tone).</summary>
+    public void PlayHz(double hz, int ms)
+    {
         PlaySound(IntPtr.Zero, IntPtr.Zero, 0);       // stops the note before
         Free();
-        if (note <= 0 || note > 127) return;
-        double hz = GfxProtocol.NoteHz(note);
+        if (hz < 20 || hz > Rate / 2) return;
         int period = Math.Max(2, (int)Math.Round(Rate / hz));
         bool loop = ms == 0;
         // looped: about 0.25 s of whole periods; else the duration

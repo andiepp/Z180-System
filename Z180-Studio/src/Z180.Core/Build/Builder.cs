@@ -168,15 +168,15 @@ public sealed partial class Builder(ToolchainSettings settings)
         var sources = new List<string> { Path.GetFullPath(project.MainFile) };
         sources.AddRange(project.ExtraSources.Select(Path.GetFullPath));
         var extraRuntime = new List<string>();
-        if (sources.Any(UsesGraphics))
+        foreach (string library in RuntimeLibraries.Where(l => sources.Any(src => Includes(src, l + ".h"))))
         {
-            // the graphics library is compiled with the program when it includes gfx.h
-            string gfxCopy = Path.Combine(outDir, "gfx.c");
-            string gfxSource = Path.Combine(Settings.RuntimeDir, "gfx.c");
-            if (!File.Exists(gfxSource))
-                return Fail(SourceLanguage.C, $"Graphics library not found: {gfxSource}", sw);
-            File.Copy(gfxSource, gfxCopy, overwrite: true);
-            extraRuntime.Add(gfxCopy);
+            // a runtime library (graphics, VDP) is compiled with the program when it includes its header
+            string copy = Path.Combine(outDir, library + ".c");
+            string source = Path.Combine(Settings.RuntimeDir, library + ".c");
+            if (!File.Exists(source))
+                return Fail(SourceLanguage.C, $"{(library == "gfx" ? "Graphics" : "VDP")} library not found: {source}", sw);
+            File.Copy(source, copy, overwrite: true);
+            extraRuntime.Add(copy);
         }
         string bin = Path.Combine(outDir, project.BaseName + ".bin");
         string mapFile = Path.Combine(outDir, project.BaseName + ".map");
@@ -438,8 +438,12 @@ public sealed partial class Builder(ToolchainSettings settings)
 
     // ---- helpers --------------------------------------------------------------------------
 
-    private static bool UsesGraphics(string source) =>
-        File.Exists(source) && System.Text.RegularExpressions.Regex.IsMatch(File.ReadAllText(source), @"#\s*include\s*[<""]gfx\.h[>""]");
+    /// <summary>Libraries in lib/scm whose .c file is added to a program that includes their .h.</summary>
+    public static readonly string[] RuntimeLibraries = ["gfx", "vdp"];
+
+    private static bool Includes(string source, string header) =>
+        File.Exists(source) && System.Text.RegularExpressions.Regex.IsMatch(File.ReadAllText(source),
+            @"#\s*include\s*[<""]" + System.Text.RegularExpressions.Regex.Escape(header) + @"[>""]");
 
     private static string Slash(string path) => path.Replace('\\', '/');
 

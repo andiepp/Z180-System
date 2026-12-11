@@ -154,6 +154,11 @@ Programs draw on a 320 x 240 RGB565 screen by sending frames on a serial device:
   sends the values as the HHB-Z180 handheld does. game.h: `GAME_INPUTS`, `game_paddle`, `game_dial`, `game_led`,
   `game_sound` - LED and sound only after the display has reported a paddle or dial. Lander (paddle = throttle) and Safe
   Cracker (dial) use them and still play with the buttons elsewhere (`InputExtrasTests`, `GameTests`).
+- aZ80 VDP (1.10, manual 8.6): the button VDP on the Display card shows the console as the aZ80's HDMI video card
+  (firmware 1.9.9) would: ANSI text 80/40 x 30 over a 320 x 240 palette graphics layer, 63 sprites, tones, mouse
+  (ESC[9n), keyboard. `VdpTerminal` is a statement-by-statement port of the firmware (quirks included, manual 8.6a),
+  `Canvas8` draws like Adafruit_GFX; tables from the firmware via `tools/make_vdp_tables.py`. C library `lib/scm/vdp.h`
+  (added to the build like gfx.c), example `examples/c/vdp_demo`; `VdpTests` run it in both simulators.
 
 ## WiFi (TcpLink, firmware/Z180WiFiBridge)
 

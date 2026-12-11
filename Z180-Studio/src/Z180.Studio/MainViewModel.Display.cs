@@ -34,6 +34,7 @@ public sealed partial class MainViewModel
 
     private void InitDisplay()
     {
+        InitVdp();
         _consoleDecoder.Frame += f =>
         {
             Display.Execute(f);
@@ -46,12 +47,19 @@ public sealed partial class MainViewModel
         {
             lock (_decoderLock) _serialBDecoder.Feed(new[] { b });
         };
-        ClearDisplayCommand = new RelayCommand(() => Display.Reset());
+        ClearDisplayCommand = new RelayCommand(() => { if (VdpMode) ResetVdp(); else Display.Reset(); });
         SaveDisplayCommand = new RelayCommand(SaveDisplay);
         RefreshDisplay();
         // pictures and buttons of games: much faster than the 20 Hz of the other cards
         _displayTimer = new DispatcherTimer(DispatcherPriority.Render, _ui) { Interval = TimeSpan.FromMilliseconds(15) };
-        _displayTimer.Tick += (_, _) => { RefreshDisplay(); SendButtons(); SendExtras(); ShowLed(); };
+        _displayTimer.Tick += (_, _) =>
+        {
+            if (VdpMode) RenderVdp();
+            else RefreshDisplay();
+            SendButtons();
+            SendExtras();
+            ShowLed();
+        };
         Display.Sound += (note, ms) => { if (SoundOn) _tone.Play(note, ms); };
         _displayTimer.Start();
     }
@@ -62,6 +70,13 @@ public sealed partial class MainViewModel
     private void OnTargetConsole(byte[] data)
     {
         byte[] text;
+        if (VdpMode)
+        {
+            // the VDP has no graphics frames: 08h is a backspace there
+            text = Vdp.Feed(data);
+            if (text.Length > 0) _ui.BeginInvoke(() => ConsoleOutput?.Invoke(text));
+            return;
+        }
         lock (_decoderLock)
         {
             text = _consoleDecoder.Feed(data);
@@ -87,6 +102,7 @@ public sealed partial class MainViewModel
 
     private void RefreshDisplay()
     {
+        if (VdpMode) return;
         DisplayCursor = ClickPossible || ButtonMode ? Cursors.Hand : Cursors.Arrow;
         if (Display.Version == _shownVersion) return;
         _shownVersion = Display.Version;
@@ -219,7 +235,7 @@ public sealed partial class MainViewModel
         var dlg = new Microsoft.Win32.SaveFileDialog { Filter = "PNG image (*.png)|*.png", FileName = "display.png" };
         if (dlg.ShowDialog() != true) return;
         var enc = new PngBitmapEncoder();
-        enc.Frames.Add(BitmapFrame.Create(DisplayBitmap));
+        enc.Frames.Add(BitmapFrame.Create((BitmapSource)ShownDisplay));
         using var f = System.IO.File.Create(dlg.FileName);
         enc.Save(f);
         Status = $"Saved {dlg.FileName}";

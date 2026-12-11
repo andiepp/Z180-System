@@ -41,7 +41,7 @@ dotnet publish (Join-Path $root 'src\Z180.Studio\Z180.Studio.csproj') -c Release
     -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -o $dist --nologo -v quiet
 if ($LASTEXITCODE -ne 0) { throw 'dotnet publish failed.' }
 $exe = Join-Path $dist 'Z180Studio.exe'
-foreach ($f in 'roms\SCM-S6-2022-10-16-Monitor-v131-BIOS-v131-SC126.hex', 'roms\SCM-100-R1-aZ80-EfexMon11.hex', 'examples\aZ80\c\leds\leds.c', 'lib\scm\scm_runtime.asm', 'lib\scm\gfx.c', 'examples\c\hello\hello.c') {
+foreach ($f in 'roms\SCM-S6-2022-10-16-Monitor-v131-BIOS-v131-SC126.hex', 'roms\SCM-100-R1-aZ80-EfexMon11.hex', 'examples\aZ80\c\leds\leds.c', 'lib\scm\scm_runtime.asm', 'lib\scm\gfx.c', 'lib\scm\vdp.c', 'examples\c\hello\hello.c') {
     if (-not (Test-Path (Join-Path $dist $f))) { throw "$f was not published." }
 }
 $version = (Get-Item $exe).VersionInfo.ProductVersion

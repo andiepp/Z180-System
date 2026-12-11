@@ -1,0 +1,114 @@
+using System.Diagnostics;
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using Z180.Core.Graphics;
+
+namespace Z180.Studio;
+
+/// <summary>
+/// VDP mode of the Display card: the console is shown the way the aZ80 VDP (HDMI card, Raspberry Pi Pico 2)
+/// shows it - ANSI text over a palette graphics layer, sprites, tones, mouse. Instead of graphics frames (08h)
+/// the console stream goes to <see cref="VdpTerminal"/>; keys and the mouse on the display are the card's USB
+/// keyboard and mouse.
+/// </summary>
+public sealed partial class MainViewModel
+{
+    private bool _vdpMode;
+    private readonly Stopwatch _vdpClock = Stopwatch.StartNew();
+    private long _vdpFrames;
+    private readonly int[] _vdpPixels = new int[VdpTerminal.ScreenWidth * VdpTerminal.ScreenHeight * 2];
+    private string _vdpInfo = "";
+
+    public VdpTerminal Vdp { get; } = new();
+
+    /// <summary>640 x 480: the card's 640 x 240 picture with every line twice (4:3, as on the monitor).</summary>
+    public WriteableBitmap VdpBitmap { get; } =
+        new(VdpTerminal.ScreenWidth, VdpTerminal.ScreenHeight * 2, 96, 96, PixelFormats.Bgra32, null);
+
+    /// <summary>The console goes to the VDP emulation instead of the graphics-frame display.</summary>
+    public bool VdpMode
+    {
+        get => _vdpMode;
+        set
+        {
+            if (!Set(ref _vdpMode, value)) return;
+            _settings.VdpMode = value;
+            lock (_decoderLock)
+            {
+                _consoleDecoder.Flush();
+                _lastConsoleData = DateTime.MinValue;
+            }
+            foreach (string name in new[] { nameof(ShownDisplay), nameof(DisplayTitle), nameof(DisplayToolTip), nameof(DisplayAspect) })
+                OnPropertyChanged(name);
+            if (value) RenderVdp(force: true);
+            else
+            {
+                _shownVersion = -1;
+                RefreshDisplay();
+            }
+        }
+    }
+
+    public ImageSource ShownDisplay => VdpMode ? VdpBitmap : DisplayBitmap;
+
+    public string DisplayTitle => VdpMode ? "aZ80 VDP  640 x 240" : "Display 320 x 240";
+
+    /// <summary>Height / width of the picture (the card shows 4:3).</summary>
+    public double DisplayAspect => 0.75;
+
+    public string DisplayToolTip => VdpMode
+        ? $"Emulated {VdpTerminal.FirmwareVersion} on the console: ANSI escape sequences, graphics (ESC[..g), sprites (ESC[8x..m), tones (ESC[..N). " +
+          "Click the picture to type on the card's keyboard; the mouse over it is the card's mouse (ESC[9n)."
+        : "Graphics frames (08h LEN CMD ...) from the console and the simulator's serial B; hand cursor: the program waits for a click or uses the mouse buttons and the keys Left, Right, Space; mouse wheel: the dial when the program uses it";
+
+    private void InitVdp()
+    {
+        _vdpMode = _settings.VdpMode;
+        // answers (cursor and mouse position, status) go back at once, as the card sends them at 57600 baud
+        Vdp.Reply += bytes => _ui.BeginInvoke(() => Target.SendConsole(bytes));
+        Vdp.Tone += (hz, ms) => _ui.BeginInvoke(() => { if (SoundOn) _tone.PlayHz(hz, ms); });
+    }
+
+    /// <summary>
+    /// The card's main loop at 60 frames per second (sprites move per frame, colours 248..255 cycle), drawn when
+    /// the display timer ticks.
+    /// </summary>
+    private void RenderVdp(bool force = false)
+    {
+        if (!VdpMode) return;
+        long due = (long)(_vdpClock.Elapsed.TotalSeconds * VdpTerminal.FramesPerSecond);
+        if (due - _vdpFrames > 30) _vdpFrames = due - 30;   // after a pause: no catching up for long
+        bool stepped = due > _vdpFrames;
+        while (_vdpFrames < due)
+        {
+            Vdp.Step();
+            _vdpFrames++;
+        }
+        if (!stepped && !force) return;
+        Vdp.Render(_vdpPixels, _vdpClock.ElapsedMilliseconds);
+        VdpBitmap.WritePixels(new Int32Rect(0, 0, VdpTerminal.ScreenWidth, VdpTerminal.ScreenHeight * 2), _vdpPixels, VdpTerminal.ScreenWidth * 4, 0);
+        string info = Vdp.SequencesExecuted == 0 ? $"{Vdp.Columns} x {Vdp.Rows}" : $"{Vdp.Columns} x {Vdp.Rows}, last {Vdp.LastSequence}";
+        if (info != _vdpInfo)
+        {
+            _vdpInfo = info;
+            DisplayInfo = info;
+        }
+    }
+
+    /// <summary>The mouse over the picture: x, y as fractions of its size; buttons as HID bits (1 left, 2 right, 4 middle).</summary>
+    public void VdpMouse(double fx, double fy, int buttons) =>
+        Vdp.SetMouse((int)(fx * VdpTerminal.ScreenWidth), (int)(fy * VdpTerminal.ScreenHeight), buttons);
+
+    /// <summary>A key on the card's USB keyboard: the bytes go to the computer's console.</summary>
+    public void VdpKey(byte[] bytes)
+    {
+        if (bytes.Length > 0) Target.SendConsole(bytes);
+    }
+
+    public void ResetVdp()
+    {
+        Vdp.Reset();
+        RenderVdp(force: true);
+    }
+}

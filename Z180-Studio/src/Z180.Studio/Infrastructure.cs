@@ -53,6 +53,9 @@ public sealed class AppSettings
     public string ToolchainRoot { get; set; } = "";
     public bool UseBoard { get; set; }
 
+    /// <summary>The Display card emulates the aZ80 VDP (ANSI terminal with graphics) instead of graphics frames.</summary>
+    public bool VdpMode { get; set; }
+
     /// <summary>The selected system: "SC126" or "aZ80".</summary>
     public string System { get; set; } = "SC126";
 

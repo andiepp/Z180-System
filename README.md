@@ -38,3 +38,4 @@ MIT for this project's own work (Z180 Studio, its libraries, examples, firmware 
 | `Z180-Studio/roms` | Small Computer Monitor by Stephen C Cousins: free for non-commercial use, see `SCM-Copyright.txt`; EfexMon 1.1 by M. Peker (in the aZ80 ROM image) |
 | `Z180-Studio/toolchain` | zmac (George Phillips and others) and z88dk (Clarified Artistic License; z88dk-zsdcc is SDCC, GPL): see its [README](Z180-Studio/toolchain/README.md) |
 | `Z80-System` | aZ80 hardware documentation of the Attraktor e.V. and the card authors; `Z80.pdf` |
+| `Z180-Studio/src/Z180.Core/Graphics/VdpTables.cs` | palette, 8 x 8 font and default sprite of the aZ80 VDP firmware 1.9.9 by Frank Hellmann (taken from its bitmaps.ino by `tools/make_vdp_tables.py`) |

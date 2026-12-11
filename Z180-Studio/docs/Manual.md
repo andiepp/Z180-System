@@ -10,7 +10,7 @@ Z180 Studio is the development environment for two computers that run the Small 
 Z180 Studio edits, assembles and compiles programs (zmac for assembler, z88dk with SDCC for C), runs them in
 a simulator of the whole computer - CPU, cards and the real SCM ROM - and debugs them on the simulator and
 on the real board: the SC126 over USB or WiFi, the aZ80 over USB. Programs can draw on a 320 x 240 display
-that Z180 Studio shows next to the source. The system box in the toolbar selects the computer; the simulator,
+that Z180 Studio shows next to the source, or use the aZ80's VDP video card, which Z180 Studio emulates (8.6). The system box in the toolbar selects the computer; the simulator,
 the board link, the builds, the I/O card and the examples follow it. Where the two differ, this manual says
 so; otherwise everything applies to both:
 
@@ -25,7 +25,7 @@ so; otherwise everything applies to both:
 | Reset by the IDE | DTR of the USB adapter, or WiFi bridge | SCM's RESET command, or the button |
 | SCM delay of 500 | 500 ms | 998 ms |
 
-This manual describes Z180 Studio 1.8 and the WiFi bridge firmware 1.2. Chapters 1 to 8 explain the
+This manual describes Z180 Studio 1.10 and the WiFi bridge firmware 1.2. Chapters 1 to 8 explain the
 system and the program; chapter 9 is the reference: every instruction, monitor command, API function,
 register, port and library function. The help window of the program (F2) shows the same reference,
 entry by entry. Appendix A explains how the program works inside.
@@ -313,11 +313,12 @@ File > Examples opens the examples (installed with the program):
 | c/signal/signal.c | both: set points for trains, two buttons (4.6) |
 | c/lanes/lanes.c | both: change lanes on a road, two buttons (4.6) |
 | c/spiral/spiral.c | both: find the gap in closing walls, two buttons (4.6) |
+| c/vdp_demo/vdp_demo.c | both: the aZ80 VDP card - text, colours, graphics, sprites, sound, mouse (8.6) |
 | aZ80/asm/counter/counter.z | aZ80: binary counter on the DIO LEDs; a pressed button is shown instead |
 | aZ80/c/leds/leds.c | aZ80: running light on the DIO LEDs, buttons stop it |
 
-The menu lists the examples of the selected system; hello.c, chess.c, the games and the two graphics examples
-(first line "(SC126 and aZ80)") are listed for both.
+The menu lists the examples of the selected system; hello.c, chess.c, the games, the VDP demo and the two graphics
+examples (first line "(SC126 and aZ80)") are listed for both.
 
 **File > Games (Ctrl+G)** shows the games as cards: a picture, the title, the controls (one button, two buttons,
 mouse or keys), what the game is about and its keys. **Play**, a double-click on a card or Enter opens the game and
@@ -697,7 +698,8 @@ is only accepted when LEN fits the command, so SCM's backspace echo (08 20 08) s
 | 2 | SC126 only: serial B (a WiFi bridge or the CYD there); in the simulator also the Display card |
 
 The aZ80 draws with device 0, like the SC126; the graphics examples run unchanged (tested in the simulator). A
-VDP card listening on the aZ80's serial line does not know these frames and shows them as characters.
+VDP card listening on the aZ80's serial line does not know these frames and shows them as characters; it has its
+own commands (8.6).
 
 ### 8.2 From C
 
@@ -801,6 +803,85 @@ Every byte goes through SCM's console output at 115200 baud (87 us per byte): a 
 (13 bytes) takes about 1.2 ms, a text of 20 characters about 2.6 ms. The example c/graphics sends
 147 frames; on the SC126, over USB and over WiFi, the picture is identical to the simulator's. On the aZ80
 the line is half as fast (57600 baud, 174 us per byte): about 2.3 ms and 5.2 ms.
+
+### 8.6 The aZ80 VDP
+
+The aZ80 VDP is a video card for the aZ80 by Frank Hellmann: a Raspberry Pi Pico 2 with HDMI output, a USB keyboard
+and mouse, a beeper, firmware "aZ80 VDP 1.9.9". It takes the PC's place on the aZ80's serial line (57600 baud) and is a
+terminal: it shows what the computer sends on a monitor and sends what is typed on its keyboard. ANSI escape sequences
+(ESC = 1Bh) set colours and the cursor, draw graphics, move sprites and play tones (reference 9.17).
+
+**VDP mode.** The button **VDP** in the Display card's title switches the card to the VDP: the console of the selected
+target - simulator or board, aZ80 or SC126 - is shown as the VDP would show it on the monitor:
+
+- a graphics layer of 320 x 240 pixels with 256 palette colours, each pixel two screen pixels wide;
+- 80 x 30 characters of text (40 x 30 with double width) in an 8 x 8 font over the graphics; text with background
+  colour 0 is transparent;
+- 63 sprites of 16 x 16 pixels on top, which move on their own 60 times a second and bounce off the edges;
+- the mouse pointer; the palette colours 248 to 255 cycle about 20 times a second.
+
+The picture has 640 x 240 pixels and is shown with every line twice, 4:3 like on the monitor. In VDP mode graphics
+frames (8.1) are not decoded - 08h is a backspace for the card - and the console tab shows the text without the escape
+sequences. Tones and the bell are played as square waves (speaker button). Z180 Studio keeps the mode (`VdpMode`, 9.10).
+
+![VDP mode: the graphics page of the VDP demo, text over the graphics layer](images/vdp-graphics.png)
+
+**Keyboard and mouse.** A click on the picture gives it the keyboard; the keys go to the computer as the card's
+keyboard sends them: characters, Enter 0Dh, Backspace 08h, Tab 09h, Esc 1Bh, Del 7Fh, Ctrl+A..Z 01h..1Ah, the cursor
+keys ESC[A, ESC[B, ESC[C, ESC[D and Home ESC[H. The console tab sends the same while VDP mode is on. The mouse over the
+picture is the card's mouse: a program asks with ESC[9n and gets ESC[yyy;xxx;bbbR back (x 0..639, y 0..239, buttons
+1 left, 2 right, 4 middle). The pointer is drawn when the program switches it on.
+
+**From C**, `vdp.h` sends the sequences (reference 9.16); Z180 Studio adds vdp.c to the build:
+
+```
+#include "scm.h"
+#include "vdp.h"
+
+int main(void)
+{
+    vdp_clear();
+    vdp_color(VDP_YELLOW);
+    vdp_print("Hello VDP");
+    vdp_move(160, 120);                  /* graphics cursor */
+    vdp_fill_circle(40, VDP_RED);
+    vdp_sprite_move(0, 300, 100);
+    vdp_sprite_speed(0, 2, -1);
+    vdp_sprite_show(0, 1);
+    vdp_tone(440, 200);
+    return 0;
+}
+```
+
+From BASIC or assembler the sequences are plain text, for example `PRINT CHR$(27);"[1;100;100g";` moves the graphics
+cursor. Numbers are decimal; spaces between them, as BASIC prints them, are ignored. The example c/vdp_demo shows
+everything on four pages (keys 1 to 4, Q ends it).
+
+![VDP mode: the text page of the VDP demo](images/vdp-text.png)
+
+### 8.6a VDP compatibility
+
+The emulation follows the firmware's source statement by statement, its peculiarities included, so that a program
+looks the same in Z180 Studio and on the monitor. Version 1.9.9 behaves like this:
+
+| Sequence | On the card (and in Z180 Studio) |
+|---|---|
+| ESC[H, ESC[;H | without numbers the cursor goes to row -1, column -1, outside the screen: the next 81 characters are not seen. Give the position: ESC[1;1H (`vdp_goto(0, 0)`) |
+| ESC[nA, ESC[nD, ESC[nF | do not stop at the top or left edge: the cursor leaves the screen, text written there is not seen (a line feed brings the row back) |
+| ESC[nd, ESC[nG | count from 0, not from 1 |
+| ESC[10;w;h;cg, ESC[11;w;h;cg | the rectangle is cursor + w wide and cursor + h high; with the cursor at 0,0 it is w x h. `vdp_box` draws an exact outline |
+| ESC[50;i;r;g;bm | the colour is stored in RGB565 where the palette holds RGB888: entry i shows red 0, green and blue from the RGB565 bytes |
+| ESC[0m | attributes and background colour off, the text colour stays; one attribute per sequence (ESC[1;31m changes nothing) |
+| ESC[7, ESC[8 | do nothing (digits are parameters); ESC[s and ESC[u save and restore the cursor |
+| - | a minus sign is ignored; negative coordinates are sent as 16-bit values (65535 = -1), sprite speeds as 8-bit (255 = -1); vdp.h does this |
+| ESC[c, ESC[=40h, ESC[=80h | reset the card: every sprite gets a random place and speed (hidden), palette and graphics are reset |
+| ESC[80;63;..m | sprite 63 does not exist (0..62): the card writes past its table, Z180 Studio ignores it |
+
+Where the firmware writes outside its buffers (cursor outside the screen, sprite 63), the emulation leaves the write
+out; the card may show it somewhere or misbehave. Not emulated: the status and file manager windows (Win+Esc,
+Win+Home), the start-up logo (the card clears the text 5 s after power-on), files from a USB stick and WAV playback, the
+CR LF switch (Win+Enter) and the card's keyboard layouts (the PC's layout is used). The emulation assumes 60 frames per
+second, the refresh rate of the card's HDMI picture, for the sprite speed and the colour cycling.
 
 ## 9. Reference
 
@@ -1104,6 +1185,7 @@ kept.
 | `WifiHost` | z180.local | the WiFi bridge, offered in the port list |
 | `ResetPort` | COM port | USB adapter used for reset and CONSOLE 2 over WiFi (bridge on serial B; set it when the adapter has another number) |
 | `ManualFolder` | folder | where F1 writes and opens the manual; empty: next to the settings file |
+| `VdpMode` | false | the Display card emulates the aZ80 VDP (8.6) |
 
 ### 9.11 zmac directives
 
@@ -1241,6 +1323,83 @@ in ms the program itself needs for a picture.
 | `Ctrl+G` | games | the list of games (4.4) |
 | `Ctrl+W` | close | close the tab |
 
+### 9.16 aZ80 VDP in C (vdp.h)
+
+For programs that use the aZ80 VDP (8.6). Colours are palette indices 0..255 (`VDP_BLACK` .. `VDP_WHITE` = 0..7),
+graphics coordinates 0..319 x 0..239, sprite and mouse coordinates 0..639 x 0..239.
+
+| Name | Code | Description |
+|---|---|---|
+| `vdp_print` | vdp_print(text) | text at the cursor |
+| `vdp_putc` | vdp_putc(c) | one byte, unchanged |
+| `vdp_number` | vdp_number(n) | n (0..65535) in decimal |
+| `vdp_clear` | vdp_clear() | clears the text, cursor top left (ESC[2J) |
+| `vdp_goto` | vdp_goto(column, row) | text cursor, 0-based (ESC[row+1;column+1H) |
+| `vdp_clear_line` | vdp_clear_line() | from the cursor to the end of the line (ESC[K) |
+| `vdp_color` | vdp_color(fg) | text colour (ESC[38;5;n m) |
+| `vdp_background` | vdp_background(bg) | text background, 0 = transparent (ESC[48;5;n m) |
+| `vdp_normal` | vdp_normal() | attributes and background off (ESC[0m) |
+| `vdp_reverse` | vdp_reverse() | reverse text (ESC[7m) |
+| `vdp_blink` | vdp_blink() | blinking text (ESC[5m) |
+| `vdp_scroll` | vdp_scroll(lines) | scrolls the text up (ESC[nS) |
+| `vdp_cursor` | vdp_cursor(shape) | 0 off, 1/2 block, 3/4 underline, 5/6 bar; odd = blinking (ESC[n q) |
+| `vdp_columns` | vdp_columns(40 or 80) | text width; resets the card (ESC[=40h, ESC[=80h) |
+| `vdp_reset` | vdp_reset() | resets text, graphics, palette and sprites (ESC[c) |
+| `vdp_palette` | vdp_palette(index, r, g, b) | palette entry (ESC[50;i;r;g;bm, see 8.6a) |
+| `vdp_screen_color` | vdp_screen_color(c) | colour of vdp_gfx_clear (ESC[49;5;n m) |
+| `vdp_gfx_clear` | vdp_gfx_clear() | fills the graphics layer, graphics cursor to 0,0 (ESC[99g) |
+| `vdp_move` | vdp_move(x, y) | graphics cursor (ESC[1;x;yg) |
+| `vdp_move_rel` | vdp_move_rel(dx, dy) | graphics cursor by dx, dy (ESC[2;dx;dyg) |
+| `vdp_plot` | vdp_plot(x, y, c) | one pixel (ESC[4;x;y;cg) |
+| `vdp_line_to` | vdp_line_to(x, y, c) | line from the graphics cursor, which moves to x, y (ESC[6;x;y;cg) |
+| `vdp_line_rel` | vdp_line_rel(dx, dy, c) | line by dx, dy (ESC[7;dx;dy;cg) |
+| `vdp_rect` | vdp_rect(w, h, c) | rectangle at the graphics cursor (ESC[10;w;h;cg, see 8.6a) |
+| `vdp_fill_rect` | vdp_fill_rect(w, h, c) | filled rectangle (ESC[11;w;h;cg, see 8.6a) |
+| `vdp_box` | vdp_box(x, y, w, h, c) | exact rectangle outline from four lines |
+| `vdp_circle` | vdp_circle(r, c) | circle around the graphics cursor (ESC[20;r;cg) |
+| `vdp_fill_circle` | vdp_fill_circle(r, c) | filled circle (ESC[21;r;cg) |
+| `vdp_sprite_show` | vdp_sprite_show(n, on) | sprite 0..62 on or off (ESC[80;n;1m) |
+| `vdp_sprite_move` | vdp_sprite_move(n, x, y) | sprite position (ESC[81;n;x;ym) |
+| `vdp_sprite_speed` | vdp_sprite_speed(n, dx, dy) | pixels per frame, -128..127 (ESC[82;n;dx;dym) |
+| `vdp_tone` | vdp_tone(hz, ms) | square wave on the beeper; ms 0 = until the next, hz 0 = off (ESC[hz;msN) |
+| `vdp_beep` | vdp_beep() | the bell, 800 Hz for 150 ms (07h) |
+| `vdp_pointer` | vdp_pointer(type) | mouse pointer: VDP_POINTER_OFF, VDP_POINTER_POINT, VDP_POINTER_CROSS |
+| `vdp_get_mouse` | uint8_t vdp_get_mouse(&x, &y, &buttons) | asks the card (ESC[9n); 0 = no answer within about a second |
+| `vdp_get_cursor` | uint8_t vdp_get_cursor(&column, &row) | text cursor, 0-based (ESC[6n); 0 = no answer |
+| `vdp_key` | uint8_t vdp_key() | a key or 0; cursor keys as VDP_KEY_UP, VDP_KEY_DOWN, VDP_KEY_RIGHT, VDP_KEY_LEFT, VDP_KEY_HOME |
+
+### 9.17 VDP escape sequences
+
+What the aZ80 VDP 1.9.9 understands (n, x, y, c decimal; 8.6a lists its peculiarities):
+
+| Name | Code | Description |
+|---|---|---|
+| `ESC[row;colH` | ESC[row;colH, ESC[row;colf | cursor to row, column (1-based) |
+| `ESC[nA` | ESC[nA ESC[nB ESC[nC ESC[nD | cursor up, down, right, left by n (default 1) |
+| `ESC[nE` | ESC[nE ESC[nF | cursor to the start of the line n down, n up |
+| `ESC[nd` | ESC[nd ESC[nG | cursor to row n, column n (0-based) |
+| `ESC[s` | ESC[s ESC[u | save, restore the cursor |
+| `ESC[nJ` | ESC[0J ESC[1J ESC[2J | clear to the end, from the start, all (2J: cursor top left); FF (0Ch) clears too |
+| `ESC[nK` | ESC[0K ESC[1K ESC[2K | clear the line to the end, from the start, all |
+| `ESC[nS` | ESC[nS | scroll the text up by n lines |
+| `ESC[nm` | ESC[0m ESC[5m ESC[7m | normal (background 0), blinking, reverse |
+| `ESC[30m` | ESC[30m .. ESC[37m, ESC[40m .. ESC[47m | text colour, background 0..7 |
+| `ESC[38;5;nm` | ESC[38;5;nm ESC[48;5;nm ESC[49;5;nm | text colour, background, screen colour (graphics clear) 0..255 |
+| `ESC[50;i;r;g;bm` | ESC[50;i;r;g;bm | palette entry i |
+| `ESC[80;n;em` | ESC[80;n;em ESC[81;n;x;ym ESC[82;n;dx;dym | sprite n on (e = 1) / off, position, speed |
+| `ESC[f;msN` | ESC[f;msN ESC[0N | tone of f Hz for ms (0 = until the next), off; BEL (07h) beeps |
+| `ESC[n;x;y;cg` | ESC[1;x;yg ESC[2;dx;dyg ESC[4;x;y;cg | graphics: cursor, cursor relative, pixel |
+| `ESC[6;x;y;cg` | ESC[6;x;y;cg ESC[7;dx;dy;cg | line to x, y; line by dx, dy |
+| `ESC[10;w;h;cg` | ESC[10;w;h;cg ESC[11;w;h;cg | rectangle, filled rectangle at the cursor |
+| `ESC[20;r;cg` | ESC[20;r;cg ESC[21;r;cg | circle, filled circle around the cursor |
+| `ESC[99g` | ESC[99g | clear the graphics layer with the screen colour, cursor 0,0 |
+| `ESC[=80h` | ESC[=40h ESC[=80h (also =1h, =3h) | 40 or 80 columns; resets the card |
+| `ESC[?25l` | ESC[?25l ESC[?25h ESC[?12l ESC[?12h | cursor off, on (blinking), steady, blinking |
+| `ESC[n q` | ESC[0 q .. ESC[6 q | cursor shape (vdp_cursor) |
+| `ESC[?1033h` | ESC[?1030h ESC[?1032h ESC[?1033h | mouse pointer off, point, cross |
+| `ESC[5n` | ESC[5n ESC[6n ESC[9n | status (answer ESC[0n), cursor (ESC[row;colR, 0-based), mouse (ESC[y;x;buttonsR) |
+| `ESC[c` | ESC[c | reset the card |
+
 ## 10. Troubleshooting
 
 | Problem | What to do |
@@ -1265,6 +1424,9 @@ in ms the program itself needs for a picture.
 | aZ80: no answer over USB | the right COM port? Clock card on full speed (not 4-20 Hz); VDP switch on "PC"; press RESET |
 | aZ80: delays twice as long | SCM 1.0 R1 counts for 7.3728 MHz (1.5): pass half the time to scm_delay / API 0Ah |
 | aZ80: "Invalid Z-80 instruction" | a Z180 instruction (MLT, IN0, OUT0, TST, SLP ...): the aZ80 has a Z80 |
+| VDP mode: a graphics program (gfx.h) shows nothing or odd characters | its frames are for the Display card: switch VDP off |
+| VDP mode: text after ESC[H does not appear | VDP 1.9.9 needs the position: ESC[1;1H, `vdp_goto(0, 0)` (8.6a) |
+| VDP mode: keys do nothing | click the picture first (or type in the console tab); a program reads them with `vdp_key` or `scm_getc` |
 
 ## Appendix A. Implementation details
 
@@ -1278,9 +1440,9 @@ draws or uses the mouse, when something behaves in an unexpected way, or when th
 | `src/Z180.Core/Cpu`, `Machine` | the simulated computers: CPU, MMU, serial channels, PIO, CTC, ACIA, the two boards |
 | `src/Z180.Core/Build` | starts zmac and z88dk, reads their output, makes the line map |
 | `src/Z180.Core/Debugging` | the debug targets: simulator and real board, USB and WiFi connection |
-| `src/Z180.Core/Graphics` | frame decoder and the 320 x 240 display |
+| `src/Z180.Core/Graphics` | frame decoder and the 320 x 240 display; the aZ80 VDP (`VdpTerminal`, `Canvas8`) |
 | `src/Z180.Studio` | the window (WPF): editor, cards, console, help |
-| `lib/scm` | what is compiled into programs: SCM API, C runtime, graphics library |
+| `lib/scm` | what is compiled into programs: SCM API, C runtime, graphics and VDP libraries |
 | `firmware` | ESP32-C3 WiFi bridge and CYD display |
 | `tests` | automatic tests of all this, partly on the real boards |
 
@@ -1489,3 +1651,13 @@ register tells whether an undefined opcode (TRAP) was the reason.
 Z180 Studio keeps the first connection open, and asks the second one for the reset. For the bridge, frames, HEX records and clicks are
 only bytes. It looks at them only during a reset, to see SCM's banner and prompt: they prove that the reset
 wiring works, and this result is kept in the bridge's flash memory (`reset=1`).
+
+### A.8 The VDP emulation
+
+`VdpTerminal` is a translation of the VDP firmware's ansi_esc.ino, display.ino, gfx.ino and sprite.ino into C#: the
+same variables with the same types (unsigned cursor, 16-bit graphics cursor, 8-bit colours), the same order of
+statements. `Canvas8` draws lines, rectangles, circles and masked sprites with the algorithms of Adafruit_GFX, which the
+card uses, so pixels match. Palette, font and the default sprite are taken from the firmware's bitmaps.ino by
+`tools/make_vdp_tables.py`. The console bytes reach the emulation on the receiving thread; the window runs the card's
+main loop (sprites, colour cycling) at 60 frames per second and draws the picture when the display timer ticks. Answers
+to ESC[5n, 6n and 9n go back to the target at once, as the card sends them.

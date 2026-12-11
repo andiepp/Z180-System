@@ -26,6 +26,7 @@ public partial class MainWindow : Window
         _vm = new MainViewModel(_settings, Dispatcher);
         DataContext = _vm;
         Terminal.Input += data => _vm.Target.SendConsole(data);
+        Terminal.AnsiKeys = () => _vm.VdpMode;
         _vm.ConsoleOutput += Terminal.Write;
         _vm.ShowPane += pane => BottomTabs.SelectedItem = pane switch
         {
@@ -104,7 +105,8 @@ public partial class MainWindow : Window
     /// --bp N (breakpoint at line N of the active file), --build, --start, --entry, --continue,
     /// --step N, --over N, --wait MS, --type TEXT (console), --pio A|B HEX, --shot FILE.png, --exit,
     /// --system sc126|az80, --buttons HEX (aZ80 DIO buttons), --click X Y (display),
-    /// --pad N (button mode: 1 = A, 2 = B, 3 = both, 0 = none), --width N (window), --games, --gamesshot FILE, --play TITLE.
+    /// --pad N (button mode: 1 = A, 2 = B, 3 = both, 0 = none), --width N (window), --games, --gamesshot FILE, --play TITLE,
+    /// --vdp on|off (VDP mode), --vdpmouse X Y BUTTONS, --displayshot FILE.png (the display alone).
     /// </summary>
     private async Task RunScriptAsync(string[] args)
     {
@@ -152,6 +154,19 @@ public partial class MainWindow : Window
                     }
                     break;
                 case "--click": _vm.DisplayClick(int.Parse(Next(), CultureInfo.InvariantCulture), int.Parse(Next(), CultureInfo.InvariantCulture)); break;
+                case "--vdp": _vm.VdpMode = Next() is "on" or "1"; break;   // VDP mode of the display
+                case "--vdpmouse":   // VDP mouse: x y (0..639, 0..239) buttons
+                    _vm.Vdp.SetMouse(int.Parse(Next(), CultureInfo.InvariantCulture), int.Parse(Next(), CultureInfo.InvariantCulture), int.Parse(Next(), CultureInfo.InvariantCulture));
+                    break;
+                case "--displayshot":   // the display's picture alone
+                    {
+                        await Task.Delay(100);
+                        var enc = new System.Windows.Media.Imaging.PngBitmapEncoder();
+                        enc.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create((System.Windows.Media.Imaging.BitmapSource)_vm.ShownDisplay));
+                        using var fs = File.Create(Next());
+                        enc.Save(fs);
+                        break;
+                    }
                 case "--width": WindowState = WindowState.Normal; Width = int.Parse(Next(), CultureInfo.InvariantCulture); break;
                 case "--games": OpenGames(); break;
                 case "--play": OpenGames(); _gamesWindow?.PlayTitle(Next()); break;   // a game by its title
@@ -338,12 +353,14 @@ public partial class MainWindow : Window
 
     private void EnlargeDisplay_Click(object sender, RoutedEventArgs e)
     {
-        var image = new Image { Source = _vm.DisplayBitmap, Stretch = Stretch.Uniform };
+        var image = new Image { Stretch = Stretch.Uniform };
+        image.SetBinding(Image.SourceProperty, new Binding(nameof(MainViewModel.ShownDisplay)) { Source = _vm });
         RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.NearestNeighbor);
         image.MouseDown += Display_MouseDown;
         image.MouseUp += Display_MouseUp;
         image.LostMouseCapture += Display_LostCapture;
         image.MouseWheel += Display_MouseWheel;
+        image.MouseMove += Display_MouseMove;
         image.SetBinding(CursorProperty, new Binding(nameof(MainViewModel.DisplayCursor)) { Source = _vm });
         var w = new Window
         {
@@ -355,7 +372,8 @@ public partial class MainWindow : Window
             ShowInTaskbar = false,
             ThemeMode = ThemeMode.Dark,
         };
-        w.PreviewKeyDown += (_, e) => e.Handled = GameKey(e, true);
+        w.PreviewKeyDown += (_, e) => e.Handled = VdpKey(e) || GameKey(e, true);
+        w.PreviewTextInput += (_, e) => e.Handled = VdpText(e);
         w.PreviewKeyUp += (_, e) => e.Handled = GameKey(e, false);
         w.Deactivated += (_, _) => _vm.KeyButtons = 0;
         w.Show();
@@ -364,6 +382,15 @@ public partial class MainWindow : Window
     private void Display_MouseDown(object sender, MouseButtonEventArgs e)
     {
         if (sender is not Image { ActualWidth: > 0, ActualHeight: > 0 } image) return;
+        if (_vm.VdpMode)
+        {
+            // the card's USB mouse; the click also gives the card's keyboard the focus
+            if (Window.GetWindow(image) == this) DisplayFrame.Focus();
+            image.CaptureMouse();
+            VdpMouse(image, e);
+            e.Handled = true;
+            return;
+        }
         if (_vm.ButtonMode)
         {
             _vm.MouseButtons |= ButtonBit(e);
@@ -390,11 +417,60 @@ public partial class MainWindow : Window
 
     private void Display_MouseUp(object sender, MouseButtonEventArgs e)
     {
+        if (_vm.VdpMode && sender is Image vdpImage)
+        {
+            VdpMouse(vdpImage, e);
+            if (e.LeftButton == MouseButtonState.Released && e.RightButton == MouseButtonState.Released && e.MiddleButton == MouseButtonState.Released)
+                vdpImage.ReleaseMouseCapture();
+            return;
+        }
         _vm.MouseButtons &= ~ButtonBit(e);
         if (_vm.MouseButtons == 0 && sender is Image { IsMouseCaptured: true } image) image.ReleaseMouseCapture();
     }
 
     private void Display_LostCapture(object sender, MouseEventArgs e) => _vm.MouseButtons = 0;
+
+    private void Display_MouseMove(object sender, MouseEventArgs e)
+    {
+        if (_vm.VdpMode && sender is Image image) VdpMouse(image, e);
+    }
+
+    /// <summary>The mouse over the picture is the VDP's USB mouse: position and HID buttons (1 left, 2 right, 4 middle).</summary>
+    private void VdpMouse(Image image, MouseEventArgs e)
+    {
+        if (image.ActualWidth <= 0 || image.ActualHeight <= 0) return;
+        Point p = e.GetPosition(image);
+        int buttons = (e.LeftButton == MouseButtonState.Pressed ? 1 : 0) | (e.RightButton == MouseButtonState.Pressed ? 2 : 0)
+                      | (e.MiddleButton == MouseButtonState.Pressed ? 4 : 0);
+        _vm.VdpMouse(p.X / image.ActualWidth, p.Y / image.ActualHeight, buttons);
+    }
+
+    /// <summary>VDP mode: a key on the picture is a key on the card's USB keyboard.</summary>
+    private bool VdpKey(KeyEventArgs e)
+    {
+        if (!_vm.VdpMode) return false;
+        Key key = e.Key == Key.System ? e.SystemKey : e.Key;
+        if (TerminalBox.VdpKeyBytes(key, Keyboard.Modifiers) is not { } bytes) return false;
+        _vm.VdpKey(bytes);
+        return true;
+    }
+
+    private bool VdpText(TextCompositionEventArgs e)
+    {
+        if (!_vm.VdpMode || e.Text.Length == 0 || e.Text == "\r") return false;
+        _vm.VdpKey(System.Text.Encoding.Latin1.GetBytes(e.Text));
+        return true;
+    }
+
+    private void DisplayFrame_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (VdpKey(e)) e.Handled = true;
+    }
+
+    private void DisplayFrame_TextInput(object sender, TextCompositionEventArgs e)
+    {
+        if (VdpText(e)) e.Handled = true;
+    }
 
     /// <summary>Button mode: Left = A, Right = B, Space or Up = both, held as long as the key.</summary>
     private bool GameKey(KeyEventArgs e, bool down)
