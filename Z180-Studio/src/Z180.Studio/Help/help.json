@@ -9094,6 +9094,84 @@
   "examples": []
  },
  {
+  "name": "vdp_sprite_size",
+  "code": "vdp_sprite_size(n, w, h, flags)",
+  "text": "1.9.10: size 1..24 x 1..24, flags VDP_SPRITE_WIDE or 0 (ESC[83;n;w;h;fm)",
+  "section": "9.16 aZ80 VDP in C (vdp.h)",
+  "area": "aZ80 VDP in C (vdp.h)",
+  "related": [
+   "vdp_print",
+   "vdp_putc",
+   "vdp_number",
+   "vdp_clear",
+   "vdp_goto",
+   "vdp_clear_line",
+   "vdp_color",
+   "vdp_background",
+   "vdp_normal",
+   "vdp_reverse",
+   "vdp_blink",
+   "vdp_scroll",
+   "vdp_cursor",
+   "vdp_columns",
+   "vdp_reset",
+   "vdp_palette"
+  ],
+  "examples": []
+ },
+ {
+  "name": "vdp_sprite_bits",
+  "code": "vdp_sprite_bits(n, w, h, bits, fg, bg)",
+  "text": "1.9.10: image with 1 bit a pixel (gfx_bitmap format), bg VDP_CLEAR = clear (ESC[84)",
+  "section": "9.16 aZ80 VDP in C (vdp.h)",
+  "area": "aZ80 VDP in C (vdp.h)",
+  "related": [
+   "vdp_print",
+   "vdp_putc",
+   "vdp_number",
+   "vdp_clear",
+   "vdp_goto",
+   "vdp_clear_line",
+   "vdp_color",
+   "vdp_background",
+   "vdp_normal",
+   "vdp_reverse",
+   "vdp_blink",
+   "vdp_scroll",
+   "vdp_cursor",
+   "vdp_columns",
+   "vdp_reset",
+   "vdp_palette"
+  ],
+  "examples": []
+ },
+ {
+  "name": "vdp_sprite_pixels",
+  "code": "vdp_sprite_pixels(n, w, h, pixels, clear)",
+  "text": "1.9.10: image with 1 byte a pixel, colour clear is clear (ESC[85)",
+  "section": "9.16 aZ80 VDP in C (vdp.h)",
+  "area": "aZ80 VDP in C (vdp.h)",
+  "related": [
+   "vdp_print",
+   "vdp_putc",
+   "vdp_number",
+   "vdp_clear",
+   "vdp_goto",
+   "vdp_clear_line",
+   "vdp_color",
+   "vdp_background",
+   "vdp_normal",
+   "vdp_reverse",
+   "vdp_blink",
+   "vdp_scroll",
+   "vdp_cursor",
+   "vdp_columns",
+   "vdp_reset",
+   "vdp_palette"
+  ],
+  "examples": []
+ },
+ {
   "name": "vdp_tone",
   "code": "vdp_tone(hz, ms)",
   "text": "square wave on the beeper; ms 0 = until the next, hz 0 = off (ESC[hz;msN)",
@@ -9224,6 +9302,32 @@
   "examples": []
  },
  {
+  "name": "vdp_version",
+  "code": "uint8_t vdp_version()",
+  "text": "firmware: 10 = 1.9.10 (sprite images), 9 = 1.9.9, 0 = no answer",
+  "section": "9.16 aZ80 VDP in C (vdp.h)",
+  "area": "aZ80 VDP in C (vdp.h)",
+  "related": [
+   "vdp_print",
+   "vdp_putc",
+   "vdp_number",
+   "vdp_clear",
+   "vdp_goto",
+   "vdp_clear_line",
+   "vdp_color",
+   "vdp_background",
+   "vdp_normal",
+   "vdp_reverse",
+   "vdp_blink",
+   "vdp_scroll",
+   "vdp_cursor",
+   "vdp_columns",
+   "vdp_reset",
+   "vdp_palette"
+  ],
+  "examples": []
+ },
+ {
   "name": "vdp_key",
   "code": "uint8_t vdp_key()",
   "text": "a key or 0; cursor keys as VDP_KEY_UP, VDP_KEY_DOWN, VDP_KEY_RIGHT, VDP_KEY_LEFT, VDP_KEY_HOME",
@@ -9269,9 +9373,9 @@
    "ESC[38;5;nm",
    "ESC[50;i;r;g;bm",
    "ESC[80;n;em",
+   "ESC[83;n;w;h;fm",
    "ESC[f;msN",
-   "ESC[n;x;y;cg",
-   "ESC[6;x;y;cg"
+   "ESC[n;x;y;cg"
   ],
   "examples": []
  },
@@ -9295,9 +9399,9 @@
    "ESC[38;5;nm",
    "ESC[50;i;r;g;bm",
    "ESC[80;n;em",
+   "ESC[83;n;w;h;fm",
    "ESC[f;msN",
-   "ESC[n;x;y;cg",
-   "ESC[6;x;y;cg"
+   "ESC[n;x;y;cg"
   ],
   "examples": []
  },
@@ -9321,9 +9425,9 @@
    "ESC[38;5;nm",
    "ESC[50;i;r;g;bm",
    "ESC[80;n;em",
+   "ESC[83;n;w;h;fm",
    "ESC[f;msN",
-   "ESC[n;x;y;cg",
-   "ESC[6;x;y;cg"
+   "ESC[n;x;y;cg"
   ],
   "examples": []
  },
@@ -9347,9 +9451,9 @@
    "ESC[38;5;nm",
    "ESC[50;i;r;g;bm",
    "ESC[80;n;em",
+   "ESC[83;n;w;h;fm",
    "ESC[f;msN",
-   "ESC[n;x;y;cg",
-   "ESC[6;x;y;cg"
+   "ESC[n;x;y;cg"
   ],
   "examples": []
  },
@@ -9373,9 +9477,9 @@
    "ESC[38;5;nm",
    "ESC[50;i;r;g;bm",
    "ESC[80;n;em",
+   "ESC[83;n;w;h;fm",
    "ESC[f;msN",
-   "ESC[n;x;y;cg",
-   "ESC[6;x;y;cg"
+   "ESC[n;x;y;cg"
   ],
   "examples": []
  },
@@ -9399,9 +9503,9 @@
    "ESC[38;5;nm",
    "ESC[50;i;r;g;bm",
    "ESC[80;n;em",
+   "ESC[83;n;w;h;fm",
    "ESC[f;msN",
-   "ESC[n;x;y;cg",
-   "ESC[6;x;y;cg"
+   "ESC[n;x;y;cg"
   ],
   "examples": []
  },
@@ -9425,9 +9529,9 @@
    "ESC[38;5;nm",
    "ESC[50;i;r;g;bm",
    "ESC[80;n;em",
+   "ESC[83;n;w;h;fm",
    "ESC[f;msN",
-   "ESC[n;x;y;cg",
-   "ESC[6;x;y;cg"
+   "ESC[n;x;y;cg"
   ],
   "examples": []
  },
@@ -9451,9 +9555,9 @@
    "ESC[38;5;nm",
    "ESC[50;i;r;g;bm",
    "ESC[80;n;em",
+   "ESC[83;n;w;h;fm",
    "ESC[f;msN",
-   "ESC[n;x;y;cg",
-   "ESC[6;x;y;cg"
+   "ESC[n;x;y;cg"
   ],
   "examples": []
  },
@@ -9477,9 +9581,9 @@
    "ESC[38;5;nm",
    "ESC[50;i;r;g;bm",
    "ESC[80;n;em",
+   "ESC[83;n;w;h;fm",
    "ESC[f;msN",
-   "ESC[n;x;y;cg",
-   "ESC[6;x;y;cg"
+   "ESC[n;x;y;cg"
   ],
   "examples": []
  },
@@ -9503,9 +9607,9 @@
    "ESC[38;5;nm",
    "ESC[50;i;r;g;bm",
    "ESC[80;n;em",
+   "ESC[83;n;w;h;fm",
    "ESC[f;msN",
-   "ESC[n;x;y;cg",
-   "ESC[6;x;y;cg"
+   "ESC[n;x;y;cg"
   ],
   "examples": []
  },
@@ -9529,9 +9633,9 @@
    "ESC[38;5;nm",
    "ESC[50;i;r;g;bm",
    "ESC[80;n;em",
+   "ESC[83;n;w;h;fm",
    "ESC[f;msN",
-   "ESC[n;x;y;cg",
-   "ESC[6;x;y;cg"
+   "ESC[n;x;y;cg"
   ],
   "examples": []
  },
@@ -9555,9 +9659,9 @@
    "ESC[30m",
    "ESC[50;i;r;g;bm",
    "ESC[80;n;em",
+   "ESC[83;n;w;h;fm",
    "ESC[f;msN",
-   "ESC[n;x;y;cg",
-   "ESC[6;x;y;cg"
+   "ESC[n;x;y;cg"
   ],
   "examples": []
  },
@@ -9581,9 +9685,9 @@
    "ESC[30m",
    "ESC[38;5;nm",
    "ESC[80;n;em",
+   "ESC[83;n;w;h;fm",
    "ESC[f;msN",
-   "ESC[n;x;y;cg",
-   "ESC[6;x;y;cg"
+   "ESC[n;x;y;cg"
   ],
   "examples": []
  },
@@ -9607,9 +9711,35 @@
    "ESC[30m",
    "ESC[38;5;nm",
    "ESC[50;i;r;g;bm",
+   "ESC[83;n;w;h;fm",
    "ESC[f;msN",
-   "ESC[n;x;y;cg",
-   "ESC[6;x;y;cg"
+   "ESC[n;x;y;cg"
+  ],
+  "examples": []
+ },
+ {
+  "name": "ESC[83;n;w;h;fm",
+  "code": "ESC[83;n;w;h;fm ESC[84;n;fg;bgm ESC[85;n;tm",
+  "text": "1.9.10: sprite size and flags, image 1 bit / 1 byte a pixel, bytes follow (8.6a)",
+  "section": "9.17 VDP escape sequences",
+  "area": "VDP escape sequences",
+  "related": [
+   "ESC[row;colH",
+   "ESC[nA",
+   "ESC[nE",
+   "ESC[nd",
+   "ESC[s",
+   "ESC 7",
+   "ESC[nJ",
+   "ESC[nK",
+   "ESC[nS",
+   "ESC[nm",
+   "ESC[30m",
+   "ESC[38;5;nm",
+   "ESC[50;i;r;g;bm",
+   "ESC[80;n;em",
+   "ESC[f;msN",
+   "ESC[n;x;y;cg"
   ],
   "examples": []
  },
@@ -9634,8 +9764,8 @@
    "ESC[38;5;nm",
    "ESC[50;i;r;g;bm",
    "ESC[80;n;em",
-   "ESC[n;x;y;cg",
-   "ESC[6;x;y;cg"
+   "ESC[83;n;w;h;fm",
+   "ESC[n;x;y;cg"
   ],
   "examples": []
  },
@@ -9660,8 +9790,8 @@
    "ESC[38;5;nm",
    "ESC[50;i;r;g;bm",
    "ESC[80;n;em",
-   "ESC[f;msN",
-   "ESC[6;x;y;cg"
+   "ESC[83;n;w;h;fm",
+   "ESC[f;msN"
   ],
   "examples": []
  },
@@ -9686,8 +9816,8 @@
    "ESC[38;5;nm",
    "ESC[50;i;r;g;bm",
    "ESC[80;n;em",
-   "ESC[f;msN",
-   "ESC[n;x;y;cg"
+   "ESC[83;n;w;h;fm",
+   "ESC[f;msN"
   ],
   "examples": []
  },
@@ -9712,8 +9842,8 @@
    "ESC[38;5;nm",
    "ESC[50;i;r;g;bm",
    "ESC[80;n;em",
-   "ESC[f;msN",
-   "ESC[n;x;y;cg"
+   "ESC[83;n;w;h;fm",
+   "ESC[f;msN"
   ],
   "examples": []
  },
@@ -9738,8 +9868,8 @@
    "ESC[38;5;nm",
    "ESC[50;i;r;g;bm",
    "ESC[80;n;em",
-   "ESC[f;msN",
-   "ESC[n;x;y;cg"
+   "ESC[83;n;w;h;fm",
+   "ESC[f;msN"
   ],
   "examples": []
  },
@@ -9764,8 +9894,8 @@
    "ESC[38;5;nm",
    "ESC[50;i;r;g;bm",
    "ESC[80;n;em",
-   "ESC[f;msN",
-   "ESC[n;x;y;cg"
+   "ESC[83;n;w;h;fm",
+   "ESC[f;msN"
   ],
   "examples": []
  },
@@ -9790,8 +9920,8 @@
    "ESC[38;5;nm",
    "ESC[50;i;r;g;bm",
    "ESC[80;n;em",
-   "ESC[f;msN",
-   "ESC[n;x;y;cg"
+   "ESC[83;n;w;h;fm",
+   "ESC[f;msN"
   ],
   "examples": []
  },
@@ -9816,8 +9946,8 @@
    "ESC[38;5;nm",
    "ESC[50;i;r;g;bm",
    "ESC[80;n;em",
-   "ESC[f;msN",
-   "ESC[n;x;y;cg"
+   "ESC[83;n;w;h;fm",
+   "ESC[f;msN"
   ],
   "examples": []
  },
@@ -9842,8 +9972,8 @@
    "ESC[38;5;nm",
    "ESC[50;i;r;g;bm",
    "ESC[80;n;em",
-   "ESC[f;msN",
-   "ESC[n;x;y;cg"
+   "ESC[83;n;w;h;fm",
+   "ESC[f;msN"
   ],
   "examples": []
  },
@@ -9868,8 +9998,8 @@
    "ESC[38;5;nm",
    "ESC[50;i;r;g;bm",
    "ESC[80;n;em",
-   "ESC[f;msN",
-   "ESC[n;x;y;cg"
+   "ESC[83;n;w;h;fm",
+   "ESC[f;msN"
   ],
   "examples": []
  },
@@ -9894,8 +10024,8 @@
    "ESC[38;5;nm",
    "ESC[50;i;r;g;bm",
    "ESC[80;n;em",
-   "ESC[f;msN",
-   "ESC[n;x;y;cg"
+   "ESC[83;n;w;h;fm",
+   "ESC[f;msN"
   ],
   "examples": []
  },
@@ -9920,8 +10050,8 @@
    "ESC[38;5;nm",
    "ESC[50;i;r;g;bm",
    "ESC[80;n;em",
-   "ESC[f;msN",
-   "ESC[n;x;y;cg"
+   "ESC[83;n;w;h;fm",
+   "ESC[f;msN"
   ],
   "examples": []
  }
