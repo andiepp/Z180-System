@@ -56,6 +56,9 @@ public sealed class AppSettings
     /// <summary>The Display card emulates the aZ80 VDP (ANSI terminal with graphics) instead of graphics frames.</summary>
     public bool VdpMode { get; set; }
 
+    /// <summary>Emulated VDP firmware: "1.9.9" (as delivered) or "1.9.10" (with the escape sequence fixes).</summary>
+    public string VdpFirmware { get; set; } = "1.9.9";
+
     /// <summary>The selected system: "SC126" or "aZ80".</summary>
     public string System { get; set; } = "SC126";
 

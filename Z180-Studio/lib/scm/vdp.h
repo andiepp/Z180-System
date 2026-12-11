@@ -1,5 +1,5 @@
 /*
- * Z180 Studio - the aZ80 VDP (HDMI video card with a Raspberry Pi Pico 2, firmware "aZ80 VDP 1.9.9").
+ * Z180 Studio - the aZ80 VDP (HDMI video card with a Raspberry Pi Pico 2, firmware "aZ80 VDP" 1.9.9 or 1.9.10).
  *
  * The card is a terminal on the console (57600 baud on the aZ80) that understands ANSI escape sequences.
  * Its picture has three layers:
@@ -14,7 +14,8 @@
  * 16..31 greys, more ramps above; 248..255 cycle (the card rotates them about 20 times a second).
  *
  * Numbers are sent as decimal digits without sign; negative coordinates and speeds still work because the card
- * keeps them in 16-bit (8-bit for speeds) variables: vdp.c sends the unsigned value.
+ * keeps them in 16-bit (8-bit for speeds) variables: vdp.c sends the unsigned value, which works on 1.9.9 and on
+ * 1.9.10 (1.9.10 also understands a minus sign).
  *
  * Using it: #include "vdp.h" - Z180 Studio then adds vdp.c to the build.
  */
@@ -62,7 +63,7 @@ void vdp_reset(void);
 
 /* Palette entry: r, g, b 0..255 (ESC[50;i;r;g;b m).
    Note: VDP 1.9.9 stores the colour in RGB565 where the palette holds RGB888, so the card shows a different
-   colour (red 0 / green = r and g bits / blue = g and b bits). The emulation does the same. */
+   colour (red 0 / green = r and g bits / blue = g and b bits). The emulation does the same. 1.9.10 shows r, g, b. */
 void vdp_palette(uint8_t index, uint8_t r, uint8_t g, uint8_t b);
 
 /* Colour that vdp_gfx_clear fills the graphics layer with (ESC[49;5;n m), default 0. */
@@ -81,7 +82,8 @@ void vdp_fill_circle(int16_t r, uint8_t color);         /* ESC[21;r;cg */
 
 /* Rectangles at the cursor; the cursor moves by w, h (ESC[10;w;h;cg, ESC[11;w;h;cg).
    Note: VDP 1.9.9 draws them cursor + w wide and cursor + h high (gfx.ino passes the far corner as the size);
-   with the cursor at 0,0 that is w x h. The emulation does the same. vdp_box draws an exact outline. */
+   with the cursor at 0,0 that is w x h. The emulation does the same. 1.9.10 draws w x h.
+   vdp_box draws an exact outline on both. */
 void vdp_rect(int16_t w, int16_t h, uint8_t color);
 void vdp_fill_rect(int16_t w, int16_t h, uint8_t color);
 

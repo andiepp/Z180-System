@@ -5200,7 +5200,8 @@
    "WifiHost",
    "ResetPort",
    "ManualFolder",
-   "VdpMode"
+   "VdpMode",
+   "VdpFirmware"
   ],
   "examples": []
  },
@@ -5217,7 +5218,8 @@
    "WifiHost",
    "ResetPort",
    "ManualFolder",
-   "VdpMode"
+   "VdpMode",
+   "VdpFirmware"
   ],
   "examples": []
  },
@@ -5234,7 +5236,8 @@
    "WifiHost",
    "ResetPort",
    "ManualFolder",
-   "VdpMode"
+   "VdpMode",
+   "VdpFirmware"
   ],
   "examples": []
  },
@@ -5251,7 +5254,8 @@
    "WifiHost",
    "ResetPort",
    "ManualFolder",
-   "VdpMode"
+   "VdpMode",
+   "VdpFirmware"
   ],
   "examples": []
  },
@@ -5268,7 +5272,8 @@
    "Az80Port",
    "ResetPort",
    "ManualFolder",
-   "VdpMode"
+   "VdpMode",
+   "VdpFirmware"
   ],
   "examples": []
  },
@@ -5285,7 +5290,8 @@
    "Az80Port",
    "WifiHost",
    "ManualFolder",
-   "VdpMode"
+   "VdpMode",
+   "VdpFirmware"
   ],
   "examples": []
  },
@@ -5302,7 +5308,8 @@
    "Az80Port",
    "WifiHost",
    "ResetPort",
-   "VdpMode"
+   "VdpMode",
+   "VdpFirmware"
   ],
   "examples": []
  },
@@ -5319,7 +5326,26 @@
    "Az80Port",
    "WifiHost",
    "ResetPort",
-   "ManualFolder"
+   "ManualFolder",
+   "VdpFirmware"
+  ],
+  "examples": []
+ },
+ {
+  "name": "VdpFirmware",
+  "code": "1.9.9",
+  "text": "emulated VDP firmware: 1.9.9 or 1.9.10 (8.6a)",
+  "section": "9.10 Settings",
+  "area": "Settings",
+  "related": [
+   "ToolchainRoot",
+   "System",
+   "BoardPort",
+   "Az80Port",
+   "WifiHost",
+   "ResetPort",
+   "ManualFolder",
+   "VdpMode"
   ],
   "examples": []
  },
@@ -8740,6 +8766,7 @@
    "ESC[nE",
    "ESC[nd",
    "ESC[s",
+   "ESC 7",
    "ESC[nJ",
    "ESC[nK",
    "ESC[nS",
@@ -8750,8 +8777,7 @@
    "ESC[80;n;em",
    "ESC[f;msN",
    "ESC[n;x;y;cg",
-   "ESC[6;x;y;cg",
-   "ESC[10;w;h;cg"
+   "ESC[6;x;y;cg"
   ],
   "examples": []
  },
@@ -8766,6 +8792,7 @@
    "ESC[nE",
    "ESC[nd",
    "ESC[s",
+   "ESC 7",
    "ESC[nJ",
    "ESC[nK",
    "ESC[nS",
@@ -8776,8 +8803,7 @@
    "ESC[80;n;em",
    "ESC[f;msN",
    "ESC[n;x;y;cg",
-   "ESC[6;x;y;cg",
-   "ESC[10;w;h;cg"
+   "ESC[6;x;y;cg"
   ],
   "examples": []
  },
@@ -8792,6 +8818,7 @@
    "ESC[nA",
    "ESC[nd",
    "ESC[s",
+   "ESC 7",
    "ESC[nJ",
    "ESC[nK",
    "ESC[nS",
@@ -8802,15 +8829,14 @@
    "ESC[80;n;em",
    "ESC[f;msN",
    "ESC[n;x;y;cg",
-   "ESC[6;x;y;cg",
-   "ESC[10;w;h;cg"
+   "ESC[6;x;y;cg"
   ],
   "examples": []
  },
  {
   "name": "ESC[nd",
   "code": "ESC[nd ESC[nG",
-  "text": "cursor to row n, column n (0-based)",
+  "text": "cursor to row n, column n (1.9.9: 0-based, 1.9.10: 1-based)",
   "section": "9.17 VDP escape sequences",
   "area": "VDP escape sequences",
   "related": [
@@ -8818,6 +8844,7 @@
    "ESC[nA",
    "ESC[nE",
    "ESC[s",
+   "ESC 7",
    "ESC[nJ",
    "ESC[nK",
    "ESC[nS",
@@ -8828,8 +8855,7 @@
    "ESC[80;n;em",
    "ESC[f;msN",
    "ESC[n;x;y;cg",
-   "ESC[6;x;y;cg",
-   "ESC[10;w;h;cg"
+   "ESC[6;x;y;cg"
   ],
   "examples": []
  },
@@ -8844,6 +8870,7 @@
    "ESC[nA",
    "ESC[nE",
    "ESC[nd",
+   "ESC 7",
    "ESC[nJ",
    "ESC[nK",
    "ESC[nS",
@@ -8854,8 +8881,33 @@
    "ESC[80;n;em",
    "ESC[f;msN",
    "ESC[n;x;y;cg",
-   "ESC[6;x;y;cg",
-   "ESC[10;w;h;cg"
+   "ESC[6;x;y;cg"
+  ],
+  "examples": []
+ },
+ {
+  "name": "ESC 7",
+  "code": "ESC 7 ESC 8",
+  "text": "save, restore the cursor (1.9.10)",
+  "section": "9.17 VDP escape sequences",
+  "area": "VDP escape sequences",
+  "related": [
+   "ESC[row;colH",
+   "ESC[nA",
+   "ESC[nE",
+   "ESC[nd",
+   "ESC[s",
+   "ESC[nJ",
+   "ESC[nK",
+   "ESC[nS",
+   "ESC[nm",
+   "ESC[30m",
+   "ESC[38;5;nm",
+   "ESC[50;i;r;g;bm",
+   "ESC[80;n;em",
+   "ESC[f;msN",
+   "ESC[n;x;y;cg",
+   "ESC[6;x;y;cg"
   ],
   "examples": []
  },
@@ -8871,6 +8923,7 @@
    "ESC[nE",
    "ESC[nd",
    "ESC[s",
+   "ESC 7",
    "ESC[nK",
    "ESC[nS",
    "ESC[nm",
@@ -8880,8 +8933,7 @@
    "ESC[80;n;em",
    "ESC[f;msN",
    "ESC[n;x;y;cg",
-   "ESC[6;x;y;cg",
-   "ESC[10;w;h;cg"
+   "ESC[6;x;y;cg"
   ],
   "examples": []
  },
@@ -8897,6 +8949,7 @@
    "ESC[nE",
    "ESC[nd",
    "ESC[s",
+   "ESC 7",
    "ESC[nJ",
    "ESC[nS",
    "ESC[nm",
@@ -8906,8 +8959,7 @@
    "ESC[80;n;em",
    "ESC[f;msN",
    "ESC[n;x;y;cg",
-   "ESC[6;x;y;cg",
-   "ESC[10;w;h;cg"
+   "ESC[6;x;y;cg"
   ],
   "examples": []
  },
@@ -8923,6 +8975,7 @@
    "ESC[nE",
    "ESC[nd",
    "ESC[s",
+   "ESC 7",
    "ESC[nJ",
    "ESC[nK",
    "ESC[nm",
@@ -8932,8 +8985,7 @@
    "ESC[80;n;em",
    "ESC[f;msN",
    "ESC[n;x;y;cg",
-   "ESC[6;x;y;cg",
-   "ESC[10;w;h;cg"
+   "ESC[6;x;y;cg"
   ],
   "examples": []
  },
@@ -8949,6 +9001,7 @@
    "ESC[nE",
    "ESC[nd",
    "ESC[s",
+   "ESC 7",
    "ESC[nJ",
    "ESC[nK",
    "ESC[nS",
@@ -8958,8 +9011,7 @@
    "ESC[80;n;em",
    "ESC[f;msN",
    "ESC[n;x;y;cg",
-   "ESC[6;x;y;cg",
-   "ESC[10;w;h;cg"
+   "ESC[6;x;y;cg"
   ],
   "examples": []
  },
@@ -8975,6 +9027,7 @@
    "ESC[nE",
    "ESC[nd",
    "ESC[s",
+   "ESC 7",
    "ESC[nJ",
    "ESC[nK",
    "ESC[nS",
@@ -8984,8 +9037,7 @@
    "ESC[80;n;em",
    "ESC[f;msN",
    "ESC[n;x;y;cg",
-   "ESC[6;x;y;cg",
-   "ESC[10;w;h;cg"
+   "ESC[6;x;y;cg"
   ],
   "examples": []
  },
@@ -9001,6 +9053,7 @@
    "ESC[nE",
    "ESC[nd",
    "ESC[s",
+   "ESC 7",
    "ESC[nJ",
    "ESC[nK",
    "ESC[nS",
@@ -9010,8 +9063,7 @@
    "ESC[80;n;em",
    "ESC[f;msN",
    "ESC[n;x;y;cg",
-   "ESC[6;x;y;cg",
-   "ESC[10;w;h;cg"
+   "ESC[6;x;y;cg"
   ],
   "examples": []
  },
@@ -9027,6 +9079,7 @@
    "ESC[nE",
    "ESC[nd",
    "ESC[s",
+   "ESC 7",
    "ESC[nJ",
    "ESC[nK",
    "ESC[nS",
@@ -9036,8 +9089,7 @@
    "ESC[80;n;em",
    "ESC[f;msN",
    "ESC[n;x;y;cg",
-   "ESC[6;x;y;cg",
-   "ESC[10;w;h;cg"
+   "ESC[6;x;y;cg"
   ],
   "examples": []
  },
@@ -9053,6 +9105,7 @@
    "ESC[nE",
    "ESC[nd",
    "ESC[s",
+   "ESC 7",
    "ESC[nJ",
    "ESC[nK",
    "ESC[nS",
@@ -9062,8 +9115,7 @@
    "ESC[50;i;r;g;bm",
    "ESC[f;msN",
    "ESC[n;x;y;cg",
-   "ESC[6;x;y;cg",
-   "ESC[10;w;h;cg"
+   "ESC[6;x;y;cg"
   ],
   "examples": []
  },
@@ -9079,6 +9131,7 @@
    "ESC[nE",
    "ESC[nd",
    "ESC[s",
+   "ESC 7",
    "ESC[nJ",
    "ESC[nK",
    "ESC[nS",
@@ -9088,8 +9141,7 @@
    "ESC[50;i;r;g;bm",
    "ESC[80;n;em",
    "ESC[n;x;y;cg",
-   "ESC[6;x;y;cg",
-   "ESC[10;w;h;cg"
+   "ESC[6;x;y;cg"
   ],
   "examples": []
  },
@@ -9105,6 +9157,7 @@
    "ESC[nE",
    "ESC[nd",
    "ESC[s",
+   "ESC 7",
    "ESC[nJ",
    "ESC[nK",
    "ESC[nS",
@@ -9114,8 +9167,7 @@
    "ESC[50;i;r;g;bm",
    "ESC[80;n;em",
    "ESC[f;msN",
-   "ESC[6;x;y;cg",
-   "ESC[10;w;h;cg"
+   "ESC[6;x;y;cg"
   ],
   "examples": []
  },
@@ -9131,6 +9183,7 @@
    "ESC[nE",
    "ESC[nd",
    "ESC[s",
+   "ESC 7",
    "ESC[nJ",
    "ESC[nK",
    "ESC[nS",
@@ -9140,8 +9193,7 @@
    "ESC[50;i;r;g;bm",
    "ESC[80;n;em",
    "ESC[f;msN",
-   "ESC[n;x;y;cg",
-   "ESC[10;w;h;cg"
+   "ESC[n;x;y;cg"
   ],
   "examples": []
  },
@@ -9157,6 +9209,7 @@
    "ESC[nE",
    "ESC[nd",
    "ESC[s",
+   "ESC 7",
    "ESC[nJ",
    "ESC[nK",
    "ESC[nS",
@@ -9166,8 +9219,7 @@
    "ESC[50;i;r;g;bm",
    "ESC[80;n;em",
    "ESC[f;msN",
-   "ESC[n;x;y;cg",
-   "ESC[6;x;y;cg"
+   "ESC[n;x;y;cg"
   ],
   "examples": []
  },
@@ -9183,6 +9235,7 @@
    "ESC[nE",
    "ESC[nd",
    "ESC[s",
+   "ESC 7",
    "ESC[nJ",
    "ESC[nK",
    "ESC[nS",
@@ -9192,8 +9245,7 @@
    "ESC[50;i;r;g;bm",
    "ESC[80;n;em",
    "ESC[f;msN",
-   "ESC[n;x;y;cg",
-   "ESC[6;x;y;cg"
+   "ESC[n;x;y;cg"
   ],
   "examples": []
  },
@@ -9209,6 +9261,7 @@
    "ESC[nE",
    "ESC[nd",
    "ESC[s",
+   "ESC 7",
    "ESC[nJ",
    "ESC[nK",
    "ESC[nS",
@@ -9218,8 +9271,7 @@
    "ESC[50;i;r;g;bm",
    "ESC[80;n;em",
    "ESC[f;msN",
-   "ESC[n;x;y;cg",
-   "ESC[6;x;y;cg"
+   "ESC[n;x;y;cg"
   ],
   "examples": []
  },
@@ -9235,6 +9287,7 @@
    "ESC[nE",
    "ESC[nd",
    "ESC[s",
+   "ESC 7",
    "ESC[nJ",
    "ESC[nK",
    "ESC[nS",
@@ -9244,8 +9297,7 @@
    "ESC[50;i;r;g;bm",
    "ESC[80;n;em",
    "ESC[f;msN",
-   "ESC[n;x;y;cg",
-   "ESC[6;x;y;cg"
+   "ESC[n;x;y;cg"
   ],
   "examples": []
  },
@@ -9261,6 +9313,7 @@
    "ESC[nE",
    "ESC[nd",
    "ESC[s",
+   "ESC 7",
    "ESC[nJ",
    "ESC[nK",
    "ESC[nS",
@@ -9270,8 +9323,7 @@
    "ESC[50;i;r;g;bm",
    "ESC[80;n;em",
    "ESC[f;msN",
-   "ESC[n;x;y;cg",
-   "ESC[6;x;y;cg"
+   "ESC[n;x;y;cg"
   ],
   "examples": []
  },
@@ -9287,6 +9339,7 @@
    "ESC[nE",
    "ESC[nd",
    "ESC[s",
+   "ESC 7",
    "ESC[nJ",
    "ESC[nK",
    "ESC[nS",
@@ -9296,8 +9349,7 @@
    "ESC[50;i;r;g;bm",
    "ESC[80;n;em",
    "ESC[f;msN",
-   "ESC[n;x;y;cg",
-   "ESC[6;x;y;cg"
+   "ESC[n;x;y;cg"
   ],
   "examples": []
  },
@@ -9313,6 +9365,7 @@
    "ESC[nE",
    "ESC[nd",
    "ESC[s",
+   "ESC 7",
    "ESC[nJ",
    "ESC[nK",
    "ESC[nS",
@@ -9322,8 +9375,7 @@
    "ESC[50;i;r;g;bm",
    "ESC[80;n;em",
    "ESC[f;msN",
-   "ESC[n;x;y;cg",
-   "ESC[6;x;y;cg"
+   "ESC[n;x;y;cg"
   ],
   "examples": []
  },
@@ -9339,6 +9391,7 @@
    "ESC[nE",
    "ESC[nd",
    "ESC[s",
+   "ESC 7",
    "ESC[nJ",
    "ESC[nK",
    "ESC[nS",
@@ -9348,8 +9401,7 @@
    "ESC[50;i;r;g;bm",
    "ESC[80;n;em",
    "ESC[f;msN",
-   "ESC[n;x;y;cg",
-   "ESC[6;x;y;cg"
+   "ESC[n;x;y;cg"
   ],
   "examples": []
  },
@@ -9365,6 +9417,7 @@
    "ESC[nE",
    "ESC[nd",
    "ESC[s",
+   "ESC 7",
    "ESC[nJ",
    "ESC[nK",
    "ESC[nS",
@@ -9374,8 +9427,7 @@
    "ESC[50;i;r;g;bm",
    "ESC[80;n;em",
    "ESC[f;msN",
-   "ESC[n;x;y;cg",
-   "ESC[6;x;y;cg"
+   "ESC[n;x;y;cg"
   ],
   "examples": []
  }

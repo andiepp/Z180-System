@@ -6,7 +6,7 @@ using Z180.Core.Machine;
 
 namespace Z180.Core.Tests;
 
-/// <summary>The aZ80 VDP emulation (firmware 1.9.9) and the vdp.h library.</summary>
+/// <summary>The aZ80 VDP emulation (firmware 1.9.9 and 1.9.10) and the vdp.h library.</summary>
 public class VdpTests(ITestOutputHelper output)
 {
     private static VdpTerminal Feed(string s, VdpTerminal? v = null)
@@ -222,6 +222,118 @@ public class VdpTests(ITestOutputHelper output)
 
     // ---- the demo program in the simulators -------------------------------------------------------
 
+    // ---- firmware 1.9.10 ------------------------------------------------------------------------
+
+    private static VdpTerminal Feed10(string s) => Feed(s, new VdpTerminal(firmware: VdpFirmware.V1_9_10));
+
+    [Fact]
+    public void Firmware_1_9_9_is_the_default_and_can_be_switched()
+    {
+        var v = new VdpTerminal();
+        Assert.Equal(VdpFirmware.V1_9_9, v.Firmware);
+        Assert.Equal("aZ80 VDP 1.9.9", v.FirmwareName);
+        v.Firmware = VdpFirmware.V1_9_10;
+        Assert.Equal("aZ80 VDP 1.9.10", v.FirmwareName);
+        Assert.Equal(VdpFirmware.V1_9_10, VdpTerminal.ParseVersion("1.9.10"));
+        Assert.Equal(VdpFirmware.V1_9_9, VdpTerminal.ParseVersion("anything"));
+        // the switch takes effect with the next byte
+        Feed("\e[HX", v);
+        Assert.Equal('X', v.CharAt(0, 0));
+    }
+
+    [Fact]
+    public void Firmware_1_9_10_homes_on_missing_parameters_and_clamps()
+    {
+        var v = Feed10("\e[HA\e[;HB");
+        Assert.Equal("B", v.RowText(0));
+        Assert.Equal((1, 0), v.Cursor);
+        Feed("\e[99;200H", v);
+        Assert.Equal((79, 29), v.Cursor);
+        Feed("\e[0;0HZ", v);
+        Assert.Equal('Z', v.CharAt(0, 0));
+    }
+
+    [Fact]
+    public void Firmware_1_9_10_counts_rows_and_columns_from_1()
+    {
+        var v = Feed10("\e[5d\e[10GZ");
+        Assert.Equal('Z', v.CharAt(9, 4));
+        var old = Feed("\e[1;1H\e[5d\e[10GZ");
+        Assert.Equal('Z', old.CharAt(10, 5));   // 1.9.9: 0-based
+    }
+
+    [Fact]
+    public void Firmware_1_9_10_stops_the_cursor_at_the_top_and_left_edge()
+    {
+        var v = Feed10("\e[3;3H\e[5A\e[9DX");
+        Assert.Equal('X', v.CharAt(0, 0));
+        Feed("\e[2;5H\e[7FY", v);
+        Assert.Equal('Y', v.CharAt(0, 0));
+        var replies = new List<string>();
+        v.Reply += b => replies.Add(Encoding.Latin1.GetString(b));
+        Feed("\e[A\e[D\e[6n", v);
+        Assert.Equal("\e[000;000R", replies[^1]);
+    }
+
+    [Fact]
+    public void Firmware_1_9_10_draws_rectangles_width_by_height()
+    {
+        var v = Feed10("\e[1;100;100g\e[11;25;10;89g");
+        Assert.Equal(89, v.GfxPixel(100, 100));
+        Assert.Equal(89, v.GfxPixel(124, 109));
+        Assert.Equal(0, v.GfxPixel(125, 100));
+        Assert.Equal(0, v.GfxPixel(100, 110));
+        Assert.Equal((125, 110), v.GfxCursor);   // the cursor still moves to the opposite corner
+        Feed("\e[1;10;10g\e[10;20;10;5g", v);
+        Assert.Equal(5, v.GfxPixel(29, 19));
+        Assert.Equal(0, v.GfxPixel(20, 15));     // outline only
+        Assert.Equal(0, v.GfxPixel(30, 10));
+    }
+
+    [Fact]
+    public void Firmware_1_9_10_stores_palette_entries_as_rgb888()
+    {
+        var v = Feed10("\e[50;200;255;0;0m\e[50;201;18;52;86m");
+        Assert.Equal(0xFF0000u, v.PaletteColor(200));
+        Assert.Equal(0x123456u, v.PaletteColor(201));
+    }
+
+    [Fact]
+    public void Firmware_1_9_10_saves_and_restores_the_cursor_with_esc_7_and_8()
+    {
+        var v = Feed10("\e[3;5H\e7\e[10;10H\e8X");
+        Assert.Equal('X', v.CharAt(4, 2));
+        // 1.9.9 drops the 7 and 8 after ESC: X lands at the last position
+        var old = Feed("\e[3;5H\e7\e[10;10H\e8X");
+        Assert.Equal('X', old.CharAt(9, 9));
+    }
+
+    [Fact]
+    public void Firmware_1_9_10_takes_negative_numbers()
+    {
+        var v = Feed10("\e[1;100;50g\e[7;-20;10;37g\e[81;3;-8;20m\e[82;3;-2;1m");
+        Assert.Equal((80, 60), v.GfxCursor);
+        Assert.Equal(37, v.GfxPixel(80, 60));
+        Assert.Equal((-8, 20, -2, 1), (v.SpriteState(3).X, v.SpriteState(3).Y, v.SpriteState(3).Vx, v.SpriteState(3).Vy));
+        Assert.Equal("ESC[7;-20;10;37g", Feed10("\e[7;-20;10;37g").LastSequence);
+        // 1.9.9 ignores the '-'
+        var old = Feed("\e[1;100;50g\e[7;-20;10;37g");
+        Assert.Equal((120, 60), old.GfxCursor);
+    }
+
+    [Fact]
+    public void Firmware_1_9_10_scrolls_the_forty_column_screen()
+    {
+        // 1.9.9 scrolls all 2400 cells: text written below row 29 (ESC[31;1H) comes up from the hidden part
+        const string script = "\e[=40h\e[31;1HHIDDEN\e[30;1HA\r\n";
+        var old = Feed(script);
+        Assert.Equal("A", old.RowText(28));
+        Assert.Equal("HIDDEN", old.RowText(29));
+        var v = Feed10("\e[=40h\e[30;1HA\r\n");
+        Assert.Equal("A", v.RowText(28));
+        Assert.Equal("", v.RowText(29));          // 1.9.10: the new bottom line is empty
+    }
+
     private async Task<BuildResult> BuildDemo(SystemKind system)
     {
         var r = await ScmTargetTests.Build(Path.Combine("c", "vdp_demo", "vdp_demo.c"), system);
@@ -229,34 +341,37 @@ public class VdpTests(ITestOutputHelper output)
         return r;
     }
 
-    [Fact]
+    [Theory]
     [Trait("Category", "Toolchain")]
-    public async Task Demo_runs_on_the_az80_simulator_with_the_vdp()
+    [InlineData(VdpFirmware.V1_9_9)]
+    [InlineData(VdpFirmware.V1_9_10)]
+    public async Task Demo_runs_on_the_az80_simulator_with_the_vdp(VdpFirmware firmware)
     {
         var r = await BuildDemo(SystemKind.Az80);
         var m = new Az80Tests.Machine();
         m.Boot();
         foreach (var seg in r.Image)
             for (int i = 0; i < seg.Data.Length; i++) m.Board.Poke((ushort)(seg.Address + i), seg.Data[i]);
-        var vdp = new VdpTerminal();
+        var vdp = new VdpTerminal(firmware: firmware);
+        string tag = firmware == VdpFirmware.V1_9_9 ? "" : "-1910";
         m.Board.ConsoleOutput += b => vdp.Feed([b]);
         vdp.Reply += bytes => m.Board.ConsoleReceive(bytes);    // the card answers the mouse question
         m.Type($"G {r.EntryPoint:X4}\r");
         Assert.True(m.RunUntil(() => vdp.RowText(29).Contains("Q quit"), 20), vdp.RowText(0));
         Assert.Contains("aZ80 VDP - text", vdp.RowText(0));
         Assert.True(m.RunUntil(() => vdp.CharAt(4 + 127 % 64, 19) == (char)255, 20));
-        Save(vdp, "vdp-text.ppm");
+        Save(vdp, $"vdp-text{tag}.ppm");
 
         m.Type("2");
         Assert.True(m.RunUntil(() => vdp.RowText(0).Contains("graphics") && vdp.GfxPixel(60, 60) == 1 && vdp.RowText(2).Contains("vdp_box"), 30));
         Assert.Equal(VdpTerminal.ScreenWidth, 640);
         Assert.Equal(16, vdp.GfxPixel(10, 120));          // first rainbow line
         Assert.Equal(6, vdp.GfxPixel(212, 50));           // box outline (cyan)
-        Save(vdp, "vdp-graphics.ppm");
+        Save(vdp, $"vdp-graphics{tag}.ppm");
 
         m.Type("3");
         Assert.True(m.RunUntil(() => vdp.SpriteState(15).Enabled, 30));
-        Save(vdp, "vdp-sprites.ppm");
+        Save(vdp, $"vdp-sprites{tag}.ppm");
 
         m.Type("4");
         vdp.SetMouse(200, 100, 1);
@@ -264,7 +379,7 @@ public class VdpTests(ITestOutputHelper output)
         Assert.Equal(VdpTerminal.MouseCross, vdp.MousePointer);
         vdp.SetMouse(240, 120, 1);
         Assert.True(m.RunUntil(() => vdp.GfxPixel(110, 110) == 3, 30));   // drawn line (yellow) between the two points
-        Save(vdp, "vdp-mouse.ppm");
+        Save(vdp, $"vdp-mouse{tag}.ppm");
 
         m.Type("q");
         Assert.True(m.RunUntil(() => vdp.RowText(0).Contains("demo ended"), 10), vdp.RowText(0));

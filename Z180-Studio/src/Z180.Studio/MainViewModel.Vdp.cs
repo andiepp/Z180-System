@@ -54,17 +54,40 @@ public sealed partial class MainViewModel
 
     public string DisplayTitle => VdpMode ? "aZ80 VDP  640 x 240" : "Display 320 x 240";
 
+    private RelayCommand? _nextVdpFirmware;
+
+    /// <summary>The firmware button: 1.9.9 and 1.9.10 in turn.</summary>
+    public RelayCommand NextVdpFirmwareCommand => _nextVdpFirmware ??= new RelayCommand(() =>
+        VdpFirmware = VdpTerminal.VersionText(Vdp.Firmware == Z180.Core.Graphics.VdpFirmware.V1_9_9
+            ? Z180.Core.Graphics.VdpFirmware.V1_9_10 : Z180.Core.Graphics.VdpFirmware.V1_9_9));
+
+    /// <summary>Emulated firmware, "1.9.9" or "1.9.10"; changes how escape sequences behave from the next byte on.</summary>
+    public string VdpFirmware
+    {
+        get => VdpTerminal.VersionText(Vdp.Firmware);
+        set
+        {
+            var firmware = VdpTerminal.ParseVersion(value);
+            if (firmware == Vdp.Firmware) return;
+            Vdp.Firmware = firmware;
+            _settings.VdpFirmware = VdpTerminal.VersionText(firmware);
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(DisplayToolTip));
+        }
+    }
+
     /// <summary>Height / width of the picture (the card shows 4:3).</summary>
     public double DisplayAspect => 0.75;
 
     public string DisplayToolTip => VdpMode
-        ? $"Emulated {VdpTerminal.FirmwareVersion} on the console: ANSI escape sequences, graphics (ESC[..g), sprites (ESC[8x..m), tones (ESC[..N). " +
+        ? $"Emulated {Vdp.FirmwareName} on the console: ANSI escape sequences, graphics (ESC[..g), sprites (ESC[8x..m), tones (ESC[..N). " +
           "Click the picture to type on the card's keyboard; the mouse over it is the card's mouse (ESC[9n)."
         : "Graphics frames (08h LEN CMD ...) from the console and the simulator's serial B; hand cursor: the program waits for a click or uses the mouse buttons and the keys Left, Right, Space; mouse wheel: the dial when the program uses it";
 
     private void InitVdp()
     {
         _vdpMode = _settings.VdpMode;
+        Vdp.Firmware = VdpTerminal.ParseVersion(_settings.VdpFirmware);
         // answers (cursor and mouse position, status) go back at once, as the card sends them at 57600 baud
         Vdp.Reply += bytes => _ui.BeginInvoke(() => Target.SendConsole(bytes));
         Vdp.Tone += (hz, ms) => _ui.BeginInvoke(() => { if (SoundOn) _tone.PlayHz(hz, ms); });

@@ -379,8 +379,7 @@
                         <StackPanel>
                             <DockPanel>
                                 <TextBlock Text="{Binding DisplayTitle}" Style="{StaticResource CardTitle}"/>
-                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                                    <TextBlock Text="{Binding DisplayInfo}" Foreground="{StaticResource TextDim}" FontSize="11" VerticalAlignment="Center" Margin="0,0,6,6"/>
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" DockPanel.Dock="Right">
                                     <Ellipse Width="11" Height="11" Margin="0,0,8,6" VerticalAlignment="Center" Stroke="#FF39423B" StrokeThickness="1"
                                              ToolTip="LED of the display (LED frame 1Dh) - the LED button of the HHB handheld">
                                         <Ellipse.Style>
@@ -397,6 +396,10 @@
                                     <ToggleButton IsChecked="{Binding VdpMode}" MinHeight="22" MinWidth="24" Padding="4,1" Margin="0,0,4,6" VerticalAlignment="Center"
                                                   Content="VDP" FontSize="11"
                                                   ToolTip="aZ80 VDP mode: the display shows the console the way the aZ80 VDP HDMI card does (ANSI text, graphics, sprites, tones, mouse) instead of graphics frames"/>
+                                    <Button Style="{StaticResource ToolButton}" Content="{Binding VdpFirmware}" Command="{Binding NextVdpFirmwareCommand}"
+                                            FontSize="11" MinHeight="22" Padding="3,1" Margin="0,0,4,6" VerticalAlignment="Center"
+                                            Visibility="{Binding VdpMode, Converter={StaticResource Visible}}"
+                                            ToolTip="Emulated VDP firmware (click: 1.9.9 / 1.9.10): 1.9.9 as delivered, quirks included, or 1.9.10 with the escape sequence fixes - choose what the card runs"/>
                                     <ToggleButton IsChecked="{Binding SoundOn}" MinHeight="22" MinWidth="24" Padding="3" Margin="0,0,4,6" VerticalAlignment="Center"
                                                   ToolTip="Play the program's SOUND frames and VDP tones (square waves)">
                                         <TextBlock Style="{StaticResource Glyph}" FontSize="12" Text="&#xE767;"/></ToggleButton>
@@ -407,6 +410,9 @@
                                     <Button Style="{StaticResource ToolButton}" MinHeight="22" MinWidth="24" Padding="3" Click="EnlargeDisplay_Click" ToolTip="Open in a larger window">
                                         <TextBlock Style="{StaticResource Glyph}" FontSize="12" Text="&#xE740;"/></Button>
                                 </StackPanel>
+                                <!-- takes the space left between title and buttons -->
+                                <TextBlock Text="{Binding DisplayInfo}" ToolTip="{Binding DisplayInfo}" Foreground="{StaticResource TextDim}" FontSize="11" VerticalAlignment="Center" Margin="8,0,6,6"
+                                           HorizontalAlignment="Right" TextTrimming="CharacterEllipsis"/>
                             </DockPanel>
                             <Border x:Name="DisplayFrame" BorderBrush="{StaticResource CardBorder}" BorderThickness="1" Background="Black"
                                     Focusable="True" FocusVisualStyle="{x:Null}" PreviewKeyDown="DisplayFrame_KeyDown" PreviewTextInput="DisplayFrame_TextInput">

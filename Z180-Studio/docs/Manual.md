@@ -807,7 +807,7 @@ the line is half as fast (57600 baud, 174 us per byte): about 2.3 ms and 5.2 ms.
 ### 8.6 The aZ80 VDP
 
 The aZ80 VDP is a video card for the aZ80 by Frank Hellmann: a Raspberry Pi Pico 2 with HDMI output, a USB keyboard
-and mouse, a beeper, firmware "aZ80 VDP 1.9.9". It takes the PC's place on the aZ80's serial line (57600 baud) and is a
+and mouse, a beeper, firmware "aZ80 VDP 1.9.9" (or the corrected 1.9.10, 8.6a). It takes the PC's place on the aZ80's serial line (57600 baud) and is a
 terminal: it shows what the computer sends on a monitor and sends what is typed on its keyboard. ANSI escape sequences
 (ESC = 1Bh) set colours and the cursor, draw graphics, move sprites and play tones (reference 9.17).
 
@@ -823,6 +823,10 @@ target - simulator or board, aZ80 or SC126 - is shown as the VDP would show it o
 The picture has 640 x 240 pixels and is shown with every line twice, 4:3 like on the monitor. In VDP mode graphics
 frames (8.1) are not decoded - 08h is a backspace for the card - and the console tab shows the text without the escape
 sequences. Tones and the bell are played as square waves (speaker button). Z180 Studio keeps the mode (`VdpMode`, 9.10).
+
+**Firmware.** Next to the VDP button a button shows the firmware the card runs; a click switches between **1.9.9** as
+delivered, quirks included, and **1.9.10** with the escape sequence fixes (8.6a). The choice takes effect with the next byte and is kept
+(`VdpFirmware`, 9.10). Choose what is flashed on the card, so that the picture matches the monitor.
 
 ![VDP mode: the graphics page of the VDP demo, text over the graphics layer](images/vdp-graphics.png)
 
@@ -862,7 +866,7 @@ everything on four pages (keys 1 to 4, Q ends it).
 ### 8.6a VDP compatibility
 
 The emulation follows the firmware's source statement by statement, its peculiarities included, so that a program
-looks the same in Z180 Studio and on the monitor. Version 1.9.9 behaves like this:
+looks the same in Z180 Studio and on the monitor. Version 1.9.9 behaves like this (1.9.10 below):
 
 | Sequence | On the card (and in Z180 Studio) |
 |---|---|
@@ -882,6 +886,24 @@ out; the card may show it somewhere or misbehave. Not emulated: the status and f
 Win+Home), the start-up logo (the card clears the text 5 s after power-on), files from a USB stick and WAV playback, the
 CR LF switch (Win+Enter) and the card's keyboard layouts (the PC's layout is used). The emulation assumes 60 frames per
 second, the refresh rate of the card's HDMI picture, for the sprite speed and the colour cycling.
+
+**Firmware 1.9.10** corrects these points (firmware button next to the VDP button, 8.6):
+
+| Sequence | 1.9.10 |
+|---|---|
+| ESC[H, ESC[;H, ESC[0;0H | top left; a missing or 0 row or column counts as 1, too large values go to the last row or column |
+| ESC[nA, ESC[nD, ESC[nF | stop at the top and left edge |
+| ESC[nd, ESC[nG | count from 1, like ESC[H |
+| ESC[10;w;h;cg, ESC[11;w;h;cg | w x h at the cursor (the graphics cursor still moves to the opposite corner) |
+| ESC[50;i;r;g;bm | the colour r, g, b as asked for |
+| ESC 7, ESC 8 | save and restore the cursor (without "["), like ESC[s and ESC[u |
+| - | a minus sign makes the number negative: ESC[7;-20;10;37g, ESC[82;3;-2;1m; 65535 and 255 still work |
+| 40 columns | scrolling clears the new bottom line (1.9.9 brings up text from the buffer's hidden part) |
+| cursor | the blinking underline and bar are drawn in the cursor's row in 40 columns too |
+
+Sprite 63 is refused (Z180 Studio ignores it with both versions). Unchanged in 1.9.10: ESC[0m keeps the text colour,
+one attribute per sequence, ESC[c resets the card. A program that works on both versions sets positions with ESC[row;colH (`vdp_goto`), draws outlines
+with `vdp_box` and sends negative numbers unsigned, as vdp.h does.
 
 ## 9. Reference
 
@@ -1186,6 +1208,7 @@ kept.
 | `ResetPort` | COM port | USB adapter used for reset and CONSOLE 2 over WiFi (bridge on serial B; set it when the adapter has another number) |
 | `ManualFolder` | folder | where F1 writes and opens the manual; empty: next to the settings file |
 | `VdpMode` | false | the Display card emulates the aZ80 VDP (8.6) |
+| `VdpFirmware` | 1.9.9 | emulated VDP firmware: 1.9.9 or 1.9.10 (8.6a) |
 
 ### 9.11 zmac directives
 
@@ -1370,15 +1393,16 @@ graphics coordinates 0..319 x 0..239, sprite and mouse coordinates 0..639 x 0..2
 
 ### 9.17 VDP escape sequences
 
-What the aZ80 VDP 1.9.9 understands (n, x, y, c decimal; 8.6a lists its peculiarities):
+What the aZ80 VDP 1.9.9 understands (n, x, y, c decimal; 8.6a lists its peculiarities and what 1.9.10 changes):
 
 | Name | Code | Description |
 |---|---|---|
 | `ESC[row;colH` | ESC[row;colH, ESC[row;colf | cursor to row, column (1-based) |
 | `ESC[nA` | ESC[nA ESC[nB ESC[nC ESC[nD | cursor up, down, right, left by n (default 1) |
 | `ESC[nE` | ESC[nE ESC[nF | cursor to the start of the line n down, n up |
-| `ESC[nd` | ESC[nd ESC[nG | cursor to row n, column n (0-based) |
+| `ESC[nd` | ESC[nd ESC[nG | cursor to row n, column n (1.9.9: 0-based, 1.9.10: 1-based) |
 | `ESC[s` | ESC[s ESC[u | save, restore the cursor |
+| `ESC 7` | ESC 7 ESC 8 | save, restore the cursor (1.9.10) |
 | `ESC[nJ` | ESC[0J ESC[1J ESC[2J | clear to the end, from the start, all (2J: cursor top left); FF (0Ch) clears too |
 | `ESC[nK` | ESC[0K ESC[1K ESC[2K | clear the line to the end, from the start, all |
 | `ESC[nS` | ESC[nS | scroll the text up by n lines |
@@ -1425,7 +1449,8 @@ What the aZ80 VDP 1.9.9 understands (n, x, y, c decimal; 8.6a lists its peculiar
 | aZ80: delays twice as long | SCM 1.0 R1 counts for 7.3728 MHz (1.5): pass half the time to scm_delay / API 0Ah |
 | aZ80: "Invalid Z-80 instruction" | a Z180 instruction (MLT, IN0, OUT0, TST, SLP ...): the aZ80 has a Z80 |
 | VDP mode: a graphics program (gfx.h) shows nothing or odd characters | its frames are for the Display card: switch VDP off |
-| VDP mode: text after ESC[H does not appear | VDP 1.9.9 needs the position: ESC[1;1H, `vdp_goto(0, 0)` (8.6a) |
+| VDP mode: text after ESC[H does not appear | VDP 1.9.9 needs the position: ESC[1;1H, `vdp_goto(0, 0)` (8.6a); 1.9.10 goes top left |
+| VDP mode: picture differs from the monitor | the firmware button next to the VDP button must match the card's firmware (1.9.9 or 1.9.10) |
 | VDP mode: keys do nothing | click the picture first (or type in the console tab); a program reads them with `vdp_key` or `scm_getc` |
 
 ## Appendix A. Implementation details
@@ -1660,4 +1685,5 @@ statements. `Canvas8` draws lines, rectangles, circles and masked sprites with t
 card uses, so pixels match. Palette, font and the default sprite are taken from the firmware's bitmaps.ino by
 `tools/make_vdp_tables.py`. The console bytes reach the emulation on the receiving thread; the window runs the card's
 main loop (sprites, colour cycling) at 60 frames per second and draws the picture when the display timer ticks. Answers
-to ESC[5n, 6n and 9n go back to the target at once, as the card sends them.
+to ESC[5n, 6n and 9n go back to the target at once, as the card sends them. The property `Firmware` selects 1.9.9 or
+1.9.10; each correction of 1.9.10 is a branch at the place the firmware patch changes, so 1.9.9 stays exact.

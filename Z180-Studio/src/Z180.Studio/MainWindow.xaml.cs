@@ -106,7 +106,7 @@ public partial class MainWindow : Window
     /// --step N, --over N, --wait MS, --type TEXT (console), --pio A|B HEX, --shot FILE.png, --exit,
     /// --system sc126|az80, --buttons HEX (aZ80 DIO buttons), --click X Y (display),
     /// --pad N (button mode: 1 = A, 2 = B, 3 = both, 0 = none), --width N (window), --games, --gamesshot FILE, --play TITLE,
-    /// --vdp on|off (VDP mode), --vdpmouse X Y BUTTONS, --displayshot FILE.png (the display alone).
+    /// --vdp on|off (VDP mode), --vdpfw 1.9.9|1.9.10 (VDP firmware), --vdpmouse X Y BUTTONS, --displayshot FILE.png (the display alone).
     /// </summary>
     private async Task RunScriptAsync(string[] args)
     {
@@ -155,6 +155,7 @@ public partial class MainWindow : Window
                     break;
                 case "--click": _vm.DisplayClick(int.Parse(Next(), CultureInfo.InvariantCulture), int.Parse(Next(), CultureInfo.InvariantCulture)); break;
                 case "--vdp": _vm.VdpMode = Next() is "on" or "1"; break;   // VDP mode of the display
+                case "--vdpfw": _vm.VdpFirmware = Next(); break;   // emulated VDP firmware: 1.9.9 or 1.9.10
                 case "--vdpmouse":   // VDP mouse: x y (0..639, 0..239) buttons
                     _vm.Vdp.SetMouse(int.Parse(Next(), CultureInfo.InvariantCulture), int.Parse(Next(), CultureInfo.InvariantCulture), int.Parse(Next(), CultureInfo.InvariantCulture));
                     break;

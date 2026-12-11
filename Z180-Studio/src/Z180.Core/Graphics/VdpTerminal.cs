@@ -3,19 +3,31 @@ using System.Text;
 namespace Z180.Core.Graphics;
 
 /// <summary>
-/// Emulation of the aZ80 VDP (HDMI video card with a Raspberry Pi Pico 2, firmware "aZ80 VDP 1.9.9"): a terminal
-/// on the serial console that understands ANSI escape sequences, with a 320 x 240 graphics layer, 80 or 40 x 30
-/// characters of text, 63 sprites, tones and a mouse.
+/// Emulation of the aZ80 VDP (HDMI video card with a Raspberry Pi Pico 2, firmware "aZ80 VDP 1.9.9" or the
+/// corrected 1.9.10): a terminal on the serial console that understands ANSI escape sequences, with a 320 x 240
+/// graphics layer, 80 or 40 x 30 characters of text, 63 sprites, tones and a mouse.
 ///
-/// The code follows the firmware's ansi_esc.ino, display.ino, gfx.ino and sprite.ino statement by statement,
-/// quirks included (unsigned cursor, rectangle width, palette colour format), so that a program looks the same
-/// here and on the card. Only where the firmware would write outside its buffers does the emulation skip the
-/// write. The screen is 640 x 240 pixels (shown with doubled lines, 4:3): the graphics layer is doubled in width,
+/// The code follows the firmware's ansi_esc.ino, display.ino, gfx.ino and sprite.ino statement by statement.
+/// With <see cref="VdpFirmware.V1_9_9"/> the quirks of 1.9.9 are included (unsigned cursor, rectangle width,
+/// palette colour format), so that a program looks the same here and on the card; only where the firmware would
+/// write outside its buffers does the emulation skip the write. <see cref="VdpFirmware.V1_9_10"/> follows the
+/// corrected firmware (CHANGES-1.9.10.txt of the firmware). The screen is 640 x 240 pixels (shown with doubled lines, 4:3): the graphics layer is doubled in width,
 /// text and sprites use the 640 pixels.
 /// </summary>
+public enum VdpFirmware
+{
+    /// <summary>aZ80 VDP 1.9.9, quirks included.</summary>
+    V1_9_9,
+    /// <summary>aZ80 VDP 1.9.10: cursor, ESC[d/G, rectangle, palette, ESC 7/8 and 40 column fixes, negative numbers.</summary>
+    V1_9_10,
+}
+
 public sealed class VdpTerminal
 {
-    public const string FirmwareVersion = "aZ80 VDP 1.9.9";
+    /// <summary>"1.9.9", "1.9.10".</summary>
+    public static string VersionText(VdpFirmware firmware) => firmware == VdpFirmware.V1_9_10 ? "1.9.10" : "1.9.9";
+
+    public static VdpFirmware ParseVersion(string? text) => text?.Trim() == "1.9.10" ? VdpFirmware.V1_9_10 : VdpFirmware.V1_9_9;
     public const int ScreenWidth = 640, ScreenHeight = 240, GfxWidth = 320, GfxHeight = 240;
     public const int TextBufSize = 80 * 30, MaxSprites = 63;
     public const double FramesPerSecond = 60;
@@ -60,6 +72,7 @@ public sealed class VdpTerminal
     private const int EscReady = 0, EscEscReceived = 1, EscParameterReady = 2, MaxEscParams = 5;
     private int _escState;
     private readonly int[] _escParams = new int[MaxEscParams];
+    private readonly bool[] _escNegative = new bool[MaxEscParams];   // 1.9.10: '-' before a number
     private int _escParamCount;
     private bool _paramQ, _paramE, _paramP, _paramR, _paramSp;
     private char _escC1;
@@ -69,11 +82,26 @@ public sealed class VdpTerminal
     private readonly List<byte> _reply = new();
     private readonly List<(int Hz, int Ms)> _tones = new();
 
-    public VdpTerminal(int seed = 2350)
+    public VdpTerminal(int seed = 2350, VdpFirmware firmware = VdpFirmware.V1_9_9)
     {
         _random = new Random(seed);
+        _firmware = firmware;
         Reset();
     }
+
+    private VdpFirmware _firmware;
+
+    /// <summary>The firmware whose behaviour is emulated; can change at any time (takes effect with the next byte).</summary>
+    public VdpFirmware Firmware
+    {
+        get { lock (_lock) return _firmware; }
+        set { lock (_lock) _firmware = value; }
+    }
+
+    /// <summary>"aZ80 VDP 1.9.9" or "aZ80 VDP 1.9.10".</summary>
+    public string FirmwareName => "aZ80 VDP " + VersionText(Firmware);
+
+    private bool Fixed => _firmware >= VdpFirmware.V1_9_10;
 
     /// <summary>Bytes the VDP sends to the computer (answers to ESC[5n, 6n, 9n).</summary>
     public event Action<byte[]>? Reply;
@@ -256,7 +284,8 @@ public sealed class VdpTerminal
     // the firmware passes the cursor as uint8_t
     private void TbClearFrom(byte x, byte y)
     {
-        for (int i = _textSx * y + x; i < TextBufSize; i++) ClearCell(i);
+        int end = Fixed ? _textSx * TextSy : TextBufSize;
+        for (int i = _textSx * y + x; i < end; i++) ClearCell(i);
     }
 
     private void TbClearTo(byte x, byte y)
@@ -281,14 +310,16 @@ public sealed class VdpTerminal
 
     private void TbScroll()
     {
-        for (int i = _textSx; i < TextBufSize; i++)
+        // 1.9.9 scrolls all 80 x 30 cells, also in 40 column mode; 1.9.10 the 40 x 30 on screen
+        int end = Fixed ? _textSx * TextSy : TextBufSize;
+        for (int i = _textSx; i < end; i++)
         {
             _textBuf[i - _textSx] = _textBuf[i];
             _textFg[i - _textSx] = _textFg[i];
             _textBg[i - _textSx] = _textBg[i];
             _textAttr[i - _textSx] = _textAttr[i];
         }
-        for (int i = TextBufSize - _textSx; i < TextBufSize; i++) ClearCell(i);
+        for (int i = end - _textSx; i < end; i++) ClearCell(i);
     }
 
     // ---- escape sequences (ansi_esc.ino) ------------------------------------------------------
@@ -305,6 +336,7 @@ public sealed class VdpTerminal
     private void ClearEscapeParameters()
     {
         Array.Clear(_escParams);
+        Array.Clear(_escNegative);
         _escParamCount = 0;
     }
 
@@ -336,6 +368,20 @@ public sealed class VdpTerminal
                         ClearEscapeParameters();
                         _paramR = true;
                     }
+                    else if (Fixed && chr == '7')
+                    {
+                        // 1.9.10: ESC 7 saves the cursor
+                        _savedX = _cursorX;
+                        _savedY = _cursorY;
+                        ResetEscapeSequence();
+                    }
+                    else if (Fixed && chr == '8')
+                    {
+                        // 1.9.10: ESC 8 restores it
+                        _cursorX = _savedX;
+                        _cursorY = _savedY;
+                        ResetEscapeSequence();
+                    }
                     else ResetEscapeSequence();   // unrecognised character after ESC: dropped
                     break;
 
@@ -348,6 +394,7 @@ public sealed class VdpTerminal
                             else if (_escParamCount < MaxEscParams)
                                 _escParams[_escParamCount] = unchecked(_escParams[_escParamCount] * 10 + (chr - '0'));
                         }
+                        else if (chr == '-' && Fixed) { if (_escParamCount < MaxEscParams) _escNegative[_escParamCount] = true; }
                         else if (chr == ';') { if (_escParamCount < MaxEscParams) _escParamCount++; }
                         else if (chr == '?') _paramQ = true;
                         else if (chr == '=') _paramE = true;
@@ -443,6 +490,9 @@ public sealed class VdpTerminal
 
     private void SequenceReceived(char final)
     {
+        if (Fixed)
+            for (int i = 0; i < MaxEscParams; i++)
+                if (_escNegative[i]) _escParams[i] = -_escParams[i];
         SequencesExecuted++;
         LastSequence = Describe(final);
         int[] p = _escParams;
@@ -455,6 +505,12 @@ public sealed class VdpTerminal
                 case 'f':
                     n = p[0];
                     m = p[1];
+                    if (Fixed)
+                    {
+                        // 1.9.10: missing or 0 = 1, clamped to the screen
+                        n = Math.Clamp(n, 1, TextSy);
+                        m = Math.Clamp(m, 1, _textSx);
+                    }
                     _cursorX = unchecked((uint)(m - 1));
                     _cursorY = unchecked((uint)(n - 1));
                     break;
@@ -471,19 +527,27 @@ public sealed class VdpTerminal
                     n = p[0];
                     if (n == 0) n = 1;
                     _cursorX = 0;
-                    _cursorY = unchecked(_cursorY - (uint)n);   // unsigned: "cursory < 0" never holds
+                    _cursorY = Up(_cursorY, n);   // 1.9.9 unsigned: "cursory < 0" never holds
                     break;
 
                 case 'd':
                     n = p[0];
-                    if (n == 0) n = 1;
-                    _cursorY = unchecked((uint)n);
+                    if (Fixed) _cursorY = (uint)(Math.Clamp(n, 1, TextSy) - 1);   // 1.9.10: 1-based
+                    else
+                    {
+                        if (n == 0) n = 1;
+                        _cursorY = unchecked((uint)n);
+                    }
                     break;
 
                 case 'G':
                     n = p[0];
-                    if (n == 0) n = 1;
-                    _cursorX = unchecked((uint)n);
+                    if (Fixed) _cursorX = (uint)(Math.Clamp(n, 1, _textSx) - 1);   // 1.9.10: 1-based
+                    else
+                    {
+                        if (n == 0) n = 1;
+                        _cursorX = unchecked((uint)n);
+                    }
                     break;
 
                 case 'h':
@@ -536,12 +600,14 @@ public sealed class VdpTerminal
                     {
                         if (p[2] >= 0 && p[2] <= 255 && p[3] >= 0 && p[3] <= 255 && p[4] >= 0 && p[4] <= 255)
                         {
-                            // the firmware builds RGB565 and stores it where the palette holds RGB888
-                            uint rgb = (uint)(((p[2] & 0xF8) << 8) | ((p[3] & 0xFC) << 3) | (p[4] >> 3)) & 0xFFFF;
+                            // 1.9.9 builds RGB565 and stores it where the palette holds RGB888; 1.9.10 stores RGB888
+                            uint rgb = Fixed
+                                ? (uint)(p[2] << 16 | p[3] << 8 | p[4])
+                                : (uint)(((p[2] & 0xF8) << 8) | ((p[3] & 0xFC) << 3) | (p[4] >> 3)) & 0xFFFF;
                             _palette[p[1]] = rgb;
                         }
                     }
-                    // sprites: the firmware checks n <= 63 although it has 63 (0..62)
+                    // sprites: 1.9.9 checks n <= 63 although it has 63 (0..62) - number 63 is skipped here
                     if (p[0] == 80 && p[1] >= 0 && p[1] <= MaxSprites && p[1] < MaxSprites)
                         _sprites[p[1]].Enabled = p[2] == 1;
                     if (p[0] == 81 && p[1] >= 0 && p[1] <= MaxSprites && p[1] < MaxSprites)
@@ -601,7 +667,7 @@ public sealed class VdpTerminal
                 case 'A':
                     n = p[0];
                     if (n == 0) n = 1;
-                    _cursorY = unchecked(_cursorY - (uint)n);   // unsigned: no stop at the top
+                    _cursorY = Up(_cursorY, n);   // 1.9.9 unsigned: no stop at the top
                     break;
 
                 case 'B':
@@ -621,7 +687,7 @@ public sealed class VdpTerminal
                 case 'D':
                     n = p[0];
                     if (n == 0) n = 1;
-                    _cursorX = unchecked(_cursorX - (uint)n);   // unsigned: no stop at the left edge
+                    _cursorX = Up(_cursorX, n);   // 1.9.9 unsigned: no stop at the left edge
                     break;
 
                 case 'S':
@@ -653,6 +719,9 @@ public sealed class VdpTerminal
         }
         ResetEscapeSequence();
     }
+
+    /// <summary>Cursor minus n: 1.9.9 wraps around (unsigned), 1.9.10 stops at 0.</summary>
+    private uint Up(uint v, int n) => Fixed ? (uint)Math.Max(0L, v - (long)n) : unchecked(v - (uint)n);
 
     /// <summary>printf "%03d".</summary>
     private static string D3(int v) => v < 0 ? "-" + (-(long)v).ToString("00", System.Globalization.CultureInfo.InvariantCulture)
@@ -688,13 +757,15 @@ public sealed class VdpTerminal
                 _gfxCurY = (ushort)(_gfxCurY + y);
                 break;
             case 10:
-                // the firmware passes cursor + size as width and height
-                _gfx.DrawRect((short)_gfxCurX, (short)_gfxCurY, (short)(_gfxCurX + x), (short)(_gfxCurY + y), col);
+                // 1.9.9 passes cursor + size as width and height, 1.9.10 the size
+                if (Fixed) _gfx.DrawRect((short)_gfxCurX, (short)_gfxCurY, (short)x, (short)y, col);
+                else _gfx.DrawRect((short)_gfxCurX, (short)_gfxCurY, (short)(_gfxCurX + x), (short)(_gfxCurY + y), col);
                 _gfxCurX = (ushort)(_gfxCurX + x);
                 _gfxCurY = (ushort)(_gfxCurY + y);
                 break;
             case 11:
-                _gfx.FillRect((short)_gfxCurX, (short)_gfxCurY, (short)(_gfxCurX + x), (short)(_gfxCurY + y), col);
+                if (Fixed) _gfx.FillRect((short)_gfxCurX, (short)_gfxCurY, (short)x, (short)y, col);
+                else _gfx.FillRect((short)_gfxCurX, (short)_gfxCurY, (short)(_gfxCurX + x), (short)(_gfxCurY + y), col);
                 _gfxCurX = (ushort)(_gfxCurX + x);
                 _gfxCurY = (ushort)(_gfxCurY + y);
                 break;
@@ -795,7 +866,8 @@ public sealed class VdpTerminal
             uint ci = unchecked(_cursorX + _cursorY * (uint)_textSx);
             byte fg = ci < TextBufSize ? _textFg[ci] : _fgColor;
             int cx = unchecked((int)(_cursorX * (uint)csw)), cy = unchecked((int)(_cursorY * 8u));
-            int cyw = unchecked((int)(_cursorY * (uint)csw));   // the firmware's line cursor starts at cursory*csw
+            // 1.9.9 draws the blinking line and bar cursor from cursory*csw, 1.9.10 from cursory*8
+            int cyw = Fixed ? cy : unchecked((int)(_cursorY * (uint)csw));
             if (blinkPhase)
             {
                 if (_cursorMode == CursorBlockBlink) _screen.FillRect(cx, cy, csw, 8, fg);
