@@ -166,6 +166,10 @@ Programs draw on a 320 x 240 RGB565 screen by sending frames on a serial device:
   Display card set or the VDP set; Play switches VDP mode to the game's. In VDP mode keys on the picture are sent once,
   without repeat, like the card's keyboard. `VdpGameTests` start, play and quit each game in the aZ80 simulator with
   the VDP emulation; the pictures are screenshots of the emulation reduced to 320 x 240.
+  The chess program for the VDP (`examples/c/vdp_games/chess`, made from examples/c/chess by a script, not kept)
+  has its own small VDP layer, as vgfx.c does not fit below its tables at E900h; messages and the typed line are under
+  the board, clicks come from the mouse answers. `VdpGameTests.Vdp_chess_plays_with_mouse_and_keys` checks the end
+  address and plays with mouse and keys.
 
 ## WiFi (TcpLink, firmware/Z180WiFiBridge)
 

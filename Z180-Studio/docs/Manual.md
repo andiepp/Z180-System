@@ -314,7 +314,7 @@ File > Examples opens the examples (installed with the program):
 | c/lanes/lanes.c | both: change lanes on a road, two buttons (4.6) |
 | c/spiral/spiral.c | both: find the gap in closing walls, two buttons (4.6) |
 | c/vdp_demo/vdp_demo.c | both: the aZ80 VDP card - text, colours, graphics, sprites, sound, mouse (8.6) |
-| c/vdp_games/... | aZ80 VDP: the eleven games of 4.6 for the VDP card (8.6b) |
+| c/vdp_games/... | aZ80 VDP: the chess program and the eleven games of 4.6 for the VDP card (8.6b) |
 | aZ80/asm/counter/counter.z | aZ80: binary counter on the DIO LEDs; a pressed button is shown instead |
 | aZ80/c/leds/leds.c | aZ80: running light on the DIO LEDs, buttons stop it |
 
@@ -911,9 +911,9 @@ with `vdp_box` and sends negative numbers unsigned, as vdp.h does.
 
 ### 8.6b Games on the VDP
 
-![The eleven games on the aZ80 VDP: Lander, Cave Glider, Tower, Orbit Hopper, Bit Catcher, Light Trail, Safe Cracker, Ice Rider, Signal Box, Lane Change, Spiral](images/vdp-games.png)
+![The games on the aZ80 VDP: Lander, Cave Glider, Tower, Orbit Hopper, Bit Catcher, Light Trail, Safe Cracker, Ice Rider, Signal Box, Lane Change, Spiral and Chess](images/vdp-games.png)
 
-The games of 4.6 also run on the VDP card: File > Games (Ctrl+G), button **aZ80 VDP**, or File > Examples >
+The games of 4.6 and the chess program (4.5) also run on the VDP card: File > Games (Ctrl+G), button **aZ80 VDP**, or File > Examples >
 c\vdp_games. Each is the game of 4.6 with two other includes and a few positions changed, so the rules and the
 points are the same:
 
@@ -951,6 +951,17 @@ lies under the character's, and a filled rectangle over a text cell clears it. A
 send 500 to 2500 bytes per second, Lander's ground and the title screens take a moment longer. Sprites are drawn row by
 row, and `vgfx_uncover` clears only what a moved sprite leaves free, so that nothing flickers. The firmware version is
 found at the start (`vgfx_start`, with ESC[6n), so that rectangles have the right size on 1.9.9 and 1.9.10.
+
+**Chess** on the VDP plays as in 4.5, with the left mouse button on the card's picture; the pointer is a cross. The
+board has squares of 26 pixels, the panel 13 columns of text on the right with three rows of buttons. Under the board
+are two lines of messages (the newest below: your moves, the computer's, errors) and the line you type, for example
+`e2e4` and Enter; `help` and `moves` show their lists in the panel instead of the moves played, until the next move.
+While the computer thinks, a key makes it play; mouse clicks wait. The engine is the same, level 3 on the aZ80. The
+program does not use vgfx.c: with the engine and its tables there is no room for it below E900h, so the chess program
+has a small VDP layer of its own with fixed palette colours (it ends at about E880h). Sprites would suit the pieces,
+but firmware 1.9.9 has no command to load a sprite image: every sprite shows the card's logo. The pieces are drawn
+as 24 x 24 bitmaps, about 300 bytes each; a whole board (New, Flip) is about 18 KB, 3 s at 57600 baud, a move
+under a second.
 
 **Own games** for the VDP are written as in 4.6 with these includes. Keep the pictures small: only what changes, no
 full-screen redraw per picture; text positions in multiples of 8. Reference: 9.14b.

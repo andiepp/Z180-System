@@ -17,7 +17,7 @@ public class GamesListTests
     {
         var games = All();
         Assert.Equal(12, games.Count(g => !g.Vdp));
-        Assert.Equal(11, games.Count(g => g.Vdp));
+        Assert.Equal(12, games.Count(g => g.Vdp));
         foreach (var g in games)
         {
             Assert.False(string.IsNullOrWhiteSpace(g.Title), g.SourceFile);
@@ -47,9 +47,10 @@ public class GamesListTests
             Assert.True(display.TryGetValue(g.Title, out var original), g.Title);
             Assert.Equal(original!.Controls, g.Controls);
             string source = File.ReadAllText(g.SourceFile);
+            Assert.DoesNotContain("#include \"gfx.h\"", source);
+            if (g.Title == "Chess") continue;        // its own VDP layer: no room for vgfx.c below its tables
             Assert.Contains("#include \"vgfx.h\"", source);
             Assert.Contains("#include \"vgame.h\"", source);
-            Assert.DoesNotContain("#include \"gfx.h\"", source);
             Assert.DoesNotContain("display", g.Keys);
         }
     }
