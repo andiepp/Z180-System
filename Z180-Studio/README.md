@@ -159,6 +159,13 @@ Programs draw on a 320 x 240 RGB565 screen by sending frames on a serial device:
   (ESC[9n), keyboard. `VdpTerminal` is a statement-by-statement port of the firmware (quirks included, manual 8.6a),
   `Canvas8` draws like Adafruit_GFX; tables from the firmware via `tools/make_vdp_tables.py`. C library `lib/scm/vdp.h`
   (added to the build like gfx.c), example `examples/c/vdp_demo`; `VdpTests` run it in both simulators.
+- Games on the VDP (1.11, manual 8.6b): `examples/c/vdp_games` holds the eleven games with `lib/scm/vgfx.h` (the gfx.h
+  functions as escape sequences: nearest palette colour, the 40-column text layer, rows of bitmaps with relative
+  commands, firmware 1.9.9/1.9.10 found with ESC[6n) and `lib/scm/vgame.h` (the game.h names: a key of the card is a
+  short press, the mouse is asked with ESC[9n every picture and is also paddle and dial). File > Games shows the
+  Display card set or the VDP set; Play switches VDP mode to the game's. In VDP mode keys on the picture are sent once,
+  without repeat, like the card's keyboard. `VdpGameTests` start, play and quit each game in the aZ80 simulator with
+  the VDP emulation; the pictures are screenshots of the emulation reduced to 320 x 240.
 
 ## WiFi (TcpLink, firmware/Z180WiFiBridge)
 

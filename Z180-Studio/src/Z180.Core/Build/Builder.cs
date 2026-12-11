@@ -174,7 +174,7 @@ public sealed partial class Builder(ToolchainSettings settings)
             string copy = Path.Combine(outDir, library + ".c");
             string source = Path.Combine(Settings.RuntimeDir, library + ".c");
             if (!File.Exists(source))
-                return Fail(SourceLanguage.C, $"{(library == "gfx" ? "Graphics" : "VDP")} library not found: {source}", sw);
+                return Fail(SourceLanguage.C, $"{(library == "gfx" ? "Graphics" : library == "vdp" ? "VDP" : "VDP graphics")} library not found: {source}", sw);
             File.Copy(source, copy, overwrite: true);
             extraRuntime.Add(copy);
         }
@@ -439,7 +439,7 @@ public sealed partial class Builder(ToolchainSettings settings)
     // ---- helpers --------------------------------------------------------------------------
 
     /// <summary>Libraries in lib/scm whose .c file is added to a program that includes their .h.</summary>
-    public static readonly string[] RuntimeLibraries = ["gfx", "vdp"];
+    public static readonly string[] RuntimeLibraries = ["gfx", "vdp", "vgfx"];
 
     private static bool Includes(string source, string header) =>
         File.Exists(source) && System.Text.RegularExpressions.Regex.IsMatch(File.ReadAllText(source),

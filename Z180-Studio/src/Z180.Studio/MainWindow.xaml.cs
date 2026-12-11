@@ -252,13 +252,14 @@ public partial class MainWindow : Window
         if (_gamesWindow is { IsLoaded: true }) { _gamesWindow.Activate(); return; }
         var games = Z180.Core.Games.Find(Path.Combine(AppContext.BaseDirectory, "examples"));
         string target = _vm.UseBoard ? $"{_vm.SelectedSystem.ShortName} board on {_vm.BoardPort}" : $"{_vm.SelectedSystem.ShortName} simulator";
-        _gamesWindow = new GamesWindow(this, games, target, PlayGame) { ShowActivated = !_scripted };
+        _gamesWindow = new GamesWindow(this, games, target, PlayGame, _vm.VdpMode) { ShowActivated = !_scripted };
         _gamesWindow.Closed += (_, _) => _gamesWindow = null;
         _gamesWindow.Show();
     }
 
     private async void PlayGame(Z180.Core.GameInfo game)
     {
+        _vm.VdpMode = game.Vdp;           // a VDP game draws with escape sequences, the others with graphics frames
         _vm.Open(game.SourceFile);
         // just after the start of Z180 Studio or a connect the target may still be busy: wait up to 15 s
         for (int i = 0; i < 150 && !_vm.StartWithoutDebuggingCommand.CanExecute(null); i++) await Task.Delay(100);
@@ -446,10 +447,12 @@ public partial class MainWindow : Window
         _vm.VdpMouse(p.X / image.ActualWidth, p.Y / image.ActualHeight, buttons);
     }
 
-    /// <summary>VDP mode: a key on the picture is a key on the card's USB keyboard.</summary>
+    /// <summary>VDP mode: a key on the picture is a key on the card's USB keyboard. The card sends a key once,
+    /// without repeat: a repeat is swallowed here (handled, so no text input follows either).</summary>
     private bool VdpKey(KeyEventArgs e)
     {
         if (!_vm.VdpMode) return false;
+        if (e.IsRepeat) return true;
         Key key = e.Key == Key.System ? e.SystemKey : e.Key;
         if (TerminalBox.VdpKeyBytes(key, Keyboard.Modifiers) is not { } bytes) return false;
         _vm.VdpKey(bytes);

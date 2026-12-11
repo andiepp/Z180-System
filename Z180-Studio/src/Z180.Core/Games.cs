@@ -2,8 +2,10 @@ using System.Text.RegularExpressions;
 
 namespace Z180.Core;
 
-/// <summary>A game among the examples: its title, controls and description, the source and its picture.</summary>
-public sealed record GameInfo(string Title, string Controls, string Description, string Keys, string SourceFile, string PictureFile);
+/// <summary>A game among the examples: its title, controls and description, the source and its picture; Vdp: a game for
+/// the aZ80 VDP (examples/c/vdp_games), not for the Display card.</summary>
+public sealed record GameInfo(string Title, string Controls, string Description, string Keys, string SourceFile, string PictureFile,
+    bool Vdp = false);
 
 /// <summary>
 /// The games among the examples: every example folder with a picture of the same name (lander/lander.c and
@@ -13,19 +15,21 @@ public sealed record GameInfo(string Title, string Controls, string Description,
 ///      What the game is about. Started from SCM with  g 8000
 ///
 ///      Left = left mouse button on the display, ...   (the keys: the second paragraph)  */
+///
+/// A game for the aZ80 VDP ends its first sentence with "on the aZ80 VDP" instead of "on the 320 x 240 display".
 /// </summary>
 public static partial class Games
 {
     [GeneratedRegex(@"^Z180 Studio example(?: \([^)]*\))?:\s*(?<what>[^.]*)\.\s*", RegexOptions.Singleline)]
     private static partial Regex FirstSentence();
 
-    [GeneratedRegex(@"^(?<title>[^,]+), a game with (?<controls>[^,]+?) on the 320 x 240 display$")]
+    [GeneratedRegex(@"^(?<title>[^,]+), a game with (?<controls>[^,]+?) on the (?:320 x 240 display|(?<vdp>aZ80 VDP))$")]
     private static partial Regex GameSentence();
 
     [GeneratedRegex(@"\s*Started from SCM with\s+g\s+8000\.?\s*", RegexOptions.IgnoreCase)]
     private static partial Regex Started();
 
-    /// <summary>All games below the examples folder, sorted by title.</summary>
+    /// <summary>All games below the examples folder: the Display card games, then the VDP games, each sorted by title.</summary>
     public static IReadOnlyList<GameInfo> Find(string examples)
     {
         var list = new List<GameInfo>();
@@ -38,7 +42,7 @@ public static partial class Games
             var game = Read(source, picture);
             if (game != null) list.Add(game);
         }
-        return list.OrderBy(g => g.Title, StringComparer.OrdinalIgnoreCase).ToList();
+        return list.OrderBy(g => g.Vdp).ThenBy(g => g.Title, StringComparer.OrdinalIgnoreCase).ToList();
     }
 
     /// <summary>Reads the comment at the top of a source; null if it has none.</summary>
@@ -64,6 +68,7 @@ public static partial class Games
 
         string first = paragraphs[0];
         string title = Path.GetFileNameWithoutExtension(source), controls = "";
+        bool vdp = false;
         var m = FirstSentence().Match(first);
         if (m.Success)
         {
@@ -73,6 +78,7 @@ public static partial class Games
             {
                 title = g.Groups["title"].Value.Trim();
                 controls = g.Groups["controls"].Value.Trim();
+                vdp = g.Groups["vdp"].Success;
             }
             else
             {
@@ -84,6 +90,6 @@ public static partial class Games
         }
         string description = Started().Replace(first, " ").Trim();
         string keys = paragraphs.Count > 1 ? paragraphs[1] : "";
-        return new GameInfo(title, controls, description, keys, source, picture);
+        return new GameInfo(title, controls, description, keys, source, picture, vdp);
     }
 }

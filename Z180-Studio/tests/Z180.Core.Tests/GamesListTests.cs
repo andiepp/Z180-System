@@ -16,7 +16,8 @@ public class GamesListTests
     public void Every_game_example_has_a_picture_and_a_description()
     {
         var games = All();
-        Assert.Equal(12, games.Count);
+        Assert.Equal(12, games.Count(g => !g.Vdp));
+        Assert.Equal(11, games.Count(g => g.Vdp));
         foreach (var g in games)
         {
             Assert.False(string.IsNullOrWhiteSpace(g.Title), g.SourceFile);
@@ -31,13 +32,32 @@ public class GamesListTests
             Assert.Equal(320, (head[16] << 24) | (head[17] << 16) | (head[18] << 8) | head[19]);
             Assert.Equal(240, (head[20] << 24) | (head[21] << 16) | (head[22] << 8) | head[23]);
         }
-        Assert.Equal(games.Select(g => g.Title).OrderBy(t => t, StringComparer.OrdinalIgnoreCase), games.Select(g => g.Title));
+        // the Display card games first, then the VDP games, each set by title
+        Assert.Equal(games.OrderBy(g => g.Vdp).ThenBy(g => g.Title, StringComparer.OrdinalIgnoreCase), games);
+    }
+
+    [Fact]
+    public void Every_vdp_game_is_a_display_card_game_ported()
+    {
+        var games = All();
+        var display = games.Where(g => !g.Vdp).ToDictionary(g => g.Title);
+        foreach (var g in games.Where(g => g.Vdp))
+        {
+            Assert.Contains(Path.Combine("vdp_games", Path.GetFileNameWithoutExtension(g.SourceFile)), g.SourceFile);
+            Assert.True(display.TryGetValue(g.Title, out var original), g.Title);
+            Assert.Equal(original!.Controls, g.Controls);
+            string source = File.ReadAllText(g.SourceFile);
+            Assert.Contains("#include \"vgfx.h\"", source);
+            Assert.Contains("#include \"vgame.h\"", source);
+            Assert.DoesNotContain("#include \"gfx.h\"", source);
+            Assert.DoesNotContain("display", g.Keys);
+        }
     }
 
     [Fact]
     public void Titles_and_controls_come_from_the_first_sentence()
     {
-        var games = All().ToDictionary(g => g.Title);
+        var games = All().Where(g => !g.Vdp).ToDictionary(g => g.Title);
         Assert.Equal("mouse or keys", games["Chess"].Controls);
         Assert.Contains(games.Values, g => g.Controls == "one button");
         Assert.Contains(games.Values, g => g.Controls == "two buttons");
@@ -57,6 +77,20 @@ public class GamesListTests
         File.WriteAllBytes(Path.Combine(dir, "a", "a.png"), new byte[] { 0x89 });
         File.WriteAllText(Path.Combine(dir, "b", "b.c"), "/* no picture */\n");
         var g = Assert.Single(Games.Find(dir));
-        Assert.Equal(("Pong", "two buttons", "Bounce the ball.", "A = up, B = down."), (g.Title, g.Controls, g.Description, g.Keys));
+        Assert.Equal(("Pong", "two buttons", "Bounce the ball.", "A = up, B = down.", false), (g.Title, g.Controls, g.Description, g.Keys, g.Vdp));
+    }
+
+    [Fact]
+    public void A_game_on_the_vdp_is_marked()
+    {
+        string dir = Path.Combine(Path.GetTempPath(), "z180studio-tests", "games-list-vdp");
+        if (Directory.Exists(dir)) Directory.Delete(dir, true);
+        Directory.CreateDirectory(Path.Combine(dir, "a"));
+        File.WriteAllText(Path.Combine(dir, "a", "a.c"),
+            "/* Z180 Studio example (aZ80 VDP): Pong, a game with two buttons on the aZ80 VDP.\n" +
+            "   Bounce the ball. Started from SCM with  g 8000\n\n   A = up, B = down. */\nint main(void) { return 0; }\n");
+        File.WriteAllBytes(Path.Combine(dir, "a", "a.png"), new byte[] { 0x89 });
+        var g = Assert.Single(Games.Find(dir));
+        Assert.Equal(("Pong", "two buttons", "Bounce the ball.", true), (g.Title, g.Controls, g.Description, g.Vdp));
     }
 }

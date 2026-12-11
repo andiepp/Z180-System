@@ -25,7 +25,7 @@ so; otherwise everything applies to both:
 | Reset by the IDE | DTR of the USB adapter, or WiFi bridge | SCM's RESET command, or the button |
 | SCM delay of 500 | 500 ms | 998 ms |
 
-This manual describes Z180 Studio 1.10 and the WiFi bridge firmware 1.2. Chapters 1 to 8 explain the
+This manual describes Z180 Studio 1.11 and the WiFi bridge firmware 1.2. Chapters 1 to 8 explain the
 system and the program; chapter 9 is the reference: every instruction, monitor command, API function,
 register, port and library function. The help window of the program (F2) shows the same reference,
 entry by entry. Appendix A explains how the program works inside.
@@ -314,6 +314,7 @@ File > Examples opens the examples (installed with the program):
 | c/lanes/lanes.c | both: change lanes on a road, two buttons (4.6) |
 | c/spiral/spiral.c | both: find the gap in closing walls, two buttons (4.6) |
 | c/vdp_demo/vdp_demo.c | both: the aZ80 VDP card - text, colours, graphics, sprites, sound, mouse (8.6) |
+| c/vdp_games/... | aZ80 VDP: the eleven games of 4.6 for the VDP card (8.6b) |
 | aZ80/asm/counter/counter.z | aZ80: binary counter on the DIO LEDs; a pressed button is shown instead |
 | aZ80/c/leds/leds.c | aZ80: running light on the DIO LEDs, buttons stop it |
 
@@ -323,14 +324,16 @@ examples (first line "(SC126 and aZ80)") are listed for both.
 **File > Games (Ctrl+G)** shows the games as cards: a picture, the title, the controls (one button, two buttons,
 mouse or keys), what the game is about and its keys. **Play**, a double-click on a card or Enter opens the game and
 starts it on the selected target, the simulator or the board, without breakpoints; the build comes first if needed.
-Esc closes the list.
+Esc closes the list. Two buttons at the top switch between the games for the **Display card** and those for the
+**aZ80 VDP** (8.6b); the list opens with the set of the display mode, and Play switches the mode to the game's.
 
 ![File > Games: a picture and a short description per game](images/games-window.png)
 
 A game in this list is an example folder with a picture of the same name beside the source, for example
 `lander/lander.c` and `lander/lander.png` (320 x 240). Title, controls and description come from the comment at
 the top of the source: the first sentence names the game (`Lander, a game with two buttons on the 320 x 240
-display.`), the rest of the first paragraph describes it, and the second paragraph gives the keys. A new game of
+display.`, for the VDP `... on the aZ80 VDP.`), the rest of the first paragraph describes it, and the second
+paragraph gives the keys. A new game of
 your own appears in the list once its folder under the installed examples holds such a picture; the Save button of
 the Display card writes one.
 
@@ -832,7 +835,8 @@ delivered, quirks included, and **1.9.10** with the escape sequence fixes (8.6a)
 
 **Keyboard and mouse.** A click on the picture gives it the keyboard; the keys go to the computer as the card's
 keyboard sends them: characters, Enter 0Dh, Backspace 08h, Tab 09h, Esc 1Bh, Del 7Fh, Ctrl+A..Z 01h..1Ah, the cursor
-keys ESC[A, ESC[B, ESC[C, ESC[D and Home ESC[H. The console tab sends the same while VDP mode is on. The mouse over the
+keys ESC[A, ESC[B, ESC[C, ESC[D and Home ESC[H; like the card, a held key is sent once (no repeat, and no message when
+it is released). The console tab sends the same while VDP mode is on. The mouse over the
 picture is the card's mouse: a program asks with ESC[9n and gets ESC[yyy;xxx;bbbR back (x 0..639, y 0..239, buttons
 1 left, 2 right, 4 middle). The pointer is drawn when the program switches it on.
 
@@ -904,6 +908,52 @@ second, the refresh rate of the card's HDMI picture, for the sprite speed and th
 Sprite 63 is refused (Z180 Studio ignores it with both versions). Unchanged in 1.9.10: ESC[0m keeps the text colour,
 one attribute per sequence, ESC[c resets the card. A program that works on both versions sets positions with ESC[row;colH (`vdp_goto`), draws outlines
 with `vdp_box` and sends negative numbers unsigned, as vdp.h does.
+
+### 8.6b Games on the VDP
+
+![The eleven games on the aZ80 VDP: Lander, Cave Glider, Tower, Orbit Hopper, Bit Catcher, Light Trail, Safe Cracker, Ice Rider, Signal Box, Lane Change, Spiral](images/vdp-games.png)
+
+The games of 4.6 also run on the VDP card: File > Games (Ctrl+G), button **aZ80 VDP**, or File > Examples >
+c\vdp_games. Each is the game of 4.6 with two other includes and a few positions changed, so the rules and the
+points are the same:
+
+```
+#include "scm.h"
+#include "vgfx.h"      /* gfx.h for the VDP: the same functions, sent as escape sequences */
+#include "vgame.h"     /* game.h for the VDP: keyboard and mouse of the card */
+```
+
+**Controls.** The card's keyboard sends a key once when it is pressed, nothing while it is held and nothing when it is
+released. A key is therefore a short press of a button (5 pictures); a mouse button is held as long as it is held:
+
+| Button | Mouse | Keys | aZ80 joystick and buttons |
+|---|---|---|---|
+| A (left) | left button | a or Left | left |
+| B (right) | right button | d or Right | right |
+| both | middle button, or left and right | Space or Up | up, fire |
+
+Q or Esc ends the game. For Cave Glider and Lander, which want a button held, the mouse is the better choice. Lander
+takes the mouse as its paddle: moved left and right, once it has moved, it is the throttle (left = off), the buttons
+then push sideways, and the engine sounds on the card's beeper. In Safe Cracker the mouse, moved left and right, turns
+the pointer like a dial (one number per 6 pixels).
+
+**On the card and in Z180 Studio.** The game asks the card for the mouse with ESC[9n once per picture and reads the
+answer together with the keys from the console. With VDP mode on (8.6), Z180 Studio is the card: the keys and clicks on
+the picture and the answers to ESC[9n go to the target over the serial line, the simulator's or the board's, just as
+the card sends them from its USB keyboard and mouse. On the board this needs the card's input switch set to serial,
+so that the card does not send its own keyboard and mouse at the same time.
+
+**What is different.** The card has its own palette of 256 colours: `vgfx_colour` takes the nearest one for each
+RGB565 colour (a few shades differ). Text uses the card's text layer with 40 columns: 8 x 8 pixels per character,
+one size for all (gfx_text's size is ignored); a text cell is used for the character at x, y when its middle
+lies under the character's, and a filled rectangle over a text cell clears it. All bytes go over the serial line at
+57600 baud as text, about 5700 bytes per second: a filled rectangle costs about 20 bytes, a line about 25. The games
+send 500 to 2500 bytes per second, Lander's ground and the title screens take a moment longer. Sprites are drawn row by
+row, and `vgfx_uncover` clears only what a moved sprite leaves free, so that nothing flickers. The firmware version is
+found at the start (`vgfx_start`, with ESC[6n), so that rectangles have the right size on 1.9.9 and 1.9.10.
+
+**Own games** for the VDP are written as in 4.6 with these includes. Keep the pictures small: only what changes, no
+full-screen redraw per picture; text positions in multiples of 8. Reference: 9.14b.
 
 ## 9. Reference
 
@@ -1324,6 +1374,30 @@ in ms the program itself needs for a picture.
 | `game_number` | game_number(x, y, n, fg, bg) | number with 5 places |
 | `game_centre` | game_centre(y, text, fg, bg, size) | text in the middle of the line |
 
+### 9.14b Games on the VDP (vgfx.h, vgame.h)
+
+`vgfx.h` has the functions and colours of `gfx.h` (9.13) for the aZ80 VDP; Z180 Studio adds vgfx.c to the build.
+`vgame.h` has the names of `game.h` (9.14a); see 8.6b. Differences and additions:
+
+| Name | Code | Description |
+|---|---|---|
+| `vgfx_start` | vgfx_start() | resets the card to 40 columns without cursor and finds the firmware (game_start calls it) |
+| `vgfx_end` | vgfx_end() | tone off, 80 columns, cursor on (game_end calls it) |
+| `vgfx_fixed` | uint8_t vgfx_fixed | 1 = firmware 1.9.10 found, 0 = 1.9.9 |
+| `vgfx_colour` | uint8_t vgfx_colour(color) | the palette index nearest to an RGB565 colour (remembers the last 24) |
+| `vgfx_uncover` | vgfx_uncover(ox, oy, nx, ny, w, h, color) | fills what a w x h sprite moved from ox, oy to nx, ny leaves free |
+| `gfx_text` | gfx_text(x, y, text, fg, bg, size) | the text layer: column (x + 4) / 8, row (y + 4) / 8; size ignored; fg = bg: transparent |
+| `gfx_bitmap` | gfx_bitmap(x, y, w, h, bits, fg, bg) | row by row; fg = bg: only the set pixels |
+| `gfx_sound` | gfx_sound(note, ms) | the card's tone (ESC[f;msN), note 0 = off |
+| `gfx_led`, `gfx_inputs`, `gfx_show`, `gfx_device` | | do nothing |
+| `game_digits` | game_digits(x, y, n, digits, fg, bg) | number in that many characters (game_number: 5) |
+| `game_centre` | game_centre(y, text, fg, bg, size) | text in the middle of the 40 columns |
+| `game_title` | uint8_t game_title(name, line1, line2) | title screen; a line longer than 40 characters is split in two |
+| `game_paddle` | uint8_t game_paddle | the mouse x as 0..255, once `game_paddled` is set (the mouse has moved) |
+| `game_dial` | int8_t game_dial | mouse steps of `GAME_DIAL_PIXELS` (6) left and right, once `game_dialed` is set |
+| `game_extras` | uint8_t game_extras | 1: the card has a beeper (game_sound plays), no LED |
+| `GAME_TAP` | #define GAME_TAP 5 | pictures that a key counts as held |
+
 ### 9.15 Keys
 
 | Name | Code | Description |
@@ -1687,3 +1761,11 @@ card uses, so pixels match. Palette, font and the default sprite are taken from 
 main loop (sprites, colour cycling) at 60 frames per second and draws the picture when the display timer ticks. Answers
 to ESC[5n, 6n and 9n go back to the target at once, as the card sends them. The property `Firmware` selects 1.9.9 or
 1.9.10; each correction of 1.9.10 is a branch at the place the firmware patch changes, so 1.9.9 stays exact.
+
+**vgfx.c** (8.6b) keeps the card's graphics cursor and leaves out a move to where the cursor already is; within a row
+of a bitmap it uses the relative commands ESC[2 and ESC[7, which are shorter. Numbers are sent without division
+(powers of ten subtracted). The palette is a table of 248 colours (248..255 cycle); the nearest is found with squared
+differences of red, green and blue in steps of 4, weighted 2 : 4 : 3, and kept in a small cache. A filled triangle is
+drawn as lines across its smaller extent. A bitmap of 150 bytes marks the text cells in use, so that a filled rectangle
+clears only those. The firmware test sends ESC[1;1H ESC[2d ESC[6n: 1.9.9 counts ESC[d from 0 and answers row 002, 1.9.10 counts from 1
+and answers 001 (the answer counts from 0); without an answer within about a second 1.9.9 is assumed.
