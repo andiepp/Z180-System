@@ -20,6 +20,8 @@ public class VdpGameTests(ITestOutputHelper output)
             d.Add(g, VdpFirmware.V1_9_9);
         d.Add("lanes", VdpFirmware.V1_9_10);
         d.Add("tower", VdpFirmware.V1_9_10);
+        foreach (string g in new[] { "glider", "ice", "lander" })        // sprites with own images
+            d.Add(g, VdpFirmware.V1_9_10);
         return d;
     }
 
@@ -125,6 +127,52 @@ public class VdpGameTests(ITestOutputHelper output)
         Assert.True(card.M.RunUntil(() => vdp.Columns == 80, 1), "Q did not end the game: " + vdp.RowText(0) + " | " + card.M.Text[^Math.Min(200, card.M.Text.Length)..].Replace("\x1B", "ESC"));
         Assert.True(card.M.RunUntil(() => card.M.Text.TrimEnd().EndsWith('*'), 5),
             "no SCM prompt: " + card.M.Text[^Math.Min(120, card.M.Text.Length)..].Replace("\x1B", "ESC"));
+    }
+
+    [Fact]
+    public async Task Vdp_ice_rider_on_1_9_10_uses_sprites_and_runs_at_full_speed()
+    {
+        // 1.9.10: the trees are sprites 0.., the rider is sprite 62. A picture lasts 40 to 50 ms (the test for the
+        // trees and the end of the mouse answer add to it), 2 pixels down at the start; drawn as a bitmap about 200 ms.
+        var r = await ScmTargetTests.Build(Path.Combine("c", "vdp_games", "ice", "ice.c"), SystemKind.Az80);
+        var card = new Card(r, VdpFirmware.V1_9_10);
+        var vdp = card.Vdp;
+        Assert.True(card.M.RunUntil(() => vdp.RowText(23).Contains("Press a key"), 15), vdp.RowText(0) + "|" + card.M.Text);
+        card.Run(0.3);
+        card.Key(" ");
+        // the slope comes up quickly: the trees only move into place
+        Assert.True(card.M.RunUntil(() => vdp.SpriteState(62).Enabled, 1.5), "no rider sprite");
+        int trees = Enumerable.Range(0, 44).Count(n => vdp.SpriteState(n).Enabled);
+        Assert.InRange(trees, 10, 44);
+        card.Run(1.0);                                      // the rider waits 20 pictures at the top
+        int y0 = vdp.SpriteState(62).Y;
+        card.Run(0.5);
+        int down = vdp.SpriteState(62).Y - y0;
+        output.WriteLine($"{trees} tree sprites, rider {down} pixels down in 0.5 s");
+        Assert.InRange(down, 16, 26);                       // 8 to 12.5 pictures of 2 pixels (the simulation repeats: no crash yet)
+    }
+
+    [Fact]
+    public async Task Vdp_lander_takes_only_the_mouse_buttons_and_sounds_while_an_engine_fires()
+    {
+        // the card's mouse also gives the buttons: moving it is no throttle (a beeper on all the time)
+        var r = await ScmTargetTests.Build(Path.Combine("c", "vdp_games", "lander", "lander.c"), SystemKind.Az80);
+        var card = new Card(r, VdpFirmware.V1_9_10);
+        var vdp = card.Vdp;
+        var tones = new List<int>();
+        vdp.Tone += (hz, ms) => { if (ms == 0) lock (tones) tones.Add(hz); };     // the engine: until the next change
+        Assert.True(card.M.RunUntil(() => vdp.RowText(23).Contains("Press a key"), 15), vdp.RowText(0) + "|" + card.M.Text);
+        card.Run(0.3);
+        card.Key(" ");
+        Assert.True(card.M.RunUntil(() => vdp.SpriteState(62).Enabled, 10), "no ship");
+        for (int x = 100; x <= 600; x += 50) { vdp.SetMouse(x, 120, 0); card.Run(0.1); }
+        Assert.DoesNotContain(tones, hz => hz > 0);
+        vdp.SetMouse(600, 120, 1);
+        card.Run(0.4);
+        Assert.Contains(tones, hz => hz > 0);
+        vdp.SetMouse(600, 120, 0);
+        card.Run(0.4);
+        Assert.Equal(0, tones[^1]);
     }
 
     /// <summary>Text of a row of the card's 40 columns, from a column on.</summary>

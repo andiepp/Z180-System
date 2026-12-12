@@ -38,6 +38,16 @@ static const uint8_t glider[] = {     /* 24 x 12 */
     0x00, 0x24, 0x00, 0x00, 0x66, 0x00, 0x00, 0x7F, 0x80, 0x03, 0xFF, 0xE0, 0x01, 0xFF, 0x80, 0x00, 0x7C, 0x00,
 };
 
+/* the crystal: the two triangles of move_crystal, 9 x 11 */
+static const uint8_t crystal[] = {
+    0x08, 0x00, 0x1C, 0x00, 0x3E, 0x00, 0x3E, 0x00, 0x7F, 0x00, 0xFF, 0x80,
+    0x7F, 0x00, 0x3E, 0x00, 0x3E, 0x00, 0x1C, 0x00, 0x08, 0x00,
+};
+
+static uint8_t sprite;                /* firmware 1.9.10: the glider and the crystal are sprites */
+#define S_GLIDER  62
+#define S_CRYSTAL 61
+
 static int16_t rock_x[ROCKS];
 static uint8_t rock_top[ROCKS], rock_bottom[ROCKS];      /* the gap: top <= y < bottom */
 static uint8_t rock_passed[ROCKS];
@@ -94,12 +104,15 @@ static void move_rock(uint8_t i)
 static void move_crystal(void)
 {
     if (crystal_x <= -20) return;
-    if (crystal_x < 320 + 5) gfx_fill_rect(crystal_x - 5, crystal_y - 5, 11, 11, C_CAVE);
+    if (!sprite && crystal_x < 320 + 5) gfx_fill_rect(crystal_x - 5, crystal_y - 5, 11, 11, C_CAVE);
     crystal_x -= speed;
     if (crystal_x > -5 && crystal_x < 320 + 5) {
-        gfx_fill_triangle(crystal_x - 4, crystal_y, crystal_x, crystal_y - 5, crystal_x + 4, crystal_y, C_CRYSTAL);
-        gfx_fill_triangle(crystal_x - 4, crystal_y, crystal_x, crystal_y + 5, crystal_x + 4, crystal_y, C_CRYSTAL);
-    }
+        if (sprite) vgfx_sprite_at(S_CRYSTAL, crystal_x - 4, crystal_y - 5);     /* 15 bytes instead of 200 */
+        else {
+            gfx_fill_triangle(crystal_x - 4, crystal_y, crystal_x, crystal_y - 5, crystal_x + 4, crystal_y, C_CRYSTAL);
+            gfx_fill_triangle(crystal_x - 4, crystal_y, crystal_x, crystal_y + 5, crystal_x + 4, crystal_y, C_CRYSTAL);
+        }
+    } else if (sprite) vgfx_sprite_hide(S_CRYSTAL);
 }
 
 /* ---- play ------------------------------------------------------------------------------------ */
@@ -128,7 +141,8 @@ static void hit_test(void)
         }
     }
     if (crystal_x < GX + GW + 3 && crystal_x > GX - 3 && crystal_y + 5 > gy && crystal_y < gy + GH + 5) {
-        gfx_fill_rect(crystal_x - 5, crystal_y - 5, 11, 11, C_CAVE);
+        if (sprite) vgfx_sprite_hide(S_CRYSTAL);
+        else gfx_fill_rect(crystal_x - 5, crystal_y - 5, 11, 11, C_CAVE);
         crystal_x = -20;
         score += 3;
         show_score();
@@ -178,9 +192,16 @@ static void play(void)
             }
         }
         hit_test();
-        vgfx_uncover(GX, old_gy, GX, gy, GW, GH, C_CAVE);   /* the VDP: no flicker */
-        gfx_bitmap(GX, gy, GW, GH, glider, C_GLIDER, C_CAVE);
+        if (sprite) vgfx_sprite_at(S_GLIDER, GX, gy);    /* 15 bytes instead of about 500 */
+        else {
+            vgfx_uncover(GX, old_gy, GX, gy, GW, GH, C_CAVE);   /* the VDP: no flicker */
+            gfx_bitmap(GX, gy, GW, GH, glider, C_GLIDER, C_CAVE);
+        }
         game_frame();
+    }
+    if (sprite) {
+        vgfx_sprite_hide(S_GLIDER);
+        vgfx_sprite_hide(S_CRYSTAL);
     }
     if (game_quit) return;
     for (i = 4; i < 24; i += 4) {
@@ -200,6 +221,11 @@ static void play(void)
 int main(void)
 {
     game_start();
+    if (vgfx_fixed) {
+        sprite = 1;
+        vgfx_sprite(S_GLIDER, GW, GH, glider, C_GLIDER);
+        vgfx_sprite(S_CRYSTAL, 9, 11, crystal, C_CRYSTAL);
+    }
     while (game_title("CAVE GLIDER", "Hold a button to rise, let it go to sink", "Crystals count three points"))
         play();
     game_end();

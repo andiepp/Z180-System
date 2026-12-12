@@ -4,14 +4,15 @@
 
    Left = left mouse button, a or Left key, joystick left;  right = right mouse button, d or Right key,
    joystick right;  both = Space or Up key. A key counts for a moment (the VDP sends no key release):
-   hold a mouse button to hold.
+   hold a mouse button to hold. The engines sound on the card's beeper while they fire.
 
-   The mouse moved left and right is the paddle: once it has moved it is the throttle of the main
-   engine and the buttons push sideways; the engine sounds on the card's beeper. */
+   Only the mouse buttons count: the card's mouse also gives the buttons, so moving it is not a paddle
+   (the Display card version takes its paddle slider as the throttle). */
 #include "scm.h"
 #include "vgfx.h"
 #define GAME_WORK 4
-#define GAME_INPUTS (GFX_IN_BUTTONS | GFX_IN_PADDLE)
+#define GAME_INPUTS GFX_IN_BUTTONS
+#define GAME_TAP 12                   /* the card sends no key release and has no key repeat: a key fires an engine for 0.5 s */
 #include "vgame.h"
 
 #define C_SKY    GFX_RGB(0, 0, 24)
@@ -24,8 +25,10 @@
 #define SHIP_W   16
 #define SHIP_H   14
 #define FLAME_H  6                    /* flame of an engine (buttons) */
-#define FLAME_MAX 10                  /* longest flame (full throttle) */
-#define JET_W    4                    /* side jets (paddle mode) */
+#define FLAME_MAX 6                   /* longest flame */
+#define EDGE     4                    /* the ship stays this far from the sides */
+#define NOTE_ONE  36                  /* engine sound: one engine */
+#define NOTE_BOTH 44                  /*               both */
 #define TOP      14                   /* below the text line */
 #define ONE      64                   /* positions and speeds in 1/64 pixel */
 
@@ -34,13 +37,16 @@
 #define SAFE_SIDE  28
 
 #define GRAVITY  2
-#define THRUST   3                    /* one engine, upwards */
+#define THRUST   5                    /* one engine, upwards (3 on the Display card: the VDP needs a quicker answer) */
 #define PUSH     2                    /* one engine, sideways */
 
 static const uint8_t ship[] = {       /* 16 x 14 */
     0x03, 0xC0, 0x07, 0xE0, 0x0F, 0xF0, 0x0C, 0x30, 0x1C, 0x38, 0x1F, 0xF8, 0x1F, 0xF8,
     0x3F, 0xFC, 0x3F, 0xFC, 0x1F, 0xF8, 0x3E, 0x7C, 0x66, 0x66, 0xC6, 0x63, 0xE0, 0x07,
 };
+
+static uint8_t sprite;                /* firmware 1.9.10: the ship is sprite 62 (the flames stay graphics) */
+#define S_SHIP   62
 
 static uint8_t ground[POINTS];        /* y of the surface */
 static uint8_t pad_at[2], pad_wide[2];/* first point and width in points; pad 1 is the narrow one */
@@ -49,11 +55,8 @@ static int16_t x, y, vx, vy;          /* upper left corner of the ship */
 static int16_t sx, sy;                /* the same in pixels */
 static uint16_t fuel, score, best;
 static uint8_t ships, level, landed;
-static uint8_t paddle_first, use_paddle;   /* the paddle is the throttle once it has been moved */
-static void paddle_check(void);
-static uint8_t flame_l, flame_r, jets;  /* flame lengths under the left / right engine, side jets (GAME_A / B) */
-static uint16_t thrust_acc;
-static uint8_t fuel_acc, engine_note, led;
+static uint8_t flame_l, flame_r;     /* flame lengths under the left / right engine */
+static uint8_t engine_note, led;
 
 #define STARS 10
 static int16_t star_x[STARS];
@@ -180,30 +183,13 @@ static void update_status(void)
     }
 }
 
-/* ---- paddle: throttle, engine sound, LED ------------------------------------------------------------- */
+/* ---- engine sound, LED ---------------------------------------------------------------------------- */
 
-/* The engines of one picture: the paddle is the main engine (0 .. about 6/64 pixel per picture upwards,
-   gravity is 2), the buttons push sideways. Sets the flames: both grow with the throttle, a side jet
-   shows a button. */
-static void throttle(void)
+/* The engine sound: on while an engine fires, higher with both (a tone until the next change). */
+static void engine_sound(uint8_t engines)
 {
-    uint8_t engines = 0, note = 0;
+    uint8_t note = engines == (GAME_A | GAME_B) ? NOTE_BOTH : engines ? NOTE_ONE : 0;
 
-    flame_l = flame_r = 0;
-    if (fuel) {
-        thrust_acc += (uint16_t)game_paddle * 3;           /* paddle * 3 / 128 per picture, the rest kept */
-        vy -= (int16_t)(thrust_acc >> 7);
-        thrust_acc &= 127;
-        fuel_acc += game_paddle >> 1;                      /* full throttle: 2 per picture, as both buttons */
-        while (fuel_acc >= 64 && fuel) { fuel_acc -= 64; fuel--; }
-        if (game_paddle >= 24) {
-            flame_l = flame_r = 2 + (uint8_t)(((uint16_t)game_paddle * (FLAME_MAX - 1)) >> 8);
-            note = 28 + (game_paddle >> 3);
-        }
-        if (game_held & GAME_A && fuel) { vx += PUSH; fuel--; engines |= GAME_A; }
-        if (game_held & GAME_B && fuel) { vx -= PUSH; fuel--; engines |= GAME_B; }
-    }
-    jets = engines;
     if (note != engine_note) { engine_note = note; game_sound(note, 0); }
 }
 
@@ -219,36 +205,32 @@ static void quiet(void)
 
 /* ---- flight -------------------------------------------------------------------------------------- */
 
-/* the ship and the flames l, r, j as they are on the screen */
+/* the ship and the flames l, r as they are on the screen */
 /* the VDP: the ship was at ox, oy and is now at sx, sy; only what it leaves uncovered is cleared (no flicker) */
-static void erase_ship(int16_t ox, int16_t oy, uint8_t l, uint8_t r, uint8_t j)
+static void erase_ship(int16_t ox, int16_t oy, uint8_t l, uint8_t r)
 {
-    vgfx_uncover(ox, oy, sx, sy, SHIP_W, SHIP_H, C_SKY);
+    if (!sprite) vgfx_uncover(ox, oy, sx, sy, SHIP_W, SHIP_H, C_SKY);
     if (l) gfx_fill_rect(ox + 2, oy + SHIP_H, 5, l, C_SKY);
     if (r) gfx_fill_rect(ox + 9, oy + SHIP_H, 5, r, C_SKY);
-    if (j & GAME_A) gfx_fill_rect(ox - JET_W, oy + 5, JET_W, 5, C_SKY);
-    if (j & GAME_B) gfx_fill_rect(ox + SHIP_W, oy + 5, JET_W, 5, C_SKY);
 }
 
 static void draw_ship(void)
 {
-    gfx_bitmap(sx, sy, SHIP_W, SHIP_H, ship, GFX_WHITE, C_SKY);
+    if (sprite) vgfx_sprite_at(S_SHIP, sx, sy);      /* 15 bytes instead of about 450 */
+    else gfx_bitmap(sx, sy, SHIP_W, SHIP_H, ship, GFX_WHITE, C_SKY);
     if (flame_l) gfx_fill_triangle(sx + 2, sy + SHIP_H, sx + 6, sy + SHIP_H, sx + 4, sy + SHIP_H + flame_l - 1, C_FLAME);
     if (flame_r) gfx_fill_triangle(sx + 9, sy + SHIP_H, sx + 13, sy + SHIP_H, sx + 11, sy + SHIP_H + flame_r - 1, C_FLAME);
-    /* side jets: A pushes to the right, so its jet points left */
-    if (jets & GAME_A) gfx_fill_triangle(sx - 1, sy + 5, sx - 1, sy + 9, sx - JET_W, sy + 7, C_FLAME);
-    if (jets & GAME_B) gfx_fill_triangle(sx + SHIP_W, sy + 5, sx + SHIP_W, sy + 9, sx + SHIP_W + JET_W - 1, sy + 7, C_FLAME);
 }
 
 static void no_flames(void)
 {
-    flame_l = flame_r = jets = 0;
+    flame_l = flame_r = 0;
 }
 
 /* One flight; landed = pad + 1, 0 = crash. */
 static void fly(void)
 {
-    uint8_t engines, g, i, fl, fr, jt, touched;
+    uint8_t engines, g, i, fl, fr, touched;
     int16_t ox, oy;
 
     x = (int16_t)(20 + game_dice(250)) * ONE;
@@ -259,27 +241,22 @@ static void fly(void)
     sy = y >> 6;
     no_flames();
     landed = 0;
-    thrust_acc = fuel_acc = 0;
     for (;;) {
-        fl = flame_l; fr = flame_r; jt = jets;       /* the flames on the screen, erased below */
-        paddle_check();
-        if (use_paddle) throttle();
-        else {
-            engines = game_held;
-            if (!fuel) engines = 0;
-            if (engines & GAME_A) { vx += PUSH; vy -= THRUST; fuel--; }
-            if (engines & GAME_B && fuel) { vx -= PUSH; vy -= THRUST; fuel--; }
-            flame_l = engines & GAME_A ? FLAME_H : 0;
-            flame_r = engines & GAME_B ? FLAME_H : 0;
-            jets = 0;
-        }
+        fl = flame_l; fr = flame_r;                  /* the flames on the screen, erased below */
+        engines = game_held & (GAME_A | GAME_B);
+        if (!fuel) engines = 0;
+        if (engines & GAME_A) { vx += PUSH; vy -= THRUST; fuel--; }
+        if (engines & GAME_B && fuel) { vx -= PUSH; vy -= THRUST; fuel--; }
+        flame_l = engines & GAME_A ? FLAME_H : 0;
+        flame_r = engines & GAME_B ? FLAME_H : 0;
+        engine_sound(engines);
         set_led(fuel > 100 ? GFX_LED_ON : GFX_LED_FAST);
         vy += GRAVITY;
         if (vy < -128) vy = -128;
         x += vx;
         y += vy;
-        if (x < JET_W * ONE) { x = JET_W * ONE; vx = -vx >> 1; }       /* the side jets stay on the screen */
-        if (x > (320 - SHIP_W - JET_W) * ONE) { x = (320 - SHIP_W - JET_W) * ONE; vx = -vx >> 1; }
+        if (x < EDGE * ONE) { x = EDGE * ONE; vx = -vx >> 1; }
+        if (x > (320 - SHIP_W - EDGE) * ONE) { x = (320 - SHIP_W - EDGE) * ONE; vx = -vx >> 1; }
         if (y < TOP * ONE) { y = TOP * ONE; if (vy < 0) vy = 0; }
 
         ox = sx;
@@ -289,7 +266,7 @@ static void fly(void)
         g = ground_below();
         touched = sy + SHIP_H >= g;
         if (touched) sy = g - SHIP_H;
-        erase_ship(ox, oy, fl, fr, jt);
+        erase_ship(ox, oy, fl, fr);
         if (touched) {                /* touched the ground */
             no_flames();
             quiet();
@@ -314,23 +291,12 @@ static void explode(void)
 {
     uint8_t r;
 
+    if (sprite) vgfx_sprite_hide(S_SHIP);
     for (r = 4; r < 24; r += 4) {
         gfx_fill_circle(sx + 8, sy + 8, r, r & 4 ? GFX_YELLOW : GFX_RED);
         game_sound(52 - r, 80);
         game_wait(2);
     }
-}
-
-/* A display with a paddle reports it from the start (Studio's slider stands in the middle): the
-   paddle becomes the throttle only when the player moves it, until then the buttons are the engines. */
-static void paddle_check(void)
-{
-    int16_t d;
-
-    if (!game_paddled || use_paddle) return;
-    if (paddle_first == 0xFF) { paddle_first = game_paddle >> 1; return; }
-    d = (int16_t)(game_paddle >> 1) - paddle_first;
-    if (d > 6 || d < -6) use_paddle = 1;
 }
 
 static void play(void)
@@ -372,7 +338,9 @@ static void play(void)
         status();
         update_status();
         game_wait(40);
+        if (sprite) vgfx_sprite_hide(S_SHIP);
     }
+    if (sprite) vgfx_sprite_hide(S_SHIP);
     set_led(GFX_LED_OFF);
     if (game_quit) return;
     game_centre(95, "SCORE", GFX_WHITE, C_SKY, 2);
@@ -385,8 +353,11 @@ static void play(void)
 int main(void)
 {
     game_start();
-    paddle_first = 0xFF;
-    while (game_title("LANDER", "Buttons: engines. Paddle: throttle, buttons steer", "Land on a green pad while the light is green"))
+    if (vgfx_fixed) {
+        sprite = 1;
+        vgfx_sprite(S_SHIP, SHIP_W, SHIP_H, ship, GFX_WHITE);
+    }
+    while (game_title("LANDER", "Mouse buttons or a, d: the two engines", "Land on a green pad while the light is green"))
         play();
     game_end();
     return 0;

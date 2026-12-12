@@ -5,7 +5,6 @@
    Any button: a mouse button (hold it to hold), Space, a, d or an arrow key (a short press), joystick. */
 #include "scm.h"
 #include "vgfx.h"
-#include "vdp.h"
 #define GAME_WORK 5
 #include "vgame.h"
 
@@ -36,14 +35,29 @@ static int16_t x, y, old_x, old_y;    /* x in 1/16 pixel */
 static int8_t dir;                    /* +1 right, -1 left */
 static uint8_t speed, side, crashed, slopes;
 static uint16_t score, best;
-static uint8_t sprite;                /* firmware 1.9.10: the rider is sprite 0 */
+static uint8_t sprite;                /* firmware 1.9.10: the trees are sprites 0.., the rider sprite 62 */
+static uint8_t tree_sprites;          /* tree sprites shown */
+static uint8_t crown[2 * 15];         /* 15 x 15, as gfx_fill_triangle draws it */
+#define RIDER    62
 
 /* ---- the slope ------------------------------------------------------------------------------- */
 
-static void tree(int16_t tx, uint8_t ty)
+/* Tree i. As a sprite the crown costs about 16 bytes, as a filled triangle about 300 (one line per row). */
+static void tree(uint8_t i)
 {
-    gfx_fill_triangle(tx, ty, tx - 7, ty + 14, tx + 7, ty + 14, C_TREE);
+    static int16_t tx;
+    static uint8_t ty;
+
+    tx = tree_x[i];
+    ty = tree_y[i];
+    if (sprite) vgfx_sprite_at(i, tx - 7, ty);
+    else gfx_fill_triangle(tx, ty, tx - 7, ty + 14, tx + 7, ty + 14, C_TREE);
     gfx_fill_rect(tx - 1, ty + 14, 3, 4, C_TRUNK);
+}
+
+static void hide_trees(void)
+{
+    while (tree_sprites > 0) vgfx_sprite_hide(--tree_sprites);
 }
 
 /* A way the rider can take: in each row at most 'side' pixels away from the row before. */
@@ -82,8 +96,13 @@ static void draw_slope(void)
 {
     uint8_t i;
 
+    if (sprite) {
+        vgfx_sprite_hide(RIDER);
+        while (tree_sprites > trees) vgfx_sprite_hide(--tree_sprites);
+        tree_sprites = trees;
+    }
     gfx_fill_rect(0, TOP, 320, 240 - TOP, C_SNOW);
-    for (i = 0; i < trees; i++) tree(tree_x[i], tree_y[i]);
+    for (i = 0; i < trees; i++) tree(i);
     flag_open = room - 6;
     gfx_fill_rect(flag_x - flag_open - 2, flag_y, 2, 12, C_FLAG);
     gfx_fill_rect(flag_x - flag_open - 2, flag_y, 6, 4, C_FLAG);
@@ -127,7 +146,7 @@ static void hit_test(void)
    row of it (about 500 bytes, 90 ms at 57600 baud). */
 static void rider_at(void)
 {
-    if (sprite) vdp_sprite_move(0, x >> 4, y);
+    if (sprite) vgfx_sprite_at(RIDER, x >> 4, y);
     else gfx_bitmap(x >> 4, y, RW, RH, rider, C_RIDER, C_SNOW);
 }
 
@@ -164,8 +183,6 @@ static void play(void)
         draw_slope();
         status();
         y = TOP;
-        rider_at();
-        if (sprite) vdp_sprite_show(0, 1);
         for (r = 0; r < 20 && !game_quit; r++) {
             rider_at();
             game_frame();
@@ -180,8 +197,11 @@ static void play(void)
             slopes++;
         }
     }
-    if (sprite) vdp_sprite_show(0, 0);
-    if (game_quit) return;
+    if (sprite) vgfx_sprite_hide(RIDER);
+    if (game_quit) {
+        hide_trees();
+        return;
+    }
     for (r = 4; r < 16; r += 4) {
         gfx_fill_circle((x >> 4) + RW / 2, y + RH / 2, r, r & 4 ? C_FLAG : C_TRAIL);
         game_wait(2);
@@ -191,16 +211,29 @@ static void play(void)
     game_centre(100, "CRASHED", GFX_RED, C_SNOW, 3);
     game_wait(20);
     game_button();
+    hide_trees();
+}
+
+/* The crown as gfx_fill_triangle(tx, ty, tx - 7, ty + 14, tx + 7, ty + 14) fills it: row r from tx - r/2 to tx + r/2. */
+static void make_crown(void)
+{
+    static const uint8_t bits[8] = { 0x80, 0x40, 0x20, 0x10, 0x08, 0x04, 0x02, 0x01 };  /* not 0x80 >> n: z88dk */
+    static uint8_t r, c;
+
+    for (r = 0; r < 15; r++)
+        for (c = 7 - r / 2; c <= 7 + r / 2; c++) crown[2 * r + (c >> 3)] |= bits[c & 7];
 }
 
 int main(void)
 {
+    uint8_t i;
+
     game_start();
     if (vgfx_fixed) {
         sprite = 1;
-        vdp_sprite_size(0, RW, RH, VDP_SPRITE_WIDE);
-        vdp_sprite_bits(0, RW, RH, rider, vgfx_colour(C_RIDER), VDP_CLEAR);
-        vdp_sprite_speed(0, 0, 0);
+        make_crown();
+        for (i = 0; i < TREES; i++) vgfx_sprite(i, 15, 15, crown, C_TREE);
+        vgfx_sprite(RIDER, RW, RH, rider, C_RIDER);
     }
     while (game_title("ICE RIDER", "A press changes the direction", "Ride between the trees, through the red flags"))
         play();

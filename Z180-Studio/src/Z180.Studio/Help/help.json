@@ -7362,6 +7362,9 @@
    "vgfx_fixed",
    "vgfx_colour",
    "vgfx_uncover",
+   "vgfx_sprite",
+   "vgfx_sprite_at",
+   "vgfx_sprite_hide",
    "gfx_text",
    "gfx_bitmap",
    "gfx_sound",
@@ -7370,10 +7373,7 @@
    "gfx_show",
    "gfx_device",
    "game_digits",
-   "game_centre",
-   "game_title",
-   "game_paddle",
-   "game_dial"
+   "game_centre"
   ],
   "examples": []
  },
@@ -7388,6 +7388,9 @@
    "vgfx_fixed",
    "vgfx_colour",
    "vgfx_uncover",
+   "vgfx_sprite",
+   "vgfx_sprite_at",
+   "vgfx_sprite_hide",
    "gfx_text",
    "gfx_bitmap",
    "gfx_sound",
@@ -7396,10 +7399,7 @@
    "gfx_show",
    "gfx_device",
    "game_digits",
-   "game_centre",
-   "game_title",
-   "game_paddle",
-   "game_dial"
+   "game_centre"
   ],
   "examples": []
  },
@@ -7414,6 +7414,9 @@
    "vgfx_end",
    "vgfx_colour",
    "vgfx_uncover",
+   "vgfx_sprite",
+   "vgfx_sprite_at",
+   "vgfx_sprite_hide",
    "gfx_text",
    "gfx_bitmap",
    "gfx_sound",
@@ -7422,10 +7425,7 @@
    "gfx_show",
    "gfx_device",
    "game_digits",
-   "game_centre",
-   "game_title",
-   "game_paddle",
-   "game_dial"
+   "game_centre"
   ],
   "examples": []
  },
@@ -7440,6 +7440,9 @@
    "vgfx_end",
    "vgfx_fixed",
    "vgfx_uncover",
+   "vgfx_sprite",
+   "vgfx_sprite_at",
+   "vgfx_sprite_hide",
    "gfx_text",
    "gfx_bitmap",
    "gfx_sound",
@@ -7448,10 +7451,7 @@
    "gfx_show",
    "gfx_device",
    "game_digits",
-   "game_centre",
-   "game_title",
-   "game_paddle",
-   "game_dial"
+   "game_centre"
   ],
   "examples": []
  },
@@ -7466,6 +7466,9 @@
    "vgfx_end",
    "vgfx_fixed",
    "vgfx_colour",
+   "vgfx_sprite",
+   "vgfx_sprite_at",
+   "vgfx_sprite_hide",
    "gfx_text",
    "gfx_bitmap",
    "gfx_sound",
@@ -7474,10 +7477,85 @@
    "gfx_show",
    "gfx_device",
    "game_digits",
-   "game_centre",
-   "game_title",
-   "game_paddle",
-   "game_dial"
+   "game_centre"
+  ],
+  "examples": []
+ },
+ {
+  "name": "vgfx_sprite",
+  "code": "vgfx_sprite(n, w, h, bits, color)",
+  "text": "1.9.10: card sprite n (0..62, higher over lower) gets a w x h image (1..24, gfx_bitmap format): set bits in color, the rest clear, pixels as wide as the graphics; hidden",
+  "section": "9.14b Games on the VDP (vgfx.h, vgame.h)",
+  "area": "9.14b Games on the VDP (vgfx.h, vgame.h)",
+  "related": [
+   "vgfx_start",
+   "vgfx_end",
+   "vgfx_fixed",
+   "vgfx_colour",
+   "vgfx_uncover",
+   "vgfx_sprite_at",
+   "vgfx_sprite_hide",
+   "gfx_text",
+   "gfx_bitmap",
+   "gfx_sound",
+   "gfx_led",
+   "gfx_inputs",
+   "gfx_show",
+   "gfx_device",
+   "game_digits",
+   "game_centre"
+  ],
+  "examples": []
+ },
+ {
+  "name": "vgfx_sprite_at",
+  "code": "vgfx_sprite_at(n, x, y)",
+  "text": "1.9.10: shows sprite n with its upper left corner at x, y of the graphics (ESC[81, about 15 bytes)",
+  "section": "9.14b Games on the VDP (vgfx.h, vgame.h)",
+  "area": "9.14b Games on the VDP (vgfx.h, vgame.h)",
+  "related": [
+   "vgfx_start",
+   "vgfx_end",
+   "vgfx_fixed",
+   "vgfx_colour",
+   "vgfx_uncover",
+   "vgfx_sprite",
+   "vgfx_sprite_hide",
+   "gfx_text",
+   "gfx_bitmap",
+   "gfx_sound",
+   "gfx_led",
+   "gfx_inputs",
+   "gfx_show",
+   "gfx_device",
+   "game_digits",
+   "game_centre"
+  ],
+  "examples": []
+ },
+ {
+  "name": "vgfx_sprite_hide",
+  "code": "vgfx_sprite_hide(n)",
+  "text": "1.9.10: hides sprite n",
+  "section": "9.14b Games on the VDP (vgfx.h, vgame.h)",
+  "area": "9.14b Games on the VDP (vgfx.h, vgame.h)",
+  "related": [
+   "vgfx_start",
+   "vgfx_end",
+   "vgfx_fixed",
+   "vgfx_colour",
+   "vgfx_uncover",
+   "vgfx_sprite",
+   "vgfx_sprite_at",
+   "gfx_text",
+   "gfx_bitmap",
+   "gfx_sound",
+   "gfx_led",
+   "gfx_inputs",
+   "gfx_show",
+   "gfx_device",
+   "game_digits",
+   "game_centre"
   ],
   "examples": []
  },
@@ -7493,6 +7571,9 @@
    "vgfx_fixed",
    "vgfx_colour",
    "vgfx_uncover",
+   "vgfx_sprite",
+   "vgfx_sprite_at",
+   "vgfx_sprite_hide",
    "gfx_bitmap",
    "gfx_sound",
    "gfx_led",
@@ -7500,10 +7581,7 @@
    "gfx_show",
    "gfx_device",
    "game_digits",
-   "game_centre",
-   "game_title",
-   "game_paddle",
-   "game_dial"
+   "game_centre"
   ],
   "examples": []
  },
@@ -7519,6 +7597,9 @@
    "vgfx_fixed",
    "vgfx_colour",
    "vgfx_uncover",
+   "vgfx_sprite",
+   "vgfx_sprite_at",
+   "vgfx_sprite_hide",
    "gfx_text",
    "gfx_sound",
    "gfx_led",
@@ -7526,10 +7607,7 @@
    "gfx_show",
    "gfx_device",
    "game_digits",
-   "game_centre",
-   "game_title",
-   "game_paddle",
-   "game_dial"
+   "game_centre"
   ],
   "examples": []
  },
@@ -7545,6 +7623,9 @@
    "vgfx_fixed",
    "vgfx_colour",
    "vgfx_uncover",
+   "vgfx_sprite",
+   "vgfx_sprite_at",
+   "vgfx_sprite_hide",
    "gfx_text",
    "gfx_bitmap",
    "gfx_led",
@@ -7552,10 +7633,7 @@
    "gfx_show",
    "gfx_device",
    "game_digits",
-   "game_centre",
-   "game_title",
-   "game_paddle",
-   "game_dial"
+   "game_centre"
   ],
   "examples": []
  },
@@ -7571,6 +7649,9 @@
    "vgfx_fixed",
    "vgfx_colour",
    "vgfx_uncover",
+   "vgfx_sprite",
+   "vgfx_sprite_at",
+   "vgfx_sprite_hide",
    "gfx_text",
    "gfx_bitmap",
    "gfx_sound",
@@ -7578,10 +7659,7 @@
    "gfx_show",
    "gfx_device",
    "game_digits",
-   "game_centre",
-   "game_title",
-   "game_paddle",
-   "game_dial"
+   "game_centre"
   ],
   "examples": []
  },
@@ -7597,6 +7675,9 @@
    "vgfx_fixed",
    "vgfx_colour",
    "vgfx_uncover",
+   "vgfx_sprite",
+   "vgfx_sprite_at",
+   "vgfx_sprite_hide",
    "gfx_text",
    "gfx_bitmap",
    "gfx_sound",
@@ -7604,10 +7685,7 @@
    "gfx_show",
    "gfx_device",
    "game_digits",
-   "game_centre",
-   "game_title",
-   "game_paddle",
-   "game_dial"
+   "game_centre"
   ],
   "examples": []
  },
@@ -7623,6 +7701,9 @@
    "vgfx_fixed",
    "vgfx_colour",
    "vgfx_uncover",
+   "vgfx_sprite",
+   "vgfx_sprite_at",
+   "vgfx_sprite_hide",
    "gfx_text",
    "gfx_bitmap",
    "gfx_sound",
@@ -7630,10 +7711,7 @@
    "gfx_inputs",
    "gfx_device",
    "game_digits",
-   "game_centre",
-   "game_title",
-   "game_paddle",
-   "game_dial"
+   "game_centre"
   ],
   "examples": []
  },
@@ -7649,6 +7727,9 @@
    "vgfx_fixed",
    "vgfx_colour",
    "vgfx_uncover",
+   "vgfx_sprite",
+   "vgfx_sprite_at",
+   "vgfx_sprite_hide",
    "gfx_text",
    "gfx_bitmap",
    "gfx_sound",
@@ -7656,10 +7737,7 @@
    "gfx_inputs",
    "gfx_show",
    "game_digits",
-   "game_centre",
-   "game_title",
-   "game_paddle",
-   "game_dial"
+   "game_centre"
   ],
   "examples": []
  },
@@ -7675,6 +7753,9 @@
    "vgfx_fixed",
    "vgfx_colour",
    "vgfx_uncover",
+   "vgfx_sprite",
+   "vgfx_sprite_at",
+   "vgfx_sprite_hide",
    "gfx_text",
    "gfx_bitmap",
    "gfx_sound",
@@ -7682,10 +7763,7 @@
    "gfx_inputs",
    "gfx_show",
    "gfx_device",
-   "game_centre",
-   "game_title",
-   "game_paddle",
-   "game_dial"
+   "game_centre"
   ],
   "examples": []
  },
@@ -7701,6 +7779,9 @@
    "vgfx_fixed",
    "vgfx_colour",
    "vgfx_uncover",
+   "vgfx_sprite",
+   "vgfx_sprite_at",
+   "vgfx_sprite_hide",
    "gfx_text",
    "gfx_bitmap",
    "gfx_sound",
@@ -7708,10 +7789,7 @@
    "gfx_inputs",
    "gfx_show",
    "gfx_device",
-   "game_digits",
-   "game_title",
-   "game_paddle",
-   "game_dial"
+   "game_digits"
   ],
   "examples": []
  },
@@ -7727,6 +7805,9 @@
    "vgfx_fixed",
    "vgfx_colour",
    "vgfx_uncover",
+   "vgfx_sprite",
+   "vgfx_sprite_at",
+   "vgfx_sprite_hide",
    "gfx_text",
    "gfx_bitmap",
    "gfx_sound",
@@ -7734,10 +7815,7 @@
    "gfx_inputs",
    "gfx_show",
    "gfx_device",
-   "game_digits",
-   "game_centre",
-   "game_paddle",
-   "game_dial"
+   "game_digits"
   ],
   "examples": []
  },
@@ -7753,6 +7831,9 @@
    "vgfx_fixed",
    "vgfx_colour",
    "vgfx_uncover",
+   "vgfx_sprite",
+   "vgfx_sprite_at",
+   "vgfx_sprite_hide",
    "gfx_text",
    "gfx_bitmap",
    "gfx_sound",
@@ -7760,10 +7841,7 @@
    "gfx_inputs",
    "gfx_show",
    "gfx_device",
-   "game_digits",
-   "game_centre",
-   "game_title",
-   "game_dial"
+   "game_digits"
   ],
   "examples": []
  },
@@ -7779,6 +7857,9 @@
    "vgfx_fixed",
    "vgfx_colour",
    "vgfx_uncover",
+   "vgfx_sprite",
+   "vgfx_sprite_at",
+   "vgfx_sprite_hide",
    "gfx_text",
    "gfx_bitmap",
    "gfx_sound",
@@ -7786,10 +7867,7 @@
    "gfx_inputs",
    "gfx_show",
    "gfx_device",
-   "game_digits",
-   "game_centre",
-   "game_title",
-   "game_paddle"
+   "game_digits"
   ],
   "examples": []
  },
@@ -7805,6 +7883,9 @@
    "vgfx_fixed",
    "vgfx_colour",
    "vgfx_uncover",
+   "vgfx_sprite",
+   "vgfx_sprite_at",
+   "vgfx_sprite_hide",
    "gfx_text",
    "gfx_bitmap",
    "gfx_sound",
@@ -7812,10 +7893,7 @@
    "gfx_inputs",
    "gfx_show",
    "gfx_device",
-   "game_digits",
-   "game_centre",
-   "game_title",
-   "game_paddle"
+   "game_digits"
   ],
   "examples": []
  },
@@ -7831,6 +7909,9 @@
    "vgfx_fixed",
    "vgfx_colour",
    "vgfx_uncover",
+   "vgfx_sprite",
+   "vgfx_sprite_at",
+   "vgfx_sprite_hide",
    "gfx_text",
    "gfx_bitmap",
    "gfx_sound",
@@ -7838,10 +7919,7 @@
    "gfx_inputs",
    "gfx_show",
    "gfx_device",
-   "game_digits",
-   "game_centre",
-   "game_title",
-   "game_paddle"
+   "game_digits"
   ],
   "examples": []
  },

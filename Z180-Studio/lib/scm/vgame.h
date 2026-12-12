@@ -358,6 +358,7 @@ static uint8_t game_button(void)
 {
     while (game_held && !game_quit) game_frame();       /* the buttons of the last game */
     do game_frame(); while (!game_pressed && !game_quit);
+    while (game_held && !game_quit) game_frame();       /* the press itself is not a move of the game */
     return !game_quit;
 }
 

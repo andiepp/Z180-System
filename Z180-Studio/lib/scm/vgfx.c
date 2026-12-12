@@ -507,6 +507,52 @@ void vgfx_uncover(int16_t ox, int16_t oy, int16_t nx, int16_t ny, int16_t w, int
     else if (ox > nx) gfx_fill_rect(nx + w, top, ox - nx, bottom - top, color);    /* right */
 }
 
+/* ---- sprites (1.9.10) ------------------------------------------------------------------------------ */
+
+static uint8_t shown[8];              /* the sprites shown: a bit each */
+
+static void signed_num(int16_t n)
+{
+    if (n < 0) {
+        put('-');
+        n = -n;
+    }
+    num((uint16_t)n);
+}
+
+/* ESC [ 80 ; n ; on m */
+static void show(uint8_t n, uint8_t on)
+{
+    csi(); num(80); more(n); more(on); put('m');
+    if (on) shown[n >> 3] |= bit[n & 7];
+    else shown[n >> 3] &= (uint8_t)~bit[n & 7];
+}
+
+void vgfx_sprite(uint8_t n, uint8_t w, uint8_t h, const uint8_t *bits, uint16_t color)
+{
+    static uint16_t count;
+    static uint8_t c;
+
+    c = vgfx_colour(color);
+    show(n, 0);
+    csi(); num(82); more(n); more(0); more(0); put('m');               /* it stays where it is put */
+    csi(); num(83); more(n); more(w); more(h); more(1); put('m');      /* size, wide pixels */
+    csi(); num(84); more(n); more(c); put(';'); signed_num(-1); put('m');   /* clear bits stay clear */
+    count = (uint16_t)((w + 7) >> 3) * h;
+    while (count--) put(*bits++);                                       /* binary, counted by the card */
+}
+
+void vgfx_sprite_at(uint8_t n, int16_t x, int16_t y)
+{
+    csi(); num(81); more(n); put(';'); signed_num(x); put(';'); signed_num(y); put('m');
+    if (!(shown[n >> 3] & bit[n & 7])) show(n, 1);
+}
+
+void vgfx_sprite_hide(uint8_t n)
+{
+    if (shown[n >> 3] & bit[n & 7]) show(n, 0);
+}
+
 /* ---- the rest of gfx.h ---------------------------------------------------------------------------- */
 
 void gfx_inputs(uint8_t mask)
@@ -561,6 +607,8 @@ void vgfx_start(void)
     text_bg = 0;
     cur_x = cur_y = 0;
     clear_used();
+    for (row = 0; row < 8; row++) shown[row] = 0;  /* the reset hides all sprites */
+    row = 0;
     /* firmware test: ESC[2d goes to row 2 on 1.9.9 (counted from 0), to row 1 on 1.9.10 */
     vgfx_fixed = 0;
     csi(); num(1); more(1); put('H');

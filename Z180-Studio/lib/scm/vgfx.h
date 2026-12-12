@@ -68,6 +68,16 @@ uint8_t vgfx_colour(uint16_t color);
    clearing all of the old place. */
 void vgfx_uncover(int16_t ox, int16_t oy, int16_t nx, int16_t ny, int16_t w, int16_t h, uint16_t color);
 
+/* Sprites with own images: firmware 1.9.10 only (vgfx_fixed = 1). The card draws them over the graphics,
+   and moving one is a single short command (about 15 bytes) instead of a bitmap's hundreds of bytes.
+   n 0..62 (a higher number is drawn over a lower one), w x h 1..24, bits as for gfx_bitmap: set bits
+   in color, the rest clear. Every pixel is 2 screen pixels wide, like the graphics. vgfx_sprite loads
+   the image (about (w+7)/8*h + 40 bytes) and hides the sprite; vgfx_sprite_at shows it with its upper
+   left corner at x, y (graphics pixels, partly off the screen is fine). */
+void vgfx_sprite(uint8_t n, uint8_t w, uint8_t h, const uint8_t *bits, uint16_t color);
+void vgfx_sprite_at(uint8_t n, int16_t x, int16_t y);
+void vgfx_sprite_hide(uint8_t n);
+
 void gfx_device(uint8_t device);         /* the console only: ignored */
 void gfx_clear(uint16_t color);          /* graphics and text */
 void gfx_pixel(int16_t x, int16_t y, uint16_t color);

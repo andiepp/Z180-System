@@ -951,9 +951,10 @@ released. A key is therefore a short press of a button (5 pictures); a mouse but
 | both | middle button, or left and right | Space or Up | up, fire |
 
 Q ends the game. For Cave Glider and Lander, which want a button held, the mouse is the better choice. Lander
-takes the mouse as its paddle: moved left and right, once it has moved, it is the throttle (left = off), the buttons
-then push sideways, and the engine sounds on the card's beeper. In Safe Cracker the mouse, moved left and right, turns
-the pointer like a dial (one number per 6 pixels).
+takes only the mouse buttons (the two engines) and sounds on the card's beeper while an engine fires; moving the mouse
+does nothing, since the same mouse gives the buttons (on the Display card the paddle slider is the throttle). In Safe
+Cracker the mouse, moved left and right, turns the pointer like a dial (one number per 6 pixels). The press that
+starts a game counts only once it is released, so it does not fire an engine or turn the rider.
 
 **On the card and in Z180 Studio.** The game asks the card for the mouse with ESC[9n once per picture and reads the
 answer together with the keys from the console. With VDP mode on (8.6), Z180 Studio is the card: the keys and clicks on
@@ -980,9 +981,12 @@ found at the start (`vgfx_start`, with ESC[6n), so that rectangles have the righ
 
 A picture lasts 40 ms (25 per second) as long as it sends less than about 200 bytes; a bigger one lasts as long as its
 bytes take. Ice Rider's rider redrawn row by row is about 500 bytes, so on 1.9.9 the game runs at about 5 pictures per
-second. On 1.9.10 the rider is a card sprite with its own image (`vdp_sprite_size`, `vdp_sprite_bits`, 8.6a): each
-picture only moves it (ESC[81, about 15 bytes) and draws the trail, and the game runs at full speed. A program can
-include vdp.h next to vgfx.h for this and use `vgfx_colour` for the sprite's colour.
+second. On 1.9.10 three games use card sprites with their own images (8.6a): moving one is a single command of
+about 15 bytes. Ice Rider's rider and trees (a new slope comes up at once instead of after about 2.5 s), Cave
+Glider's glider and crystal, and Lander's ship are sprites, and these games run at full speed. On 1.9.9 they draw
+as before. `vgfx_sprite` loads an image (the gfx_bitmap format, one colour, the rest clear), `vgfx_sprite_at`
+shows the sprite at a place of the 320 x 240 graphics, `vgfx_sprite_hide` hides it; a program asks `vgfx_fixed`
+first.
 
 **Chess** on the VDP plays as in 4.5, with the left mouse button on the card's picture; the pointer is a cross. The
 board has squares of 26 pixels, the panel 13 columns of text on the right with three rows of buttons. Under the board
@@ -1429,6 +1433,9 @@ in ms the program itself needs for a picture.
 | `vgfx_fixed` | uint8_t vgfx_fixed | 1 = firmware 1.9.10 found, 0 = 1.9.9 |
 | `vgfx_colour` | uint8_t vgfx_colour(color) | the palette index nearest to an RGB565 colour (remembers the last 24) |
 | `vgfx_uncover` | vgfx_uncover(ox, oy, nx, ny, w, h, color) | fills what a w x h sprite moved from ox, oy to nx, ny leaves free |
+| `vgfx_sprite` | vgfx_sprite(n, w, h, bits, color) | 1.9.10: card sprite n (0..62, higher over lower) gets a w x h image (1..24, gfx_bitmap format): set bits in color, the rest clear, pixels as wide as the graphics; hidden |
+| `vgfx_sprite_at` | vgfx_sprite_at(n, x, y) | 1.9.10: shows sprite n with its upper left corner at x, y of the graphics (ESC[81, about 15 bytes) |
+| `vgfx_sprite_hide` | vgfx_sprite_hide(n) | 1.9.10: hides sprite n |
 | `gfx_text` | gfx_text(x, y, text, fg, bg, size) | the text layer: column (x + 4) / 8, row (y + 4) / 8; size ignored; fg = bg: transparent |
 | `gfx_bitmap` | gfx_bitmap(x, y, w, h, bits, fg, bg) | row by row; fg = bg: only the set pixels |
 | `gfx_sound` | gfx_sound(note, ms) | the card's tone (ESC[f;msN), note 0 = off |
