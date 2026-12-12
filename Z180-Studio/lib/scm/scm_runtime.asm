@@ -132,7 +132,7 @@ rxbyte: in      a,(0x81)
         ld      a,c
         cp      RXSIZE
         jr      z,rxend
-        ld      de,300          ; 300 x 48 clocks: about 2 ms
+        ld      de,150          ; 150 x 48 clocks at 3.6864 MHz: about 2 ms
 rxwait: in      a,(0x80)
         rrca
         jr      c,rxbyte

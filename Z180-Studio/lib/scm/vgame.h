@@ -219,12 +219,12 @@ static void game_start(void)
 #ifdef __AZ80__
 /* About 2 ms, reading the input all the time. The aZ80's serial port holds one byte: an answer of the
    card (14 bytes in 2.4 ms) is only received whole while the program polls (scm_kbhit takes in the whole
-   burst); scm_delay would lose it. 120 rounds of about 120 clocks at 7.37 MHz. */
+   burst); scm_delay would lose it. 43 rounds of about 170 clocks at 3.6864 MHz. */
 static void game_listen(void)
 {
     static uint8_t k;
 
-    for (k = 0; k < 120; k++)
+    for (k = 0; k < 43; k++)
         if (scm_kbhit()) game_poll();
 }
 #else

@@ -978,6 +978,12 @@ send 500 to 2500 bytes per second, Lander's ground and the title screens take a 
 row, and `vgfx_uncover` clears only what a moved sprite leaves free, so that nothing flickers. The firmware version is
 found at the start (`vgfx_start`, with ESC[6n), so that rectangles have the right size on 1.9.9 and 1.9.10.
 
+A picture lasts 40 ms (25 per second) as long as it sends less than about 200 bytes; a bigger one lasts as long as its
+bytes take. Ice Rider's rider redrawn row by row is about 500 bytes, so on 1.9.9 the game runs at about 5 pictures per
+second. On 1.9.10 the rider is a card sprite with its own image (`vdp_sprite_size`, `vdp_sprite_bits`, 8.6a): each
+picture only moves it (ESC[81, about 15 bytes) and draws the trail, and the game runs at full speed. A program can
+include vdp.h next to vgfx.h for this and use `vgfx_colour` for the sprite's colour.
+
 **Chess** on the VDP plays as in 4.5, with the left mouse button on the card's picture; the pointer is a cross. The
 board has squares of 26 pixels, the panel 13 columns of text on the right with three rows of buttons. Under the board
 are two lines of messages (the newest below: your moves, the computer's, errors) and the line you type, for example

@@ -5,6 +5,7 @@
    Any button: a mouse button (hold it to hold), Space, a, d or an arrow key (a short press), joystick. */
 #include "scm.h"
 #include "vgfx.h"
+#include "vdp.h"
 #define GAME_WORK 5
 #include "vgame.h"
 
@@ -35,6 +36,7 @@ static int16_t x, y, old_x, old_y;    /* x in 1/16 pixel */
 static int8_t dir;                    /* +1 right, -1 left */
 static uint8_t speed, side, crashed, slopes;
 static uint16_t score, best;
+static uint8_t sprite;                /* firmware 1.9.10: the rider is sprite 0 */
 
 /* ---- the slope ------------------------------------------------------------------------------- */
 
@@ -121,6 +123,14 @@ static void hit_test(void)
     }
 }
 
+/* The rider at x, y. As a sprite only its place goes over the line (about 15 bytes); as a bitmap every
+   row of it (about 500 bytes, 90 ms at 57600 baud). */
+static void rider_at(void)
+{
+    if (sprite) vdp_sprite_move(0, x >> 4, y);
+    else gfx_bitmap(x >> 4, y, RW, RH, rider, C_RIDER, C_SNOW);
+}
+
 static void ride(void)
 {
     old_x = x >> 4;
@@ -128,9 +138,9 @@ static void ride(void)
     if (game_pressed) dir = -dir;
     x += dir * (int16_t)speed * 16;   /* as fast sideways as down */
     y += speed;
-    vgfx_uncover(old_x, old_y, x >> 4, y, RW, RH, C_SNOW);     /* the VDP: no flicker */
+    if (!sprite) vgfx_uncover(old_x, old_y, x >> 4, y, RW, RH, C_SNOW);     /* the VDP: no flicker */
     gfx_line(old_x + RW / 2, old_y, (x >> 4) + RW / 2, y, C_TRAIL);
-    gfx_bitmap(x >> 4, y, RW, RH, rider, C_RIDER, C_SNOW);
+    rider_at();
 }
 
 static void play(void)
@@ -154,8 +164,10 @@ static void play(void)
         draw_slope();
         status();
         y = TOP;
+        rider_at();
+        if (sprite) vdp_sprite_show(0, 1);
         for (r = 0; r < 20 && !game_quit; r++) {
-            gfx_bitmap(x >> 4, y, RW, RH, rider, C_RIDER, C_SNOW);
+            rider_at();
             game_frame();
         }
         while (y < 240 - RH - speed && !crashed && !game_quit) {
@@ -168,6 +180,7 @@ static void play(void)
             slopes++;
         }
     }
+    if (sprite) vdp_sprite_show(0, 0);
     if (game_quit) return;
     for (r = 4; r < 16; r += 4) {
         gfx_fill_circle((x >> 4) + RW / 2, y + RH / 2, r, r & 4 ? C_FLAG : C_TRAIL);
@@ -183,6 +196,12 @@ static void play(void)
 int main(void)
 {
     game_start();
+    if (vgfx_fixed) {
+        sprite = 1;
+        vdp_sprite_size(0, RW, RH, VDP_SPRITE_WIDE);
+        vdp_sprite_bits(0, RW, RH, rider, vgfx_colour(C_RIDER), VDP_CLEAR);
+        vdp_sprite_speed(0, 0, 0);
+    }
     while (game_title("ICE RIDER", "A press changes the direction", "Ride between the trees, through the red flags"))
         play();
     game_end();
