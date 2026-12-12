@@ -97,6 +97,27 @@ public class Az80Tests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void Acia_overrun_as_in_the_mc6850_data_sheet()
+    {
+        // three bytes while nobody reads: 'a' stays, 'b' and 'c' are lost. OVRN shows only after 'a' has been
+        // read; RDRF stays set and the next read returns 'a' again (the CPU sees "aa"), then all is clear.
+        var a = new Acia6850 { HostFlowControl = false };
+        a.WriteControl(0x03);
+        a.WriteControl(0x16);
+        a.Receive("abc"u8);
+        for (int i = 0; i < 4 * 64; i++) a.Tick(a.CharacterStates / 64 + 1);      // a little over 3 characters
+        Assert.Equal(Acia6850.StatRdrf, a.Status & (Acia6850.StatRdrf | Acia6850.StatOvrn));
+        Assert.Equal((byte)'a', a.ReadData());
+        Assert.Equal(Acia6850.StatRdrf | Acia6850.StatOvrn, a.Status & (Acia6850.StatRdrf | Acia6850.StatOvrn));
+        Assert.Equal((byte)'a', a.ReadData());
+        Assert.Equal(0, a.Status & (Acia6850.StatRdrf | Acia6850.StatOvrn));
+        a.Receive("d"u8);
+        for (int i = 0; i < 2 * 64; i++) a.Tick(a.CharacterStates / 64 + 1);
+        Assert.Equal((byte)'d', a.ReadData());
+        Assert.Equal(0, a.Status & (Acia6850.StatRdrf | Acia6850.StatOvrn));
+    }
+
+    [Fact]
     public void Download_go_leds_and_a_planted_rst28_stop_with_registers()
     {
         var m = new Machine();

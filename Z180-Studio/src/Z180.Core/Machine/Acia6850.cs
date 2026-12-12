@@ -23,7 +23,13 @@ public sealed class Acia6850
     /// <summary>Control register as last written.</summary>
     public byte Control { get; private set; } = 0x03;
 
+    /// <summary>
+    /// The status bit OVRN. As in the MC6850 data sheet it shows only once the valid byte before the overrun has
+    /// been read; RDRF then stays set, and the next read returns the same byte again and ends the overrun.
+    /// </summary>
     public bool Overrun { get; private set; }
+
+    private bool _overrunPending;      // a byte was lost while RDR was full; OVRN is not shown yet
 
     /// <summary>
     /// true: the host waits while the receive register is full (like RTS/CTS), so pasted text and
@@ -41,7 +47,7 @@ public sealed class Acia6850
         _masterReset = true;
         _rdrFull = _tdrFull = false;
         _txRemaining = _rxRemaining = 0;
-        Overrun = false;
+        Overrun = _overrunPending = false;
     }
 
     public int PendingInput => _input.Count;
@@ -61,7 +67,7 @@ public sealed class Acia6850
             _masterReset = true;
             _rdrFull = _tdrFull = false;
             _txRemaining = _rxRemaining = 0;
-            Overrun = false;
+            Overrun = _overrunPending = false;
         }
         else
         {
@@ -91,6 +97,12 @@ public sealed class Acia6850
 
     public byte ReadData()
     {
+        if (_overrunPending)
+        {
+            _overrunPending = false;
+            Overrun = true;             // RDRF stays: the next read gets the same byte and ends the overrun
+            return _rdr;
+        }
         _rdrFull = false;
         Overrun = false;
         return _rdr;
@@ -155,7 +167,7 @@ public sealed class Acia6850
             {
                 _rxRemaining = 0;
                 byte b = _input.Dequeue();
-                if (_rdrFull) Overrun = true;   // the byte is lost, RDR keeps the old one
+                if (_rdrFull) { if (!Overrun) _overrunPending = true; }   // the byte is lost, RDR keeps the old one
                 else
                 {
                     _rdr = b;

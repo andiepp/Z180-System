@@ -35,8 +35,13 @@ putc:   ld      c,2
 ; int fgetc_cons(void) - waits for a key; CR is returned as '\n'
 fgetc_cons:
 _fgetc_cons:
+IF __AZ80__
+        call    _scm_getc
+        ld      a,l
+ELSE
         ld      c,1
         rst     30h
+ENDIF
         cp      13
         jr      nz,got
         ld      a,10
@@ -47,8 +52,14 @@ got:    ld      l,a
 ; int getk(void) - key or 0 if none is waiting
 getk:
 _getk:
+IF __AZ80__
+        call    _scm_kbhit
+        ld      a,l
+        or      a
+ELSE
         ld      c,3
         rst     30h
+ENDIF
         ld      hl,0
         ret     z
         jr      fgetc_cons
@@ -91,8 +102,71 @@ _scm_put_raw:
 raw5:   ld      c,0x27
         rst     30h             ; E = output device
         ld      b,5
-        jr      putdev
+        jp      putdev
 
+IF __AZ80__
+; aZ80: the 6850 ACIA (status 80h, data 81h) holds one byte and SCM polls it without a handshake. At
+; 57600 baud the next byte follows 174 us (1280 clocks) later: an answer of the VDP card (ESC[..R) or
+; a cursor key (ESC [ A) overruns while a C program still handles the byte before. scm_kbhit therefore
+; takes in a whole burst - after each byte it waits about 2 ms for the next - and scm_getc reads it from
+; the buffer.
+
+        DEFC    RXSIZE = 32
+
+; uint8_t scm_kbhit(void)
+_scm_kbhit:
+        ld      a,(rx_i)
+        ld      hl,rx_n
+        cp      (hl)
+        jr      nz,rxyes        ; bytes left in the buffer
+        in      a,(0x80)
+        rrca
+        ld      l,0
+        ret     nc              ; nothing has arrived
+        ld      hl,rxbuf
+        ld      c,0
+rxbyte: in      a,(0x81)
+        ld      (hl),a
+        inc     hl
+        inc     c
+        ld      a,c
+        cp      RXSIZE
+        jr      z,rxend
+        ld      de,300          ; 300 x 48 clocks: about 2 ms
+rxwait: in      a,(0x80)
+        rrca
+        jr      c,rxbyte
+        dec     de
+        ld      a,d
+        or      e
+        jr      nz,rxwait
+rxend:  ld      a,c
+        ld      (rx_n),a
+        xor     a
+        ld      (rx_i),a
+rxyes:  ld      l,1
+        ret
+
+; char scm_getc(void) - waits for a byte
+_scm_getc:
+        call    _scm_kbhit
+        ld      a,l
+        or      a
+        jr      z,_scm_getc
+        ld      a,(rx_i)
+        ld      e,a
+        inc     a
+        ld      (rx_i),a
+        ld      d,0
+        ld      hl,rxbuf
+        add     hl,de
+        ld      l,(hl)
+        ret
+
+rx_n:   defb    0               ; bytes in the buffer
+rx_i:   defb    0               ; next one to read
+rxbuf:  defs    RXSIZE
+ELSE
 ; char scm_getc(void)
 _scm_getc:
         ld      c,1
@@ -108,6 +182,7 @@ _scm_kbhit:
         ret     z
         inc     l
         ret
+ENDIF
 
 ; void scm_set_baud(uint8_t device, uint8_t rate)
 _scm_set_baud:

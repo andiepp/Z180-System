@@ -171,6 +171,9 @@ void vdp_pointer(uint8_t type)
 }
 
 /* Next console byte, or -1 after about a second without one. */
+/* Keys typed while a program waits for an answer: vdp_key hands them out afterwards. */
+static uint8_t pending[8], pending_n;
+
 static int16_t read_byte(void)
 {
     uint16_t n;
@@ -187,7 +190,8 @@ static uint8_t read_answer(uint16_t *v, uint8_t count)
     for (;;) {
         c = read_byte();
         if (c < 0) return 0;
-        if (c == 0x1B) break;           /* keys typed before the answer are skipped */
+        if (c == 0x1B) break;
+        if (pending_n < sizeof(pending)) pending[pending_n++] = (uint8_t)c;    /* a key typed before the answer */
     }
     if (read_byte() != '[') return 0;
     v[0] = v[1] = v[2] = 0;
@@ -237,6 +241,13 @@ uint8_t vdp_version(void)
 uint8_t vdp_key(void)
 {
     int16_t c;
+    uint8_t i;
+    if (pending_n) {
+        c = pending[0];
+        pending_n--;
+        for (i = 0; i < pending_n; i++) pending[i] = pending[i + 1];
+        return (uint8_t)c;
+    }
     if (!scm_kbhit()) return 0;
     c = (uint8_t)scm_getc();
     if (c != 0x1B) return (uint8_t)c;

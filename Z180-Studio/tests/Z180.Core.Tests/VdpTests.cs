@@ -400,6 +400,7 @@ public class VdpTests(ITestOutputHelper output)
         m.Board.ConsoleOutput += b => vdp.Feed([b]);
         vdp.Reply += bytes => m.Board.ConsoleReceive(bytes);    // the card answers the mouse question
         m.Type($"G {r.EntryPoint:X4}\r");
+        m.Board.Acia.HostFlowControl = false;                   // as on the aZ80: no handshake, answers at line speed
         Assert.True(m.RunUntil(() => vdp.RowText(29).Contains("Q quit"), 20), vdp.RowText(0));
         Assert.Contains("aZ80 VDP - text", vdp.RowText(0));
         Assert.True(m.RunUntil(() => vdp.CharAt(4 + 127 % 64, 19) == (char)255, 20));
@@ -434,6 +435,50 @@ public class VdpTests(ITestOutputHelper output)
 
         m.Type("q");
         Assert.True(m.RunUntil(() => vdp.RowText(0).Contains("demo ended"), 10), vdp.RowText(0));
+    }
+
+    [Fact]
+    [Trait("Category", "Toolchain")]
+    public async Task Demo_takes_a_key_typed_while_it_waits_for_the_mouse()
+    {
+        // The board through Z180 Studio: the card's answer comes back over USB about 20 ms later, so the mouse
+        // page spends most of its time waiting for it. A key typed meanwhile must not be lost.
+        var r = await ScmTargetTests.Build(Path.Combine("c", "vdp_demo", "vdp_demo.c"), SystemKind.Az80);
+        var m = new Az80Tests.Machine();
+        m.Boot();
+        foreach (var seg in r.Image)
+            for (int i = 0; i < seg.Data.Length; i++) m.Board.Poke((ushort)(seg.Address + i), seg.Data[i]);
+        var vdp = new VdpTerminal();
+        var late = new List<(double At, byte[] Bytes)>();
+        bool typeQ = false, typed = false;
+        var tail = new System.Text.StringBuilder();
+        m.Board.ConsoleOutput += b =>
+        {
+            vdp.Feed([b]);
+            tail.Append((char)b);
+            if (tail.Length > 4) tail.Remove(0, tail.Length - 4);
+            if (typeQ && !typed && tail.ToString() == "\x1B[9n")
+            {
+                typed = true;
+                late.Add((m.Board.Seconds + 0.005, "q"u8.ToArray()));    // before the answer
+            }
+        };
+        vdp.Reply += bytes => late.Add((m.Board.Seconds + 0.02, bytes));
+        bool Deliver()
+        {
+            for (int i = 0; i < late.Count; i++)
+                if (late[i].At <= m.Board.Seconds) { m.Board.ConsoleReceive(late[i].Bytes); late.RemoveAt(i--); }
+            return false;
+        }
+        m.Type($"G {r.EntryPoint:X4}\r");
+        m.Board.Acia.HostFlowControl = false;
+        Assert.True(m.RunUntil(() => Deliver() || vdp.RowText(29).Contains("Q quit"), 20), vdp.RowText(0));
+        late.Add((m.Board.Seconds, "4"u8.ToArray()));
+        vdp.SetMouse(200, 100, 0);
+        Assert.True(m.RunUntil(() => Deliver() || vdp.RowText(3).Contains("200"), 20), vdp.RowText(3));
+        typeQ = true;
+        Assert.True(m.RunUntil(() => Deliver() || vdp.RowText(0).Contains("demo ended"), 5), vdp.RowText(0));
+        Assert.True(typed);
     }
 
     [Fact]

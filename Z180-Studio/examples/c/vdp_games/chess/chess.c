@@ -57,7 +57,7 @@
 #define CR_BQ 8
 
 #define MAXPLY    28
-#define MAXMOVES  560                 /* move stack of the search */
+#define MAXMOVES  552                 /* move stack of the search (8 fewer than in examples/c/chess: room for the key queue) */
 #define ROOM      120                 /* free entries needed before generating again */
 #define INF       32000
 #define MATE      30000
@@ -1358,17 +1358,6 @@ static char take(char c)
     return c;
 }
 
-/* Waits for the answer to the last mouse question (about half a second at most). */
-static void settle(void)
-{
-    uint8_t n;
-
-    for (n = 0; asked && n < 250; n++) {
-        scm_delay(1);
-        while (scm_kbhit()) take(scm_getc());
-    }
-    asked = 0;
-}
 
 static void v_start(void)
 {
@@ -1391,7 +1380,6 @@ static void v_start(void)
 
 static void v_end(void)
 {
-    settle();
     v_str("\x1B[?1030h\x1B[=80h");
 }
 
@@ -1461,6 +1449,31 @@ static uint8_t mark_from, mark_to;    /* last move */
 static uint8_t picked;                /* square clicked first */
 static uint8_t result;                /* 0 = game goes on */
 static uint16_t seed;
+
+static char keys[8];                  /* keys typed while listening: key_r up to key_w wait */
+static char *key_w, *key_r;
+
+/* About 2 ms of listening. The aZ80's serial port holds one byte: the card's answer (14 bytes) is only
+   received whole while the program reads (scm_kbhit takes in the whole burst), not while it draws. */
+static void tick(void)
+{
+    uint8_t k;
+    char c;
+
+    for (k = 0; k < 120; k++)
+        while (scm_kbhit())
+            if ((c = take(scm_getc())) && key_w < keys + sizeof(keys)) *key_w++ = c;
+    seed++;
+}
+
+/* Waits for the answer to the last mouse question (about half a second at most). */
+static void settle(void)
+{
+    uint8_t n;
+
+    for (n = 0; asked && n < 250; n++) tick();
+    asked = 0;
+}
 
 enum { R_NONE, R_MATE, R_STALEMATE, R_REPETITION, R_FIFTY, R_MATERIAL, R_LENGTH };
 static const char * const result_text[] = { "", "Checkmate", "Stalemate", "Repetition", "50 moves", "No material", "Game too long" };
@@ -1956,34 +1969,38 @@ static void show_line(void)
 }
 
 /* A line typed (1) or a click with the left mouse button (2). The card is asked for the mouse about every
-   30 ms (ESC[9n); a click is the left button going down. */
+   30 ms (ESC[9n) and the program listens until the answer is in; a click is the left button going down. */
 static uint8_t read_input(void)
 {
     char c;
-    uint16_t idle = 0;
+    uint8_t n;
 
     line_n = 0;
     show_line();
-    mouse_click = 0;
+    mouse_click = n = 0;
+    key_w = key_r = keys;
     for (;;) {
-        if (!scm_kbhit()) {
-            seed++;
-            scm_delay(1);
-            if (++idle >= (asked ? 250 : 15)) {
-                v_str("\x1B[9n");
-                asked = 1;
-                idle = 0;
-            }
+        tick();
+        if (asked) {                          /* listen until the answer is in: nothing is drawn meanwhile */
+            if (++n < 250) continue;
+            asked = 0;
+        } else if (++n >= 15) {
+            v_str("\x1B[9n");
+            asked = 1;
+            n = 0;
             continue;
         }
-        c = take(scm_getc());
         if (mouse_click) {
             mouse_click = 0;
             click_x = mouse_x;
             click_y = mouse_y;
             return 2;
         }
-        if (!c) continue;
+        if (key_r == key_w) {                 /* the answer to the mouse question takes a while over USB: */
+            key_w = key_r = keys;             /* keys typed meanwhile wait in keys */
+            continue;
+        }
+        c = *key_r++;
         if (c == '\r') {
             line[line_n] = 0;
             c_str(prompt);

@@ -905,6 +905,7 @@ second, the refresh rate of the card's HDMI picture, for the sprite speed and th
 | 40 columns | scrolling clears the new bottom line (1.9.9 brings up text from the buffer's hidden part) |
 | cursor | the blinking underline and bar are drawn in the cursor's row in 40 columns too |
 | ESC[83..85 | own sprite images (below); 1.9.9 ignores the commands and shows the image bytes as text |
+| ESC[9n | the buttons held now. 1.9.9 takes the buttons of the card's USB mouse only when one goes down: after the first click it reports that button as held until the card is reset, so a program sees no further click with the same button. This matters only with the VDP switch on "VDP"; with the switch on "PC", Z180 Studio answers ESC[9n with its own mouse |
 
 Sprite 63 is refused (Z180 Studio ignores it with both versions). Unchanged in 1.9.10: ESC[0m keeps the text colour,
 one attribute per sequence, ESC[c resets the card. A program that works on both versions sets positions with ESC[row;colH (`vdp_goto`), draws outlines
@@ -949,7 +950,7 @@ released. A key is therefore a short press of a button (5 pictures); a mouse but
 | B (right) | right button | d or Right | right |
 | both | middle button, or left and right | Space or Up | up, fire |
 
-Q or Esc ends the game. For Cave Glider and Lander, which want a button held, the mouse is the better choice. Lander
+Q ends the game. For Cave Glider and Lander, which want a button held, the mouse is the better choice. Lander
 takes the mouse as its paddle: moved left and right, once it has moved, it is the throttle (left = off), the buttons
 then push sideways, and the engine sounds on the card's beeper. In Safe Cracker the mouse, moved left and right, turns
 the pointer like a dial (one number per 6 pixels).
@@ -959,6 +960,14 @@ answer together with the keys from the console. With VDP mode on (8.6), Z180 Stu
 the picture and the answers to ESC[9n go to the target over the serial line, the simulator's or the board's, just as
 the card sends them from its USB keyboard and mouse. On the board this needs the card's input switch set to serial,
 so that the card does not send its own keyboard and mouse at the same time.
+
+**Input on the aZ80.** The aZ80's serial port (a 6850 ACIA, polled, without handshake) holds one received byte. At
+57600 baud the next one comes 174 µs later, so the card's answer to ESC[9n (about 12 bytes in a row) gets lost if the
+program does not wait for it. For aZ80 C programs `scm_kbhit` and `scm_getc` therefore read the ACIA themselves: when a
+byte is there, they take in the whole burst (up to 32 bytes, until 2 ms pass without a byte) and hand it out byte by
+byte. The games and chess ask only while they are not drawing and then listen until the answer is complete. While a
+game draws (a new slope in Ice Rider takes a few seconds), only the first byte that arrives is kept: a key may then
+need a second press, and a cursor key that arrives then counts as nothing (a lone ESC no longer ends a game, Q does).
 
 **What is different.** The card has its own palette of 256 colours: `vgfx_colour` takes the nearest one for each
 RGB565 colour (a few shades differ). Text uses the card's text layer with 40 columns: 8 x 8 pixels per character,
@@ -1241,8 +1250,8 @@ kept.
 | `scm_delay` | void scm_delay(uint16_t ms) | wait ms milliseconds (SCM API 0Ah); on the aZ80 twice as long, pass half the time |
 | `scm_putc` | void scm_putc(char c) | character to the console (API 02h); 05h is a new line |
 | `scm_put_raw` | void scm_put_raw(uint8_t b) | any byte to the console, 05h as well (binary data) |
-| `scm_getc` | char scm_getc(void) | wait for a character from the console (API 01h) |
-| `scm_kbhit` | uint8_t scm_kbhit(void) | 1 if a character is waiting (API 03h) |
+| `scm_getc` | char scm_getc(void) | wait for a character from the console (API 01h; on the aZ80 the ACIA directly, burst-buffered, 8.6b) |
+| `scm_kbhit` | uint8_t scm_kbhit(void) | 1 if a character is waiting (API 03h; aZ80 as scm_getc) |
 | `scm_set_baud` | void scm_set_baud(uint8_t device, uint8_t rate) | baud rate of a serial device (API 21h) |
 | `scm_putc_dev` | void scm_putc_dev(uint8_t device, char c) | character to a device, waits while it is busy (API 11h) |
 | `z180_in` | uint8_t z180_in(uint8_t reg) | SC126: read Z180 register C0h + reg |
@@ -1387,7 +1396,7 @@ in ms the program itself needs for a picture.
 | `game_frame` | game_frame() | shows the picture, waits until it has lasted GAME_MS (40 ms), reads the buttons |
 | `game_held` | uint8_t game_held | buttons held: GAME_A, GAME_B, GAME_BOTH |
 | `game_pressed` | uint8_t game_pressed | buttons pressed since the last picture |
-| `game_quit` | uint8_t game_quit | Q or Esc was typed |
+| `game_quit` | uint8_t game_quit | Q was typed |
 | `game_paddle` | uint8_t game_paddle | the paddle 0..255, once `game_paddled` is set |
 | `game_dial` | int8_t game_dial | steps of the dial in the last picture, once `game_dialed` is set |
 | `game_extras` | uint8_t game_extras | the display has reported a paddle or a dial: it knows LED and SOUND |
@@ -1495,7 +1504,7 @@ graphics coordinates 0..319 x 0..239, sprite and mouse coordinates 0..639 x 0..2
 | `vdp_get_mouse` | uint8_t vdp_get_mouse(&x, &y, &buttons) | asks the card (ESC[9n); 0 = no answer within about a second |
 | `vdp_get_cursor` | uint8_t vdp_get_cursor(&column, &row) | text cursor, 0-based (ESC[6n); 0 = no answer |
 | `vdp_version` | uint8_t vdp_version() | firmware: 10 = 1.9.10 (sprite images), 9 = 1.9.9, 0 = no answer |
-| `vdp_key` | uint8_t vdp_key() | a key or 0; cursor keys as VDP_KEY_UP, VDP_KEY_DOWN, VDP_KEY_RIGHT, VDP_KEY_LEFT, VDP_KEY_HOME |
+| `vdp_key` | uint8_t vdp_key() | a key or 0 (also one typed while `vdp_get_mouse` or `vdp_get_cursor` waited for the answer); cursor keys as VDP_KEY_UP, VDP_KEY_DOWN, VDP_KEY_RIGHT, VDP_KEY_LEFT, VDP_KEY_HOME |
 
 ### 9.17 VDP escape sequences
 
@@ -1558,6 +1567,8 @@ What the aZ80 VDP 1.9.9 understands (n, x, y, c decimal; 8.6a lists its peculiar
 | VDP mode: a graphics program (gfx.h) shows nothing or odd characters | its frames are for the Display card: switch VDP off |
 | VDP mode: text after ESC[H does not appear | VDP 1.9.9 needs the position: ESC[1;1H, `vdp_goto(0, 0)` (8.6a); 1.9.10 goes top left |
 | VDP mode: picture differs from the monitor | the firmware button next to the VDP button must match the card's firmware (1.9.9 or 1.9.10) |
+| aZ80, VDP switch on "VDP": the card's mouse moves the pointer, but clicks do nothing | firmware 1.9.9 reports the first button pressed as held for ever (8.6a): use 1.9.10, or play with the switch on "PC" |
+| aZ80, VDP switch on "VDP": the pointer does not move | the card takes only USB "boot" mice: its status screen (Win + ESC on the card's keyboard) shows a mouse symbol for one and a joystick for others (many gaming mice). Use a plain mouse, plugged in before the card is switched on |
 | VDP mode: keys do nothing | click the picture first (or type in the console tab); a program reads them with `vdp_key` or `scm_getc` |
 
 ## Appendix A. Implementation details

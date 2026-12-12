@@ -28,22 +28,53 @@ public class VdpGameTests(ITestOutputHelper output)
         public readonly Az80Tests.Machine M = new();
         public readonly VdpTerminal Vdp;
         public long Bytes;
+        /// <summary>The board through Z180 Studio: answers and keys reach the aZ80 about 20 ms late (USB).</summary>
+        public readonly bool Usb;
+        private readonly List<(double At, byte[] Bytes)> _late = new();
 
-        public Card(BuildResult r, VdpFirmware firmware)
+        public Card(BuildResult r, VdpFirmware firmware, bool usb = false)
         {
+            Usb = usb;
             Vdp = new VdpTerminal(firmware: firmware);
             M.Boot();
             foreach (var seg in r.Image)
                 for (int i = 0; i < seg.Data.Length; i++) M.Board.Poke((ushort)(seg.Address + i), seg.Data[i]);
             M.Board.ConsoleOutput += b => { Bytes++; Vdp.Feed([b]); };
-            Vdp.Reply += bytes => M.Board.ConsoleReceive(bytes);     // answers to ESC[6n and ESC[9n
+            Vdp.Reply += bytes => Send(bytes);                          // answers to ESC[6n and ESC[9n
             M.Type($"G {r.EntryPoint:X4}\r");
+            // as on the aZ80: no handshake, the card's answers arrive at line speed and can overrun the ACIA
+            M.Board.Acia.HostFlowControl = false;
         }
 
-        public void Run(double seconds) => M.RunUntil(() => false, seconds);
+        private void Send(byte[] bytes)
+        {
+            if (Usb) _late.Add((M.Board.Seconds + 0.02, bytes));
+            else M.Board.ConsoleReceive(bytes);
+        }
 
-        /// <summary>A key on the card's keyboard: the bytes it sends.</summary>
-        public void Key(string bytes) => M.Board.ConsoleReceive(Encoding.Latin1.GetBytes(bytes));
+        /// <summary>Runs until the condition holds; the late bytes are delivered on their time.</summary>
+        public bool Until(Func<bool> done, double seconds) => M.RunUntil(() =>
+        {
+            for (int i = 0; i < _late.Count; i++)
+                if (_late[i].At <= M.Board.Seconds) { M.Board.ConsoleReceive(_late[i].Bytes); _late.RemoveAt(i--); }
+            return done();
+        }, seconds);
+
+        public void Run(double seconds) => Until(() => false, seconds);
+
+        /// <summary>
+        /// Keys on the card's keyboard: the bytes of one key (an escape sequence of a cursor key) arrive at once,
+        /// several characters one after the other as typed (30 ms apart).
+        /// </summary>
+        public void Key(string bytes)
+        {
+            if (bytes.StartsWith('\e')) { Send(Encoding.Latin1.GetBytes(bytes)); return; }
+            foreach (char c in bytes)
+            {
+                Send([(byte)c]);
+                Run(Usb ? 0.005 : 0.03);                          // Z180 Studio's --type: 5 ms apart
+            }
+        }
     }
 
     [Theory]
@@ -84,9 +115,16 @@ public class VdpGameTests(ITestOutputHelper output)
         double t = card.M.Board.Seconds - t0;
         output.WriteLine($"{name}: {(card.Bytes - start) / t:F0} bytes/s while playing, {vdp.SequencesExecuted} sequences");
 
-        card.Key("q");
-        Assert.True(card.M.RunUntil(() => vdp.Columns == 80, 20), "Q did not end the game: " + vdp.RowText(0));
-        Assert.True(card.M.RunUntil(() => card.M.Text.TrimEnd().EndsWith('*'), 5), "no SCM prompt");
+        // the aZ80's serial port holds one byte while the game draws (a new slope takes seconds): the first byte
+        // that arrives stays, the others are lost - press Q again, as a player would
+        for (int tries = 0; tries < 6 && vdp.Columns != 80; tries++)
+        {
+            card.Key("q");
+            card.M.RunUntil(() => vdp.Columns == 80, 3);
+        }
+        Assert.True(card.M.RunUntil(() => vdp.Columns == 80, 1), "Q did not end the game: " + vdp.RowText(0) + " | " + card.M.Text[^Math.Min(200, card.M.Text.Length)..].Replace("\x1B", "ESC"));
+        Assert.True(card.M.RunUntil(() => card.M.Text.TrimEnd().EndsWith('*'), 5),
+            "no SCM prompt: " + card.M.Text[^Math.Min(120, card.M.Text.Length)..].Replace("\x1B", "ESC"));
     }
 
     /// <summary>Text of a row of the card's 40 columns, from a column on.</summary>
@@ -96,6 +134,21 @@ public class VdpGameTests(ITestOutputHelper output)
     private static string Msg(VdpTerminal vdp, int row) => vdp.RowText(row).PadRight(40)[..27].TrimEnd();
 
     /// <summary>A click with the left button at x, y of the 320 x 240 graphics: down, then up (the card is asked about every 30 ms).</summary>
+    [Fact]
+    public async Task Vdp_chess_takes_fast_typing_over_usb()
+    {
+        // On the board through Z180 Studio the answers to the mouse question come back about 20 ms late:
+        // keys typed meanwhile (5 ms apart) must all arrive, in order.
+        var r = await ScmTargetTests.Build(Path.Combine("c", "vdp_games", "chess", "chess.c"), SystemKind.Az80);
+        var card = new Card(r, VdpFirmware.V1_9_9, usb: true);
+        var vdp = card.Vdp;
+        Assert.True(card.Until(() => Msg(vdp, 29).StartsWith("White> _"), 90), Msg(vdp, 29));
+        card.Run(0.5);
+        card.Key("d2d4\r");
+        Assert.True(card.Until(() => Msg(vdp, 28).StartsWith("Z80: "), 90), Msg(vdp, 27) + "|" + Msg(vdp, 28) + "|" + Msg(vdp, 29));
+        Assert.Equal("White> d2d4", Msg(vdp, 27));
+    }
+
     private static void Click(Card card, int x, int y)
     {
         card.Vdp.SetMouse(2 * x, y, 1);
@@ -135,25 +188,31 @@ public class VdpGameTests(ITestOutputHelper output)
         Assert.True(card.M.RunUntil(() => Row(vdp, 6, 27).Length >= 11, 10), Row(vdp, 6, 27));   // the answer in the list
         Assert.StartsWith("1 e2e4 " + Msg(vdp, 28)[5..], Row(vdp, 6, 27));
         Assert.StartsWith("White> _", Msg(vdp, 29));
+        // type when the panel says so: while the program draws, the aZ80 keeps only the first key
+        Assert.True(card.M.RunUntil(() => Row(vdp, 17, 27) == "White to move", 10), Row(vdp, 17, 27));
+        card.Run(0.2);
 
         // a move typed, help and the legal moves in the panel
         card.Key("d2d4\r");
-        Assert.True(card.M.RunUntil(() => Msg(vdp, 28).StartsWith("Z80: ") && Msg(vdp, 27) == "White> d2d4", 90), Msg(vdp, 27) + "|" + Msg(vdp, 28));
+        Assert.True(card.M.RunUntil(() => Msg(vdp, 28).StartsWith("Z80: ") && Msg(vdp, 27) == "White> d2d4", 90), Msg(vdp, 27) + "|" + Msg(vdp, 28) + "|" + Msg(vdp, 29));
         Assert.True(card.M.RunUntil(() => Row(vdp, 17, 27) == "White to move", 10), Row(vdp, 17, 27));
         card.Run(0.3);
         Save(vdp, $"vgc-moves{tag}.ppm");
         card.Key("help\r");
         Assert.True(card.M.RunUntil(() => Row(vdp, 6, 27) == "Click piece,", 10), Row(vdp, 6, 27));
+        card.Run(0.5);                                  // the rest of the list
         card.Key("moves\r");
         Assert.True(card.M.RunUntil(() => Row(vdp, 15, 27).StartsWith("+"), 10), Row(vdp, 15, 27));
         card.Run(0.5);
         Save(vdp, $"vgc-list{tag}.ppm");
         card.Key("xyz\r");
         Assert.True(card.M.RunUntil(() => Msg(vdp, 28) == "? (help)", 10), Msg(vdp, 28));
+        card.Run(0.3);
 
         card.Key("quit\r");
         Assert.True(card.M.RunUntil(() => vdp.Columns == 80, 20), "quit did not end the program");
-        Assert.True(card.M.RunUntil(() => card.M.Text.TrimEnd().EndsWith('*'), 5), "no SCM prompt");
+        Assert.True(card.M.RunUntil(() => card.M.Text.TrimEnd().EndsWith('*'), 5),
+            "no SCM prompt: " + card.M.Text[^Math.Min(120, card.M.Text.Length)..].Replace("\x1B", "ESC"));
     }
 
     private void Save(VdpTerminal vdp, string name)

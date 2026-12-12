@@ -10,7 +10,7 @@
  *   mouse buttons   held: left = A, right = B, middle or both = both (the card is asked with ESC[9n in
  *                   every picture; it answers with the buttons held at that moment)
  *   keys            a key press is a short tap (the card sends no repeat and no release):
- *                   a or Left = A, d or Right = B, Space or Up = both; Q or Esc leaves the game
+ *                   a or Left = A, d or Right = B, Space or Up = both; Q leaves the game
  *   mouse x         the paddle: game_paddle 0..255 over the width of the screen (game_paddled once the
  *                   mouse has moved); moving it left and right turns the dial (game_dial, game_dialed)
  *   aZ80            the buttons and joystick of the Digital I/O card as in game.h
@@ -48,7 +48,7 @@
 
 static uint8_t game_held;        /* buttons held now */
 static uint8_t game_pressed;     /* buttons pressed since the last picture */
-static uint8_t game_quit;        /* Q or Esc was typed */
+static uint8_t game_quit;        /* Q was typed */
 static uint16_t game_seed = 1;
 
 static uint8_t game_tap, game_taps, game_mouse_buttons;
@@ -60,7 +60,7 @@ static uint8_t game_dialed;      /* the mouse has moved */
 static uint8_t game_extras = 1;  /* the card has sound */
 
 static uint8_t game_esc;         /* 1: ESC received, 2: ESC [ received */
-static uint8_t game_esc_age;     /* pictures since a lone ESC */
+static uint8_t game_esc_age;     /* pictures since an ESC */
 static uint16_t game_num[3];
 static uint8_t game_nums;
 static uint8_t game_asked;       /* pictures since the mouse was asked, 0 = not asked */
@@ -123,8 +123,7 @@ static void game_poll(void)
                 game_num[0] = game_num[1] = game_num[2] = 0;
                 continue;
             }
-            game_esc = 0;
-            game_quit = 1;                      /* a lone ESC: the Esc key */
+            game_esc = 0;                       /* a lone ESC: ignored, the byte counts as a key */
         } else if (game_esc == 2) {
             if (c >= '0' && c <= '9') {
                 if (game_nums < 3) game_num[game_nums] = game_num[game_nums] * 10 + (c - '0');
@@ -217,13 +216,28 @@ static void game_start(void)
     game_mouse_x = -1;
 }
 
+#ifdef __AZ80__
+/* About 2 ms, reading the input all the time. The aZ80's serial port holds one byte: an answer of the
+   card (14 bytes in 2.4 ms) is only received whole while the program polls (scm_kbhit takes in the whole
+   burst); scm_delay would lose it. 120 rounds of about 120 clocks at 7.37 MHz. */
+static void game_listen(void)
+{
+    static uint8_t k;
+
+    for (k = 0; k < 120; k++)
+        if (scm_kbhit()) game_poll();
+}
+#else
+#define game_listen() scm_delay(1)
+#endif
+
 static void game_end(void)
 {
     uint8_t n;
 
     /* the answer to the last ESC[9n must not reach SCM's command line: wait for it (up to about half a second) */
     for (n = 0; game_asked && n < 250; n++) {
-        scm_delay(1);
+        game_listen();
         game_poll();
     }
     vgfx_end();
@@ -241,7 +255,7 @@ static void game_frame(void)
     static int16_t steps;
 
     if (game_asked == 0 || ++game_asked > 12) {
-        /* ESC[9n: the card answers ESC[y;x;buttonsR */
+        /* ESC[9n: the card answers ESC[y;x;buttonsR (about 2 to 20 ms later) */
         scm_put_raw(0x1B);
         scm_put_raw('[');
         scm_put_raw('9');
@@ -249,10 +263,9 @@ static void game_frame(void)
         gfx_count += 4;
         game_asked = 1;
     }
-    if (game_esc == 1 && ++game_esc_age > 2) {
-        game_esc = 0;
-        game_quit = 1;                          /* a lone ESC: the Esc key */
-    }
+    /* A lone ESC does not quit: on the aZ80 a cursor key (ESC [ D) that arrives while the program draws
+       loses its last two bytes, and only the ESC remains. */
+    if (game_esc && ++game_esc_age > 2) game_esc = 0;
     game_pressed = 0;
     if (game_taps) game_taps--;
 #ifdef __AZ80__
@@ -260,10 +273,10 @@ static void game_frame(void)
     if (gfx_count > 400) spent = GAME_MS;
     gfx_count = 0;
     game_poll();
-    for (i = spent; i < GAME_MS; i += 2) {
-        scm_delay(1);                           /* takes 2 ms on the aZ80 */
-        game_poll();
-    }
+    for (i = spent; i < GAME_MS; i += 2) game_listen();
+    /* the answer must arrive while the program listens, not while it draws: up to 60 ms more
+       (no answer, no VDP: the next question after 12 pictures) */
+    for (i = 0; game_asked == 1 && i < 30; i++) game_listen();
 #else
     gfx_count = 0;
     do {

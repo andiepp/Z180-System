@@ -187,7 +187,8 @@ public sealed partial class Builder(ToolchainSettings settings)
         args.Append(CultureInfo.InvariantCulture, $"-pragma-define:CRT_ORG_CODE=0x{project.Origin:X4} ");
         // all-RAM model; main() returning goes back to the caller (SCM prompt) instead of HALT
         args.Append("-pragma-define:CRT_MODEL=0 -pragma-define:CRT_ON_EXIT=0x10002 -m --list --c-code-in-asm ");
-        args.Append(project.System == Machine.SystemKind.Az80 ? "-D__AZ80__ " : "-D__SC126__ ");
+        // -Ca passes the define to the assembler as well (scm_runtime.asm reads the aZ80's ACIA itself)
+        args.Append(project.System == Machine.SystemKind.Az80 ? "-D__AZ80__ -Ca-D__AZ80__ " : "-D__SC126__ -Ca-D__SC126__ ");
         // z88dk's preprocessor drops backslashes from paths: pass them with forward slashes. zcc and its
         // tools also fail on spaces ("...\Programs\Z180 Studio\examples"): paths are relative to the
         // build folder (zcc runs there), else the 8.3 short name

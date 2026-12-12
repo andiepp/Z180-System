@@ -4790,7 +4790,7 @@
  {
   "name": "scm_getc",
   "code": "char scm_getc(void)",
-  "text": "wait for a character from the console (API 01h)",
+  "text": "wait for a character from the console (API 01h; on the aZ80 the ACIA directly, burst-buffered, 8.6b)",
   "section": "9.7 C runtime (scm.h)",
   "area": "C runtime (scm.h)",
   "related": [
@@ -4812,7 +4812,7 @@
  {
   "name": "scm_kbhit",
   "code": "uint8_t scm_kbhit(void)",
-  "text": "1 if a character is waiting (API 03h)",
+  "text": "1 if a character is waiting (API 03h; aZ80 as scm_getc)",
   "section": "9.7 C runtime (scm.h)",
   "area": "C runtime (scm.h)",
   "related": [
@@ -6990,7 +6990,7 @@
  {
   "name": "game_quit",
   "code": "uint8_t game_quit",
-  "text": "Q or Esc was typed",
+  "text": "Q was typed",
   "section": "9.14a Games (game.h)",
   "area": "9.14a Games (game.h)",
   "related": [
@@ -9330,7 +9330,7 @@
  {
   "name": "vdp_key",
   "code": "uint8_t vdp_key()",
-  "text": "a key or 0; cursor keys as VDP_KEY_UP, VDP_KEY_DOWN, VDP_KEY_RIGHT, VDP_KEY_LEFT, VDP_KEY_HOME",
+  "text": "a key or 0 (also one typed while vdp_get_mouse or vdp_get_cursor waited for the answer); cursor keys as VDP_KEY_UP, VDP_KEY_DOWN, VDP_KEY_RIGHT, VDP_KEY_LEFT, VDP_KEY_HOME",
   "section": "9.16 aZ80 VDP in C (vdp.h)",
   "area": "aZ80 VDP in C (vdp.h)",
   "related": [
