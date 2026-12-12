@@ -149,6 +149,7 @@
                 </MenuItem>
                 <MenuItem x:Name="ExamplesMenu" Header="Examples"/>
                 <MenuItem Header="_Games..." InputGestureText="Ctrl+G" Click="Games_Click"/>
+                <MenuItem Header="VDP games for the _card..." Click="CardFiles_Click"/>
                 <Separator/>
                 <MenuItem Header="_Save" InputGestureText="Ctrl+S" Command="{Binding SaveCommand}"/>
                 <MenuItem Header="Save _as..." Command="{Binding SaveAsCommand}"/>

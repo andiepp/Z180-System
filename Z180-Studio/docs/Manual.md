@@ -942,7 +942,8 @@ points are the same:
 ```
 
 **Controls.** The card's keyboard sends a key once when it is pressed, nothing while it is held and nothing when it is
-released. A key is therefore a short press of a button (5 pictures); a mouse button is held as long as it is held:
+released. A key is therefore a short press of a button (5 pictures, in Lander 12: half a second of an engine); a
+mouse button is held as long as it is held:
 
 | Button | Mouse | Keys | aZ80 joystick and buttons |
 |---|---|---|---|
@@ -961,6 +962,17 @@ answer together with the keys from the console. With VDP mode on (8.6), Z180 Stu
 the picture and the answers to ESC[9n go to the target over the serial line, the simulator's or the board's, just as
 the card sends them from its USB keyboard and mouse. On the board this needs the card's input switch set to serial,
 so that the card does not send its own keyboard and mouse at the same time.
+
+**Games from the card, without the PC (firmware 1.9.10).** With the input switch on the card's side the PC cannot
+load a program. **File > VDP games for the card** builds all VDP games for the aZ80 and writes them as .hex files
+(ICE.HEX, CHESS.HEX, ...) into a folder you choose, for example a USB stick; each holds the Intel HEX records and the
+start command `G 8000`. On the card (the stick plugged in before it is switched on): Win+Home opens its file manager,
+left the card's own flash (3 MB, room for all games), right the USB stick. C copies the selected file from the stick
+into the card's flash, Del deletes it, Win+Home closes the file manager. Enter on a .hex file sends it to SCM, which
+loads the game and starts it: about 8 s for a game, 13 s for chess. The aZ80 must be at the SCM prompt (after a reset,
+or Q in a game); a game that is still running takes the file as keys. Firmware 1.9.10 sends .hex files at the full
+57600 baud and waits a moment after the last record, so that SCM has answered before `G 8000` comes; 1.9.9 does not
+send .hex files (renamed to .txt it sends them 16 characters at a time, about two minutes per game).
 
 **Input on the aZ80.** The aZ80's serial port (a 6850 ACIA, polled, without handshake) holds one received byte. At
 57600 baud the next one comes 174 µs later, so the card's answer to ESC[9n (about 12 bytes in a row) gets lost if the
@@ -1580,6 +1592,7 @@ What the aZ80 VDP 1.9.9 understands (n, x, y, c decimal; 8.6a lists its peculiar
 | VDP mode: a graphics program (gfx.h) shows nothing or odd characters | its frames are for the Display card: switch VDP off |
 | VDP mode: text after ESC[H does not appear | VDP 1.9.9 needs the position: ESC[1;1H, `vdp_goto(0, 0)` (8.6a); 1.9.10 goes top left |
 | VDP mode: picture differs from the monitor, or on the card rectangles are much too large and the picture falls apart | the firmware button next to the VDP button must match the card's firmware (1.9.9 or 1.9.10): a VDP game asks for the firmware when it starts, and with the switch on "PC" Z180 Studio answers it |
+| Card: "Bad command" when a game is loaded from the card's file manager, or the game does not start | the aZ80 was not at the SCM prompt (a game was still running): reset it or end the game with Q, then Enter on the file again |
 | aZ80, VDP switch on "VDP": the card's mouse moves the pointer, but clicks do nothing | firmware 1.9.9 reports the first button pressed as held for ever (8.6a): use 1.9.10, or play with the switch on "PC" |
 | aZ80, VDP switch on "VDP": the pointer does not move | the card takes only USB "boot" mice: its status screen (Win + ESC on the card's keyboard) shows a mouse symbol for one and a joystick for others (many gaming mice). Use a plain mouse, plugged in before the card is switched on |
 | VDP mode: keys do nothing | click the picture first (or type in the console tab); a program reads them with `vdp_key` or `scm_getc` |

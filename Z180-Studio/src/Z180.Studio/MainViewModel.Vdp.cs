@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.IO;
+using Z180.Core.Build;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -133,5 +135,57 @@ public sealed partial class MainViewModel
     {
         Vdp.Reset();
         RenderVdp(force: true);
+    }
+    /// <summary>
+    /// File > VDP games for the card: builds every VDP game for the aZ80 and writes it as a .hex file for the card's
+    /// file manager (firmware 1.9.10) into a folder, e.g. a USB stick. Returns the number of files written.
+    /// </summary>
+    public async Task<int> WriteCardFilesAsync(string folder, IReadOnlyList<Z180.Core.GameInfo> games)
+    {
+        Busy = true;
+        using var progress = BeginProgress("Building the VDP games");
+        Messages.Clear();
+        int written = 0;
+        try
+        {
+            Directory.CreateDirectory(folder);
+            var settings = new ToolchainSettings(ToolchainRootOverride ?? _settings.ToolchainRoot);
+            string work = Path.Combine(Path.GetTempPath(), "Z180Studio-card-files");
+            for (int i = 0; i < games.Count; i++)
+            {
+                var game = games[i];
+                SetProgress($"Building {game.Title}", (double)i / games.Count);
+                Status = $"Building {game.Title}...";
+                var result = await new Builder(settings).BuildAsync(new BuildProject(game.SourceFile)
+                {
+                    System = Z180.Core.Machine.SystemKind.Az80,
+                    OutputDirectory = Path.Combine(work, Path.GetFileNameWithoutExtension(game.SourceFile)),
+                });
+                if (!result.Success)
+                {
+                    foreach (var m in result.Messages) Messages.Add(m);
+                    WriteLog($"Build of {Path.GetFileName(game.SourceFile)} failed:\n{result.Log}");
+                    continue;
+                }
+                string file = Path.Combine(folder, Z180.Core.CardFiles.FileName(game.SourceFile));
+                File.WriteAllText(file, Z180.Core.CardFiles.Text(result.Image, result.EntryPoint), System.Text.Encoding.ASCII);
+                WriteLog($"{game.Title}: {file}");
+                written++;
+            }
+            Status = written == games.Count
+                ? $"{written} VDP games written to {folder}"
+                : $"{written} of {games.Count} VDP games written to {folder}; see the output for the others";
+            return written;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Status = $"Writing the card files failed: {ex.Message}";
+            WriteLog(Status);
+            return written;
+        }
+        finally
+        {
+            Busy = false;
+        }
     }
 }

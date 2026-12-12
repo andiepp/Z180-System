@@ -170,6 +170,7 @@ public partial class MainWindow : Window
                     }
                 case "--width": WindowState = WindowState.Normal; Width = int.Parse(Next(), CultureInfo.InvariantCulture); break;
                 case "--games": OpenGames(); break;
+                case "--cardfiles": await WriteCardFilesAsync(Next()); break;   // every VDP game as a .hex file for the card
                 case "--play": OpenGames(); _gamesWindow?.PlayTitle(Next()); break;   // a game by its title
                 case "--gamesshot":
                     await Task.Delay(600);
@@ -245,6 +246,16 @@ public partial class MainWindow : Window
     private void Games_Click(object sender, RoutedEventArgs e) => OpenGames();
 
     private GamesWindow? _gamesWindow;
+
+    /// <summary>File > VDP games for the card: every VDP game as a .hex file for the card's file manager.</summary>
+    private async void CardFiles_Click(object sender, RoutedEventArgs e)
+    {
+        var dlg = new Microsoft.Win32.OpenFolderDialog { Title = "Folder for the VDP game files (for example a USB stick)" };
+        if (dlg.ShowDialog(this) == true) await WriteCardFilesAsync(dlg.FolderName);
+    }
+
+    private Task<int> WriteCardFilesAsync(string folder) =>
+        _vm.WriteCardFilesAsync(folder, [.. Z180.Core.Games.Find(Path.Combine(AppContext.BaseDirectory, "examples")).Where(g => g.Vdp)]);
 
     /// <summary>File > Games: the games among the examples; Play opens one and starts it.</summary>
     public void OpenGames()
