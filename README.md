@@ -18,6 +18,13 @@ The aZ80 computer and its VDP video card were designed and written by **Frank He
 USB keyboard and mouse, and a beeper) is a terminal for the aZ80's serial line that draws text, graphics and sprites
 from ANSI escape sequences.
 
+<img width="60%" src="images/aZ80-VDP.jpg" alt="The aZ80 with the VDP card: HDMI, power and serial, USB hub for keyboard and mouse, and SW2 (left = PC, right = VDP)" />
+
+The VDP card sits on top of the aZ80: HDMI to the monitor, power and the serial USB cable to the PC, a USB hub for
+keyboard and mouse, and the switch SW2 (left = PC: Z180 Studio sends to the aZ80; right = VDP: the card's keyboard and
+mouse do). Z180 Studio loads programs with SW2 on PC; to play with the card's keyboard and mouse, or to start programs
+from the card's flash, set it to VDP (manual 8.6c and 8.6d).
+
 Z180 Studio emulates the VDP card (firmware 1.9.9) and runs its games on the real card. For this the card's firmware
 was slightly modified, as version 1.9.10: corrections of some escape sequences, sprites with their own images, mouse
 buttons that are released again, and programs loaded at full speed from the card's own flash (the input switch can

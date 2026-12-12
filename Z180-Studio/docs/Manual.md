@@ -1018,6 +1018,12 @@ A program for the VDP is written and tried in the simulator first: system **aZ80
 on (8.6). The Display card then shows what the monitor will show, and the mouse and keyboard on the picture are the
 card's. The same program then runs on the real aZ80 with the card.
 
+![The aZ80 with the VDP card on top: HDMI to the monitor (left), power and the serial USB cable to the PC (top), SW2 (right edge of the VDP card: left = PC, right = VDP), the USB hub with keyboard and mouse (right)](images/az80-vdp.jpg)
+
+The VDP card sits on top of the aZ80. Its connectors: **HDMI** to the monitor (left), **power and serial** - the USB
+cable to the PC (top), the **USB hub** with keyboard and mouse (right), and the switch **SW2** at the right edge of the
+card: **left = PC, right = VDP**.
+
 **SW2.** The VDP card's switch SW2 chooses who sends to the aZ80: on **PC** the USB adapter, that is Z180 Studio; on
 **VDP** the card, with its USB keyboard and mouse. What the aZ80 sends always reaches both: the card shows it on the
 monitor, and Z180 Studio shows it in its console and on the Display card. So Z180 Studio can load, start and debug
