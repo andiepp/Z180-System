@@ -1579,7 +1579,7 @@ What the aZ80 VDP 1.9.9 understands (n, x, y, c decimal; 8.6a lists its peculiar
 | aZ80: "Invalid Z-80 instruction" | a Z180 instruction (MLT, IN0, OUT0, TST, SLP ...): the aZ80 has a Z80 |
 | VDP mode: a graphics program (gfx.h) shows nothing or odd characters | its frames are for the Display card: switch VDP off |
 | VDP mode: text after ESC[H does not appear | VDP 1.9.9 needs the position: ESC[1;1H, `vdp_goto(0, 0)` (8.6a); 1.9.10 goes top left |
-| VDP mode: picture differs from the monitor | the firmware button next to the VDP button must match the card's firmware (1.9.9 or 1.9.10) |
+| VDP mode: picture differs from the monitor, or on the card rectangles are much too large and the picture falls apart | the firmware button next to the VDP button must match the card's firmware (1.9.9 or 1.9.10): a VDP game asks for the firmware when it starts, and with the switch on "PC" Z180 Studio answers it |
 | aZ80, VDP switch on "VDP": the card's mouse moves the pointer, but clicks do nothing | firmware 1.9.9 reports the first button pressed as held for ever (8.6a): use 1.9.10, or play with the switch on "PC" |
 | aZ80, VDP switch on "VDP": the pointer does not move | the card takes only USB "boot" mice: its status screen (Win + ESC on the card's keyboard) shows a mouse symbol for one and a joystick for others (many gaming mice). Use a plain mouse, plugged in before the card is switched on |
 | VDP mode: keys do nothing | click the picture first (or type in the console tab); a program reads them with `vdp_key` or `scm_getc` |
