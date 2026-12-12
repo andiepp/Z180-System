@@ -4,7 +4,7 @@ Development environment for the SC126 Z180 system (Z8S180, SCM / RomWBW, SC717 P
 Z80 system (SCM, 6850 ACIA, Digital I/O card):
 assembler and C programs, a simulator of the whole computer, debugging on the simulator and the real
 board (USB or WiFi), virtual I/O, an emulated graphics display, console, help and manual.
-Since 1.1 also for the aZ80 Z80 system (Attraktor e.V.; SCM 1.0.0 R1, 6850 ACIA, USB 57600): the
+Since 1.1 also for the aZ80 Z80 system (by Frank Hellmann, Attraktor e.V., [aZ80_Computer](https://github.com/attraktorhh/aZ80_Computer); SCM 1.0.0 R1, 6850 ACIA, USB 57600): the
 system box in the toolbar switches simulator, board link, builds, I/O card and examples (Design.md section 6).
 Successor of ZASMO. Design and steps: [docs/Design.md](docs/Design.md).
 

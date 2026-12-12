@@ -171,6 +171,7 @@ public partial class MainWindow : Window
                 case "--width": WindowState = WindowState.Normal; Width = int.Parse(Next(), CultureInfo.InvariantCulture); break;
                 case "--games": OpenGames(); break;
                 case "--cardfiles": await WriteCardFilesAsync(Next()); break;   // every VDP game as a .hex file for the card
+                case "--cardfile": { string f = Next(); await _vm.WriteCardFileAsync(_ => f); break; }   // the open program as a card file
                 case "--play": OpenGames(); _gamesWindow?.PlayTitle(Next()); break;   // a game by its title
                 case "--gamesshot":
                     await Task.Delay(600);
@@ -253,6 +254,20 @@ public partial class MainWindow : Window
         var dlg = new Microsoft.Win32.OpenFolderDialog { Title = "Folder for the VDP game files (for example a USB stick)" };
         if (dlg.ShowDialog(this) == true) await WriteCardFilesAsync(dlg.FolderName);
     }
+
+    /// <summary>Build > Card file for this program: the open program for the aZ80 as a .hex file for the card.</summary>
+    private async void CardFile_Click(object sender, RoutedEventArgs e) =>
+        await _vm.WriteCardFileAsync(name =>
+        {
+            var dlg = new Microsoft.Win32.SaveFileDialog
+            {
+                Title = "Card file for the aZ80 VDP (for example on a USB stick)",
+                FileName = name,
+                DefaultExt = ".hex",
+                Filter = "Card file (*.hex)|*.hex",
+            };
+            return dlg.ShowDialog(this) == true ? dlg.FileName : null;
+        });
 
     private Task<int> WriteCardFilesAsync(string folder) =>
         _vm.WriteCardFilesAsync(folder, [.. Z180.Core.Games.Find(Path.Combine(AppContext.BaseDirectory, "examples")).Where(g => g.Vdp)]);

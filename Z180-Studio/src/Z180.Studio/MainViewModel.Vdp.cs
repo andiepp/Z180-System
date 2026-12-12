@@ -140,6 +140,57 @@ public sealed partial class MainViewModel
     /// File > VDP games for the card: builds every VDP game for the aZ80 and writes it as a .hex file for the card's
     /// file manager (firmware 1.9.10) into a folder, e.g. a USB stick. Returns the number of files written.
     /// </summary>
+    /// <summary>Builds a program for the aZ80 (in a folder of its own, the program's build folder stays as it is) and
+    /// writes it as a card file; false and the messages in the output if the build fails.</summary>
+    private async Task<bool> BuildCardFileAsync(string source, string file)
+    {
+        var settings = new ToolchainSettings(ToolchainRootOverride ?? _settings.ToolchainRoot);
+        var result = await new Builder(settings).BuildAsync(new BuildProject(source)
+        {
+            System = Z180.Core.Machine.SystemKind.Az80,
+            OutputDirectory = Path.Combine(Path.GetTempPath(), "Z180Studio-card-files", Path.GetFileNameWithoutExtension(source)),
+        });
+        if (!result.Success)
+        {
+            foreach (var m in result.Messages) Messages.Add(m);
+            WriteLog($"Build of {Path.GetFileName(source)} for the aZ80 failed:\n{result.Log}");
+            ShowPane?.Invoke("output");
+            return false;
+        }
+        File.WriteAllText(file, Z180.Core.CardFiles.Text(result.Image, result.EntryPoint), System.Text.Encoding.ASCII);
+        WriteLog($"{Path.GetFileName(source)}: {file} ({result.Size} bytes at {result.EntryPoint:X4}h)");
+        return true;
+    }
+
+    /// <summary>Build > Card file for this program: the open program, built for the aZ80, as a .hex file for the
+    /// card's file manager. Returns the file, or null.</summary>
+    public async Task<string?> WriteCardFileAsync(Func<string, string?> chooseFile)
+    {
+        string? main = ProgramFile();
+        if (main == null) { Status = "Open a program first"; return null; }
+        foreach (var d in Documents.Where(d => d.IsDirty)) d.Save();
+        string? file = chooseFile(Z180.Core.CardFiles.FileName(main));
+        if (file == null) return null;
+        Busy = true;
+        Messages.Clear();
+        using var progress = BeginProgress($"Building {Path.GetFileName(main)} for the card");
+        try
+        {
+            bool ok = await BuildCardFileAsync(main, file);
+            Status = ok ? $"Card file written: {file}" : $"Build of {Path.GetFileName(main)} for the aZ80 failed";
+            return ok ? file : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Status = $"Writing the card file failed: {ex.Message}";
+            return null;
+        }
+        finally
+        {
+            Busy = false;
+        }
+    }
+
     public async Task<int> WriteCardFilesAsync(string folder, IReadOnlyList<Z180.Core.GameInfo> games)
     {
         Busy = true;
@@ -149,28 +200,13 @@ public sealed partial class MainViewModel
         try
         {
             Directory.CreateDirectory(folder);
-            var settings = new ToolchainSettings(ToolchainRootOverride ?? _settings.ToolchainRoot);
-            string work = Path.Combine(Path.GetTempPath(), "Z180Studio-card-files");
             for (int i = 0; i < games.Count; i++)
             {
                 var game = games[i];
                 SetProgress($"Building {game.Title}", (double)i / games.Count);
                 Status = $"Building {game.Title}...";
-                var result = await new Builder(settings).BuildAsync(new BuildProject(game.SourceFile)
-                {
-                    System = Z180.Core.Machine.SystemKind.Az80,
-                    OutputDirectory = Path.Combine(work, Path.GetFileNameWithoutExtension(game.SourceFile)),
-                });
-                if (!result.Success)
-                {
-                    foreach (var m in result.Messages) Messages.Add(m);
-                    WriteLog($"Build of {Path.GetFileName(game.SourceFile)} failed:\n{result.Log}");
-                    continue;
-                }
                 string file = Path.Combine(folder, Z180.Core.CardFiles.FileName(game.SourceFile));
-                File.WriteAllText(file, Z180.Core.CardFiles.Text(result.Image, result.EntryPoint), System.Text.Encoding.ASCII);
-                WriteLog($"{game.Title}: {file}");
-                written++;
+                if (await BuildCardFileAsync(game.SourceFile, file)) written++;
             }
             Status = written == games.Count
                 ? $"{written} VDP games written to {folder}"

@@ -11,6 +11,19 @@ Computer Monitor, the SC126 (Z180) and the aZ80 (Z80).
 
 The SC126 over USB, the SC126 over WiFi, and the aZ80. More photos in [images](images).
 
+## The aZ80 and its VDP card
+
+The aZ80 computer and its VDP video card were designed and written by **Frank Hellmann**:
+[aZ80_Computer](https://github.com/attraktorhh/aZ80_Computer). The VDP card (a Raspberry Pi Pico 2 with HDMI output,
+USB keyboard and mouse, and a beeper) is a terminal for the aZ80's serial line that draws text, graphics and sprites
+from ANSI escape sequences.
+
+Z180 Studio emulates the VDP card (firmware 1.9.9) and runs its games on the real card. For this the card's firmware
+was slightly modified, as version 1.9.10: corrections of some escape sequences, sprites with their own images, mouse
+buttons that are released again, and programs loaded at full speed from the card's own flash (the input switch can
+stay on the card). The changes have been sent to Frank Hellmann; the firmware itself is his and is not part of this
+repository. Z180 Studio uses the palette, font and logo sprite of his firmware with his permission.
+
 ## Download (ready to run)
 
 Open [Releases](../../releases/latest), download `Z180Studio-<version>-win-x64.zip`, unpack it to a folder you can
@@ -37,5 +50,5 @@ MIT for this project's own work (Z180 Studio, its libraries, examples, firmware 
 |---|---|
 | `Z180-Studio/roms` | Small Computer Monitor by Stephen C Cousins: free for non-commercial use, see `SCM-Copyright.txt`; EfexMon 1.1 by M. Peker (in the aZ80 ROM image) |
 | `Z180-Studio/toolchain` | zmac (George Phillips and others) and z88dk (Clarified Artistic License; z88dk-zsdcc is SDCC, GPL): see its [README](Z180-Studio/toolchain/README.md) |
-| `Z80-System` | aZ80 hardware documentation of the Attraktor e.V. and the card authors; `Z80.pdf` |
-| `Z180-Studio/src/Z180.Core/Graphics/VdpTables.cs` | palette, 8 x 8 font and default sprite of the aZ80 VDP firmware 1.9.9 by Frank Hellmann (taken from its bitmaps.ino by `tools/make_vdp_tables.py`) |
+| `Z80-System` | aZ80 hardware documentation: the aZ80 by Frank Hellmann ([aZ80_Computer](https://github.com/attraktorhh/aZ80_Computer)), Attraktor e.V. and the card authors; `Z80.pdf` |
+| `Z180-Studio/src/Z180.Core/Graphics/VdpTables.cs` | palette, 8 x 8 font and default sprite of the aZ80 VDP firmware 1.9.9 by Frank Hellmann, used with his permission (taken from its bitmaps.ino by `tools/make_vdp_tables.py`) |

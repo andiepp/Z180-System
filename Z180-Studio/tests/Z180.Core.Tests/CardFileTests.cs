@@ -20,10 +20,15 @@ public class CardFileTests(ITestOutputHelper output)
         Assert.Equal("SPACERUN.HEX", CardFiles.FileName("space_runner.c"));
     }
 
-    [Theory]
-    [InlineData("ice")]
-    [InlineData("chess")]
-    public async Task A_card_file_loads_and_starts_the_game_at_line_speed(string name)
+    [Fact]
+    public Task A_card_file_loads_and_starts_the_game_at_line_speed() => LoadAndStart("ice");
+
+    /// <summary>Chess: 74 KB, 13 s of serial traffic simulated at full load - long, left out of the publish.</summary>
+    [Fact]
+    [Trait("Category", "Long")]
+    public Task A_card_file_loads_and_starts_chess_at_line_speed() => LoadAndStart("chess");
+
+    private async Task LoadAndStart(string name)
     {
         var r = await ScmTargetTests.Build(Path.Combine("c", "vdp_games", name, name + ".c"), SystemKind.Az80);
         Assert.True(r.Success, r.Log);

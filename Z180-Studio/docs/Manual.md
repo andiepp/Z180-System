@@ -50,7 +50,8 @@ bridge. The simulator was checked against the board: register read-back after po
 150-instruction trace through the C library are identical. Version 1.1 added the aZ80, with the ROM read
 from the board, Z80 clock states and SCM debugging over USB; version 1.2 the reset over WiFi for the SC126; version 1.3 clicks on the display
 and the chess program; versions 1.4 to 1.7 games with one and two
-buttons; version 1.8 the list of games with pictures (File > Games).
+buttons; version 1.8 the list of games with pictures (File > Games); version 1.10 the emulation of the aZ80 VDP card by Frank Hellmann; version 1.11 the games
+and chess on the VDP, tested on the real card, and programs started from the card's flash.
 
 ![The SC126 Z180 system: SC126 motherboard with the PIO and CTC cards on the backplane (left); at the top the USB adapter (red) on serial B, the ESP32-C3 WiFi bridge (green carrier) on serial A, the SD card module (blue)](images/sc126-system.jpg)
 
@@ -103,8 +104,9 @@ monitor prompt.
 
 ### 1.5 The aZ80 (Z80) system
 
-The aZ80 is a Z80 computer on a 40-pin backplane (Attraktor e.V., Grant Searle / RC2014 lineage). Choose
-"aZ80 (Z80)" in the system box of the toolbar to work with it.
+The aZ80 is a Z80 computer on a 40-pin backplane, designed by Frank Hellmann (Attraktor e.V., Grant Searle / RC2014
+lineage; https://github.com/attraktorhh/aZ80_Computer). Its VDP video card, also by Frank Hellmann, is described in 8.6.
+Choose "aZ80 (Z80)" in the system box of the toolbar to work with it.
 
 ![The aZ80: the bus board with its Reset button and Power LED; from the front the Digital I/O card (LEDs), ROM, CPU, RAM, serial I/O and clock card](images/az80-system.jpg)
 
@@ -580,7 +582,7 @@ status bar asks for it). Measured: a download of 256 bytes takes about 0.15 s.
 
 Before a reset Z180 Studio sends Enter to see whether SCM answers. A program that reads the console gets this
 key: an example such as the counter ends on it, and the reset then goes on without the button. The aZ80's
-clock card must run at full speed, and with a VDP card its switch must be on "PC".
+clock card must run at full speed, and with a VDP card its switch SW2 must be on "PC" (8.6c).
 
 ![The aZ80 from above: the USB cable on the FTDI header of the backplane (right)](images/az80-usb.jpg)
 
@@ -809,8 +811,12 @@ the line is half as fast (57600 baud, 174 us per byte): about 2.3 ms and 5.2 ms.
 
 ### 8.6 The aZ80 VDP
 
-The aZ80 VDP is a video card for the aZ80 by Frank Hellmann: a Raspberry Pi Pico 2 with HDMI output, a USB keyboard
-and mouse, a beeper, firmware "aZ80 VDP 1.9.9" (or the corrected 1.9.10, 8.6a). It takes the PC's place on the aZ80's serial line (57600 baud) and is a
+The aZ80 VDP is a video card for the aZ80, designed and programmed by Frank Hellmann
+(https://github.com/attraktorhh/aZ80_Computer): a Raspberry Pi Pico 2 with HDMI output, a USB keyboard and mouse, a
+beeper, firmware "aZ80 VDP 1.9.9". For Z180 Studio the firmware was slightly modified as version 1.9.10 (8.6a,
+Appendix A.10): corrections of some escape sequences, sprites with their own images, the mouse buttons, and programs
+loaded from the card's flash at full speed. The changes have been sent to Frank Hellmann; the firmware is his and is
+not part of Z180 Studio. It takes the PC's place on the aZ80's serial line (57600 baud) and is a
 terminal: it shows what the computer sends on a monitor and sends what is typed on its keyboard. ANSI escape sequences
 (ESC = 1Bh) set colours and the cursor, draw graphics, move sprites and play tones (reference 9.17).
 
@@ -963,16 +969,8 @@ the picture and the answers to ESC[9n go to the target over the serial line, the
 the card sends them from its USB keyboard and mouse. On the board this needs the card's input switch set to serial,
 so that the card does not send its own keyboard and mouse at the same time.
 
-**Games from the card, without the PC (firmware 1.9.10).** With the input switch on the card's side the PC cannot
-load a program. **File > VDP games for the card** builds all VDP games for the aZ80 and writes them as .hex files
-(ICE.HEX, CHESS.HEX, ...) into a folder you choose, for example a USB stick; each holds the Intel HEX records and the
-start command `G 8000`. On the card (the stick plugged in before it is switched on): Win+Home opens its file manager,
-left the card's own flash (3 MB, room for all games), right the USB stick. C copies the selected file from the stick
-into the card's flash, Del deletes it, Win+Home closes the file manager. Enter on a .hex file sends it to SCM, which
-loads the game and starts it: about 8 s for a game, 13 s for chess. The aZ80 must be at the SCM prompt (after a reset,
-or Q in a game); a game that is still running takes the file as keys. Firmware 1.9.10 sends .hex files at the full
-57600 baud and waits a moment after the last record, so that SCM has answered before `G 8000` comes; 1.9.9 does not
-send .hex files (renamed to .txt it sends them 16 characters at a time, about two minutes per game).
+**Games from the card, without the PC (firmware 1.9.10).** The games and your own programs can be kept in the card's
+flash and started from its file manager, with the switch SW2 staying on the card: 8.6d.
 
 **Input on the aZ80.** The aZ80's serial port (a 6850 ACIA, polled, without handshake) holds one received byte. At
 57600 baud the next one comes 174 µs later, so the card's answer to ESC[9n (about 12 bytes in a row) gets lost if the
@@ -1013,6 +1011,80 @@ under a second.
 
 **Own games** for the VDP are written as in 4.6 with these includes. Keep the pictures small: only what changes, no
 full-screen redraw per picture; text positions in multiples of 8. Reference: 9.14b.
+
+### 8.6c From the simulator to the real aZ80 with the VDP card
+
+A program for the VDP is written and tried in the simulator first: system **aZ80 (Z80)**, target **simulator**, VDP mode
+on (8.6). The Display card then shows what the monitor will show, and the mouse and keyboard on the picture are the
+card's. The same program then runs on the real aZ80 with the card.
+
+**SW2.** The VDP card's switch SW2 chooses who sends to the aZ80: on **PC** the USB adapter, that is Z180 Studio; on
+**VDP** the card, with its USB keyboard and mouse. What the aZ80 sends always reaches both: the card shows it on the
+monitor, and Z180 Studio shows it in its console and on the Display card. So Z180 Studio can load, start and debug
+programs only with SW2 on PC; with SW2 on VDP it still shows the picture but its keys and clicks no longer reach the
+aZ80.
+
+**Once, before the first start:**
+
+1. Plug the USB keyboard and a mouse into the card before it is switched on (the card does not see devices plugged
+   in later). The card takes only "boot" mice: a simple mouse works, a gaming mouse may show as a joystick on the
+   card's status screen (Win+Esc) and does nothing.
+2. In Z180 Studio choose the system **aZ80 (Z80)**, the COM port of the aZ80's USB adapter and the target **aZ80
+   board** (7.1a).
+3. Switch VDP mode on and set the firmware button next to it to the firmware the card runs: **1.9.9** or **1.9.10**
+   (the card shows its version at power-up). A game asks for the firmware when it starts, and with SW2 on PC Z180
+   Studio answers: a wrong button makes rectangles far too large and the picture falls apart (10).
+
+**Each time:**
+
+1. Set **SW2 to PC** and press the aZ80's RESET button. The SCM banner appears on the monitor and in the console.
+2. Start the program: File > Games, Play, or open it and Ctrl+F5 (start without debugging; F5 with breakpoints
+   works too). Z180 Studio downloads it, checks it and starts it. A program of 40 KB takes about 40 s, chess about
+   100 s.
+3. With SW2 on PC, Z180 Studio is the card's keyboard and mouse: click on the Display card's picture and type, or use
+   the mouse there.
+4. To play with the card's own keyboard and mouse, set **SW2 to VDP** while the program runs. Nothing else changes:
+   the program goes on and now gets its keys and mouse from the card.
+5. End the program (Q in the games and in chess): SCM's prompt appears. Set **SW2 back to PC** before Z180 Studio
+   loads the next program. If Z180 Studio gets no answer from SCM ("no answer", or it asks for the RESET button), SW2
+   is probably still on VDP.
+
+Back to the simulator: choose the target **simulator**; SW2 does not matter there.
+
+### 8.6d Programs in the card's flash (firmware 1.9.10)
+
+The card has 3 MB of flash for files and a file manager. With firmware 1.9.10 it sends an Intel HEX file from there
+to SCM at full speed, so a game or your own program loads and starts with SW2 staying on **VDP**, without the PC. A
+game takes about 40 KB; all twelve VDP games take about 530 KB.
+
+**Making the files** (on the PC, in Z180 Studio):
+
+- **File > VDP games for the card...** builds all VDP games for the aZ80 and writes them into a folder you choose:
+  `BITS.HEX`, `CHESS.HEX`, `GLIDER.HEX`, `ICE.HEX` and so on.
+- **Build > Card file for this program...** builds the open program for the aZ80 and saves it as a .hex file (the
+  name of the source in capitals, at most 8 letters). It is started at its load address (8000h for C programs).
+
+Each file holds an empty line, the program as Intel HEX records, and SCM's start command, for example `G 8000`.
+Write the files to a USB stick (FAT), best directly into its top folder.
+
+**Copying them into the card's flash:**
+
+1. Switch the card off, plug the stick into the card's USB hub, and switch it on again.
+2. Press **Win+Home**: the file manager opens. The left list is the card's flash, the right one the USB stick.
+   Left and Right choose the list, Up and Down the file, Home goes to the top of the list.
+3. In the right list, choose a file and press **C**: it is copied into the card's flash. Do this for each file.
+   (C in the left list copies a file from the flash to the stick; **Del** deletes the chosen file.)
+4. **Win+Home** closes the file manager. The files stay in the flash when the card is switched off; the stick can be
+   removed.
+
+**Starting a program from the flash:**
+
+1. **SW2 on VDP**, and the aZ80 at SCM's prompt: press its RESET button, or end the running game with Q.
+2. **Win+Home**, choose the file in the left list, press **Enter**. The file manager closes, the card sends the file
+   (its beeper ticks), SCM loads it and starts it: about 8 s for a game, 13 s for chess.
+
+If SCM answers "Bad command" or the program does not start, the aZ80 was not at the prompt (a game was still running
+and took the file as keys): reset it and press Enter on the file again. Firmware 1.9.9 does not send .hex files.
 
 ## 9. Reference
 
@@ -1839,3 +1911,89 @@ differences of red, green and blue in steps of 4, weighted 2 : 4 : 3, and kept i
 drawn as lines across its smaller extent. A bitmap of 150 bytes marks the text cells in use, so that a filled rectangle
 clears only those. The firmware test sends ESC[1;1H ESC[2d ESC[6n: 1.9.9 counts ESC[d from 0 and answers row 002, 1.9.10 counts from 1
 and answers 001 (the answer counts from 0); without an answer within about a second 1.9.9 is assumed.
+
+### A.9 The VDP games on the real card
+
+**The aZ80's serial input.** The 6850 ACIA holds one received byte and is polled, without a handshake. At 57600 baud
+the next byte follows 174 µs (about 640 clocks) later. When a byte arrives while the old one is still unread, the new
+one is lost, and the 6850 returns the old byte once more (a duplicate) before it reports the overrun. The card's
+answer to ESC[9n (`ESC[yyy;xxx;bbbR`, 14 bytes) and a cursor key (ESC [ A) come as such bursts. For aZ80 C programs
+`scm_kbhit` in scm_runtime.asm therefore reads the ACIA itself: when a byte is there, it takes in the whole burst into
+a buffer of 32 bytes, waiting after each byte about 2 ms (150 rounds of 48 clocks) for the next one, and `scm_getc`
+hands the bytes out from the buffer. SCM's own input (API function 1) is used only on the SC126. The simulator's ACIA
+(`Acia6850`) loses and repeats bytes in the same way when `HostFlowControl` is off, which the tests use.
+
+**A picture in vgame.h.** `game_frame` asks for the mouse with ESC[9n (again after 12 pictures without an answer),
+then waits until the picture has lasted `GAME_MS` (40 ms). On the aZ80 the time is counted, not measured: the
+picture's own work is `GAME_WORK` (3 ms) plus 3/16 ms per byte sent (0.174 ms each); the rest is spent in
+`game_listen`, about 2 ms of polling (43 rounds of about 170 clocks at 3.6864 MHz), so that the answer is taken in as
+it arrives. If the answer has not come yet, the frame listens up to 60 ms more. A picture of more than about 200
+bytes therefore lasts as long as its bytes take. The card's keyboard sends a key once (no repeat, no release): a key
+counts as a button held for `GAME_TAP` pictures (5; Lander 12). A lone ESC does not end a game, since a cursor key
+that arrives while the program draws can lose its last two bytes; Q ends it. `game_button` waits until the press that
+started the game is released, so that it does not count as a move. `game_end` waits for the last answer, so that it
+does not reach SCM's command line.
+
+**Sprites (1.9.10).** `vgfx_sprite(n, w, h, bits, color)` hides sprite n (ESC[80;n;0m), stops its own motion
+(ESC[82;n;0;0m), sets its size with the "wide" flag (ESC[83;n;w;h;1m) and sends the image with 1 bit a pixel
+(ESC[84;n;colour;-1m, then ((w + 7) / 8) x h bytes; -1 = clear). `vgfx_sprite_at` sends ESC[81;n;x;ym and shows the
+sprite the first time; `vgfx_sprite_hide` hides it. A bit for each sprite remembers which are shown, so that
+each costs a command only when it changes; `vgfx_start` resets the card (ESC[=40h) and the table. The card draws
+the sprites in ascending numbers, so a higher number lies on top: the games use 62 for the player and lower numbers
+for the rest. A gfx_clear does not reset the card, so loaded images survive a new round. Moving a sprite costs about
+15 bytes instead of redrawing a bitmap (Ice Rider's rider: about 500 bytes), which is what makes Ice Rider, Cave
+Glider and Lander run at full speed on 1.9.10.
+
+**Chess.** The VDP chess program reads keys into a queue of its own while it draws, so that typed moves are not lost
+while a piece is drawn (about 300 bytes, 50 ms); its move stack is 8 entries smaller (`MAXMOVES` 552) to make room.
+`vdp.c` keeps keys that arrive before the answer to ESC[6n or ESC[9n (`pending`) and hands them out afterwards.
+
+### A.10 Firmware 1.9.10
+
+1.9.10 is firmware 1.9.9 by Frank Hellmann with the changes below, as a patch for 1.9.9 (eight files: the main .ino,
+ansi_esc.ino, gfx.ino, display.ino, sprite.ino, usbhost.ino, serial.ino, filemanager.ino). It needs 2960 bytes more
+flash and 44 bytes more RAM. It was built with the settings of 1.9.9 (Pico 2, 150 MHz, 4 MB with 3 MB file system,
+-O3, Adafruit TinyUSB host) and tested on the card with the aZ80. The emulation (A.8) follows each change with the
+firmware button.
+
+| No. | Change | Why |
+|---|---|---|
+| 1 | ESC[H, ESC[;H and ESC[f go to row 1, column 1 | missing numbers were 0, minus 1 gave -1: the next 81 characters were written in front of the text buffer |
+| 2 | cursor up and left stop at the edge | the unsigned cursor ran below 0 and wrote in front of the text buffer |
+| 3 | ESC[nd and ESC[nG count from 1 | they counted from 0, unlike the other cursor commands |
+| 4 | rectangles ESC[10 and ESC[11 have the given size | they came out as wide as the cursor position plus w |
+| 5 | ESC[50 sets the palette colour given | RGB565 was stored in the RGB888 palette: red came out green |
+| 6 | sprite 63 is refused | it was accepted but does not exist |
+| 7 | ESC 7 / ESC 8 save and restore the cursor | the code could never be reached |
+| 8 | 40 columns scroll the visible area | the hidden part of the buffer was scrolled onto the screen |
+| 9 | blinking underline and bar cursor in the right row | the row was multiplied by the character width (16 in 40 columns) instead of 8 |
+| 10 | a minus sign in parameters | programs had to send 65535 or 255 for -1; both still work |
+| 11 | own sprite images: ESC[83 size and "wide", ESC[84 1 bit a pixel, ESC[85 1 byte a pixel | every sprite showed the card's logo; image bytes follow the command as binary, a pause of 0.5 s ends a broken image |
+| 12 | released mouse buttons are reported as released | the buttons were taken only when one went down: after the first click ESC[9n reported it held for ever |
+| 13 | .hex files from the file manager at 57600 baud | .txt goes 16 characters per pass of the main loop (about 320 a second, two minutes for 40 KB); see A.11 |
+
+The firmware itself is not part of Z180 Studio. A program finds out which version runs with ESC[1;1H ESC[2d ESC[6n:
+1.9.10 answers row 1, 1.9.9 row 2 (change 3, A.8).
+
+### A.11 Card files
+
+A card file (`CardFiles` in Z180.Core) is plain text with CR between the lines, as SCM gets a download from Z180
+Studio: an empty line, which ends whatever was typed at SCM's prompt (SCM answers "Bad command" or nothing), the
+program as Intel HEX data records of 16 bytes and the end record, and the start command, for example `G 8000`. The
+name is the source's name in capitals, letters and digits only, at most 8 of them, with .HEX, since a USB stick shows
+8.3 names.
+
+SCM reads Intel HEX records at its prompt as fast as they come: at 57600 baud without a pause, as Z180 Studio's own
+download shows. It answers only after the end record ("Ready" and its prompt), and while it prints that, a byte that
+arrives is lost (the 6850 holds one). Firmware 1.9.10 therefore sends a .hex file in `serial_transfer_hex`: each pass
+of the main loop sends for up to 200 ms (writing to the UART waits while its FIFO of 32 bytes is full, so this is
+line speed); after a line that is not a HEX data record (type 00) - the empty line, the end record, the start
+command - it waits until the line has left the card and then 100 ms more. A program of 40 KB loads and starts in
+about 8 s. .txt and .bas files are sent as in 1.9.9, 16 characters per pass, which BASIC needs since it echoes every
+character.
+
+`CardFileTests` sends card files of Ice Rider and chess to the simulated aZ80 the way the card sends them (data
+records back to back, a pause after every other line, a character typed at the prompt before) and checks that SCM
+loads them without "Bad command", that the start command starts the game, and the time. File > VDP games for the card
+and Build > Card file for this program build the programs for the aZ80 in a folder of their own, so the build folder
+of the program stays as it is.

@@ -161,6 +161,7 @@
             <MenuItem Header="_Build">
                 <MenuItem Header="_Build" InputGestureText="F7" Command="{Binding BuildCommand}"/>
                 <MenuItem Header="_Load into the target" Command="{Binding LoadCommand}"/>
+                <MenuItem Header="_Card file for this program..." Click="CardFile_Click"/>
             </MenuItem>
             <MenuItem Header="_Debug">
                 <MenuItem Header="_Start / Continue" InputGestureText="F5" Command="{Binding StartCommand}"/>
