@@ -1648,6 +1648,7 @@ What the aZ80 VDP 1.9.9 understands (n, x, y, c decimal; 8.6a lists its peculiar
 | Problem | What to do |
 |---|---|
 | zmac or z88dk not found | the toolchain folder of the repository or of the installation is missing (section 2) |
+| C programs are not built, assembler programs are (Z180 Studio 1.11.1 and older) | the C compiler needs three DLLs of the MinGW-w64 runtime that z88dk does not bring along: `libstdc++-6.dll`, `libgcc_s_seh-1.dll`, `libwinpthread-1.dll`. 1.11.2 has them in `toolchain\z88dk\bin`; for an older version copy them there, for example from Git for Windows (`mingw64\bin`) |
 | the COM port cannot be opened | the adapter is unplugged, has another number on this PC (7.1), or another program (terminal) uses it |
 | SC126: no answer over USB | the right COM port? Jumper P3 removed? Power on? Shift+F5 resets |
 | over WiFi: "cannot reset the board" | no USB cable (7.3): at the SCM prompt F5 starts without a reset; a running program needs the USB cable or the reset button |
