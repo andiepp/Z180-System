@@ -5,6 +5,7 @@ obj/
 .pio/
 *.user
 dist/
+/Z180-Studio/app/
 /Z180-Studio/build/
 /Z180-Studio/examples/**/build/
 TestResults/

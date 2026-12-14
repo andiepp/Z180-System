@@ -8,10 +8,11 @@
     2. Publishes src\Z180.Studio for Windows x64, self-contained, single file (no .NET installation
        needed) into dist\Z180Studio, with the SCM ROM image (roms), the runtime and graphics
        library (lib\scm) and the examples.
-    3. Copies it to %LocalAppData%\Programs\Z180 Studio - the shortcut starts that copy, so a later
-       build in the repository does not disturb a running application - and creates the desktop
-       shortcut "Z180 Studio" (skip with -NoShortcut).
-    Settings stay in %AppData%\Z180 Studio. The toolchain (zmac, z88dk) is installed to %LocalAppData%\Programs\Z180-Toolchain.
+    3. Copies it to the folder app beside the sources (Z180-Studio\app, not in git) - the shortcut starts
+       that copy, so a later build in the repository does not disturb a running application - and creates
+       the desktop shortcut "Z180 Studio" (skip with -NoShortcut). Nothing is installed on drive C: except
+       the shortcut. The program finds the toolchain of the repository (Z180-Studio\toolchain) in the
+       folder above it. Settings stay in %AppData%\Z180 Studio.
 
 .EXAMPLE
     & .\tools\Publish-Z180Studio.ps1
@@ -25,7 +26,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $dist = Join-Path $root 'dist\Z180Studio'
-$install = Join-Path $env:LOCALAPPDATA 'Programs\Z180 Studio'
+$install = Join-Path $root 'app'                 # in the project, git-ignored: no installation on C:
 
 function Step($text) { Write-Host "`n=== $text" -ForegroundColor Cyan }
 
@@ -56,11 +57,7 @@ if (Get-Process Z180Studio -ErrorAction SilentlyContinue | Where-Object { $_.Pat
 }
 New-Item -ItemType Directory -Force $install | Out-Null
 Copy-Item (Join-Path $dist '*') $install -Recurse -Force
-Write-Host "installed to $install"
-$tools = Join-Path $env:LOCALAPPDATA 'Programs\Z180-Toolchain'   # no space in the name: z88dk needs that
-New-Item -ItemType Directory -Force $tools | Out-Null
-Copy-Item (Join-Path $root 'toolchain\*') $tools -Recurse -Force
-Write-Host "toolchain in $tools"
+Write-Host "installed to $install (toolchain: $(Join-Path $root 'toolchain'))"
 
 if (-not $NoShortcut) {
     $desktop = [Environment]::GetFolderPath('Desktop')

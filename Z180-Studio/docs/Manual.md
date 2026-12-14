@@ -155,7 +155,7 @@ the toolchain in this order:
 
 1. the folder `ToolchainRoot` of the settings file, if it holds `zmac\zmac.exe` (and `z88dk`);
 2. a folder `toolchain` in the program's folder or in a folder above it (the repository);
-3. the folder the install script fills, `%LocalAppData%\Programs\Z180-Toolchain`.
+3. `%LocalAppData%\Programs\Z180-Toolchain`, which the install script filled up to version 1.11.2.
 
 z88dk does not work in a folder with spaces. Z180 Studio uses the Windows short names then; on a drive without
 short names it says so, and the toolchain folder must be copied to a path without spaces. To use your own
@@ -168,7 +168,9 @@ script below.
 
 **Installing.** `tools\Publish-Z180Studio.ps1` runs the tests, publishes one self-contained
 Z180Studio.exe (no .NET installation needed) with the ROMs of both systems, the runtime library and the examples, installs
-it to `%LocalAppData%\Programs\Z180 Studio`, the toolchain to `%LocalAppData%\Programs\Z180-Toolchain`, and puts the shortcut "Z180 Studio" on the desktop. Run it in
+it into the folder `Z180-Studio\app` of the repository (not in git; the program finds the repository's toolchain in
+the folder above it) and puts the shortcut "Z180 Studio" on the desktop. Apart from the shortcut nothing is
+installed on drive C:; a later build in the repository does not disturb the installed copy. Run it in
 PowerShell from the `Z180-Studio` folder of the repository:
 
 ```

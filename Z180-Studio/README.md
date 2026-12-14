@@ -52,7 +52,7 @@ can be set as `ToolchainRoot` in the settings file. `tools/make_toolchain.py` ma
 
 ![C program stopped at a breakpoint](docs/images/main-window-c-breakpoint.png)
 
-- Install: `tools/Publish-Z180Studio.ps1` (tests, single-file exe, `%LocalAppData%\Programs\Z180 Studio`,
+- Install: `tools/Publish-Z180Studio.ps1` (tests, single-file exe, installed into `app` here (git-ignored, nothing on C:),
   desktop shortcut "Z180 Studio"). Rerun it after changes.
 - Manual: `docs/Manual.md` -> `../docs/Z180 Studio Manual.pdf` (`python tools/manual_pdf.py`,
   needs the `markdown` package and Edge); embedded, F1 opens it. Help (F2): `python tools/make_help.py`
